@@ -63,6 +63,50 @@
       "rank": 1
     },
     {
+      "id": "cheap-areas",
+      "pages": [
+        "city"
+      ],
+      "rank": 1,
+      "q": "Which areas in Bangalore have the cheapest single rooms?",
+      "needs": {
+        "ranked_areas_n": 6
+      },
+      "a": "Right now the lowest typical single-room rents are in {cheap_areas} a month. The highest are in {dear_areas}. This compares areas with at least 5 live room posts, updated {updated}. A cheaper area far from your office can cost more in travel time.",
+      "link": {
+        "href": "/bangalore/rent-report/",
+        "text": "Bangalore rent report: every area"
+      }
+    },
+    {
+      "id": "budget-rooms",
+      "pages": [
+        "area",
+        "metro",
+        "office",
+        "college",
+        "city"
+      ],
+      "rank": 2,
+      "q": "Can I find a room under ₹15,000 {at_place}?",
+      "needs": {
+        "rooms_n": 5
+      },
+      "a": "{under15_n} of the {rooms_n} single rooms {at_place} with a rent ask ₹15,000 a month or less.",
+      "parts": [
+        {
+          "needs": {
+            "under10_n": 1
+          },
+          "a": "{under10_n} ask ₹10,000 or less."
+        }
+      ],
+      "link": {
+        "href": "/bangalore/under-15000/",
+        "text": "All rooms under ₹15,000 in Bangalore"
+      }
+    },
+    {
       "id": "filter-room-rent",
       "pages": [
         "filter"
@@ -349,6 +393,33 @@
       },
       "a": "PG and co-living places listed now typically cost {pg_median} a month, from {pg_rent_n} live posts. Check whether food, cleaning and electricity are included.",
       "rank": 2
+    },
+    {
+      "id": "listing-rent-fair",
+      "pages": [
+        "listing"
+      ],
+      "rank": 1,
+      "q": "Is the rent for this room fair for {place}?",
+      "needs": {
+        "area_rooms_n": 5
+      },
+      "a": "This room asks {this_rent} a month. Other single rooms in shared flats in {place} typically cost {area_room_median} ({area_rooms_n} live posts), so this rent is {this_vs_area_txt} the typical rent.",
+      "parts": [
+        {
+          "needs": {
+            "this_dep_months": 0,
+            "dep_n": 5
+          },
+          "a": "Its deposit is {this_dep_months} months of rent; the typical deposit in {place} is {dep_months} months."
+        },
+        {
+          "needs": {
+            "n": 1
+          },
+          "a": "Rooms with an attached bathroom, a balcony or full furniture often cost more, so compare like with like."
+        }
+      ]
     }
   ],
   "drop_code_ids": [

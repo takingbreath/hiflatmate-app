@@ -118,6 +118,69 @@
         "text": "How HiFlatmate works"
       },
       "rank": 3
+    },
+    {
+      "id": "deposit-not-returned",
+      "rank": 1,
+      "q": "My owner or old flatmate is not returning my deposit. What can I do?",
+      "a": "Ask for it in writing, by email or WhatsApp, with your move-out date and the amount due, and ask for a written list of any deductions. Keep the agreement, the payment receipts and photos of the room on the day you left. If that does not work, get legal advice; a lawyer can send a formal legal notice.",
+      "link": {
+        "href": "/guides/replacement-flatmate-deposit-notice/",
+        "text": "Replacement flatmates: how deposits and notice work"
+      }
+    },
+    {
+      "id": "painting-deduction",
+      "rank": 2,
+      "q": "Can the owner cut painting or cleaning charges from my deposit?",
+      "a": "Only what your agreement allows. Some Bangalore agreements include a painting charge, sometimes as much as one month's rent, so read that clause before you sign and ask for it to be fixed in rupees. Photos of the room on the day you move in and the day you leave help if there is a dispute."
+    },
+    {
+      "id": "rent-hike",
+      "rank": 2,
+      "q": "How much can the rent go up each year?",
+      "a": "The agreement should say it: look for the yearly increase and when it applies, usually at renewal. During the agreement period, the owner should not raise the rent unless the agreement allows it. If you share a flat, ask the main tenant what the next renewal will cost before you move in."
+    },
+    {
+      "id": "maintenance-who-pays",
+      "rank": 2,
+      "q": "Who pays maintenance, the tenant or the owner?",
+      "a": "It depends on the agreement. Many posts list maintenance on top of the rent, so ask whether the rent is all-inclusive and get the answer in writing. Also agree who pays if the society raises the maintenance during your stay."
+    },
+    {
+      "id": "ask-flatmate",
+      "rank": 2,
+      "q": "What should I ask a flatmate before I move in?",
+      "a": "Ask about work hours and sleep times, guests and partners staying over, smoking and drinking, food and cooking, cleaning and the cook or maid, and how bills are split. Ask why the last flatmate left. Small differences on these points cause most problems later."
+    },
+    {
+      "id": "unmarried-couple",
+      "rank": 2,
+      "q": "Can an unmarried couple rent a flat in Bangalore?",
+      "a": "Some owners and gated societies do not rent to unmarried couples, and others do not ask. Say it at the start of the conversation so you do not lose time on a visit. Whole flats and rooms posted for anyone are the best place to start."
+    },
+    {
+      "id": "which-sites",
+      "rank": 3,
+      "q": "Which websites can I use to find flatmates in Bangalore?",
+      "a": "People use Facebook flat groups, Reddit, flatmate.in, NoBroker and similar sites, and HiFlatmate, which collects recent posts from many places into one search. Each has strengths and weak points; our comparison guide explains them.",
+      "link": {
+        "href": "/guides/hiflatmate-vs-flatmate-in-vs-nobroker-facebook-reddit/",
+        "text": "HiFlatmate vs flatmate.in vs NoBroker vs Facebook groups vs Reddit"
+      }
+    },
+    {
+      "id": "rk-vs-bhk",
+      "rank": 3,
+      "q": "What is the difference between 1RK and 1BHK?",
+      "a": "A 1RK is one room with a small kitchen area, and a 1BHK has one bedroom, a separate hall (living room) and a kitchen. A 1RK costs less but gives less space. Both usually have their own bathroom."
+    },
+    {
+      "id": "deposit-legal-limit",
+      "rank": 2,
+      "status": "draft",
+      "q": "Is there a legal limit on the deposit in Bangalore?",
+      "a": "OWNER CHECK NEEDED: reports in 2026 disagree on whether a Karnataka amendment caps residential deposits at two months' rent for new agreements. Do not publish until the official text is confirmed."
     }
   ]
 }

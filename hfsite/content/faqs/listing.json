@@ -17,6 +17,12 @@
       "a": "It was posted in the last 30 days and is not marked as taken. Ask the poster first whether it is still free, then plan the visit."
     },
     {
+      "id": "listing-real",
+      "rank": 1,
+      "q": "How do I know this post is real?",
+      "a": "We leave out posts that look like broker posts, but we do not verify identities or visit flats. Talk to the poster on a call, visit the flat, meet the people who live there and see the agreement or the owner's details before you pay. Never pay to hold a room you have not seen."
+    },
+    {
       "id": "listing-before-pay",
       "q": "What should I check before I pay for this place?",
       "a": "Visit the place and meet the people who live there. Ask for the rent, the deposit, the notice period and the extra costs in writing. Never pay token money before the visit.",

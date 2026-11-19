@@ -3,26 +3,102 @@
   "note": "Written questions for static pages, keyed by path. Every fact here is on the live pricing, refund, how-it-works or safety page (checked 19 Nov 2026). If a price or policy changes, change it here too.",
   "pages": {
     "/pricing/": [
-      {"id": "pricing-what-get", "q": "What do I get when I unlock a place?", "a": "You get the contact link (the original post), the full post text and the exact location when the post gives one. You then talk to the poster directly."},
-      {"id": "pricing-which-plan", "q": "Which plan should I choose?", "a": "Pay ₹499 if you already know the one place you want to contact; it unlocks that place for 30 days. Pay ₹699 if you want to contact several places; it unlocks all places in the city for 3 months."},
-      {"id": "pricing-renew", "q": "Does the plan renew by itself?", "a": "No. Both plans are one-time payments. They are not subscriptions and never renew, so there is nothing to cancel."},
-      {"id": "pricing-brokerage", "q": "Do I pay brokerage or a share of the rent?", "a": "No. HiFlatmate charges only the unlock price. We take no brokerage and nothing from the rent or the deposit."},
-      {"id": "pricing-refund", "q": "Can I get a refund?", "a": "You get a full refund if you did not get access, if you paid twice, or if within 7 days the contact link does not work or the listing was clearly fake. You can also cancel within 24 hours if you have not opened any unlocked contact link.", "link": {"href": "/refund/", "text": "Refund and cancellation policy"}}
+      {
+        "id": "pricing-what-get",
+        "q": "What do I get when I unlock a place?",
+        "a": "You get the contact link (the original post), the full post text and the exact location when the post gives one. You then talk to the poster directly."
+      },
+      {
+        "id": "pricing-which-plan",
+        "q": "Which plan should I choose?",
+        "a": "Pay ₹499 if you already know the one place you want to contact; it unlocks that place for 30 days. Pay ₹699 if you want to contact several places; it unlocks all places in the city for 3 months."
+      },
+      {
+        "id": "pricing-renew",
+        "q": "Does the plan renew by itself?",
+        "a": "No. Both plans are one-time payments. They are not subscriptions and never renew, so there is nothing to cancel."
+      },
+      {
+        "id": "pricing-brokerage",
+        "q": "Do I pay brokerage or a share of the rent?",
+        "a": "No. HiFlatmate charges only the unlock price. We take no brokerage and nothing from the rent or the deposit."
+      },
+      {
+        "id": "pricing-refund",
+        "q": "Can I get a refund?",
+        "a": "You get a full refund if you did not get access, if you paid twice, or if within 7 days the contact link does not work or the listing was clearly fake. You can also cancel within 24 hours if you have not opened any unlocked contact link.",
+        "link": {
+          "href": "/refund/",
+          "text": "Refund and cancellation policy"
+        }
+      }
     ],
     "/how-it-works/": [
-      {"id": "how-verified", "q": "Are the posters verified?", "a": "No. We do not verify identities or visit flats. We leave out posts that look like broker posts, but you should still visit and meet the people before you pay."},
-      {"id": "how-remove", "q": "How do I remove my post from HiFlatmate?", "a": "Open your place and choose \"I posted this: remove it\". We remove it within 2 working days."},
-      {"id": "how-fresh", "q": "How old are the places?", "a": "Every place was posted in the last 30 days. Older posts and places marked as taken are removed from the site."}
+      {
+        "id": "how-verified",
+        "q": "Are the posters verified?",
+        "a": "No. We do not verify identities or visit flats. We leave out posts that look like broker posts, but you should still visit and meet the people before you pay."
+      },
+      {
+        "id": "how-remove",
+        "q": "How do I remove my post from HiFlatmate?",
+        "a": "Open your place and choose \"I posted this: remove it\". We remove it within 2 working days."
+      },
+      {
+        "id": "how-fresh",
+        "q": "How old are the places?",
+        "a": "Every place was posted in the last 30 days. Older posts and places marked as taken are removed from the site."
+      }
     ],
     "/safety/": [
-      {"id": "safety-scam-signs", "q": "What are the common signs of a rent scam?", "a": "Someone asks for token money or a visit fee before you see the place, says they are abroad or out of town, pushes you to decide fast, or asks you to pay a person who is not named on the agreement. Stop and report the post if you see any of these.", "link": {"href": "/guides/rent-broker-scams-bangalore/", "text": "Rent and broker scams in Bangalore"}},
-      {"id": "safety-report", "q": "How do I report a post?", "a": "Use \"Report\" on the place page, or write to support@hiflatmate.com. We review reports within 2 working days."},
-      {"id": "safety-police-verification", "q": "Do I need police verification as a tenant?", "a": "Many owners and gated societies in Bangalore ask tenants for police verification, and some do it for every flatmate. Ask the main tenant or the owner whether it is needed, and keep copies of what you submit."}
+      {
+        "id": "safety-scam-signs",
+        "q": "What are the common signs of a rent scam?",
+        "a": "Someone asks for token money or a visit fee before you see the place, says they are abroad or out of town, pushes you to decide fast, or asks you to pay a person who is not named on the agreement. Stop and report the post if you see any of these.",
+        "link": {
+          "href": "/guides/rent-broker-scams-bangalore/",
+          "text": "Rent and broker scams in Bangalore"
+        }
+      },
+      {
+        "id": "safety-scammed",
+        "rank": 1,
+        "q": "I paid a fake owner or broker. What should I do?",
+        "a": "Call the national cyber crime helpline 1930 at once, or report it at cybercrime.gov.in, and tell your bank or UPI app. Keep the chat screenshots, the phone number and the payment ID. Then report the post to us or to the site where you found it."
+      },
+      {
+        "id": "safety-report",
+        "q": "How do I report a post?",
+        "a": "Use \"Report\" on the place page, or write to support@hiflatmate.com. We review reports within 2 working days."
+      },
+      {
+        "id": "safety-police-verification",
+        "q": "Do I need police verification as a tenant?",
+        "a": "Many owners and gated societies in Bangalore ask tenants for police verification, and some do it for every flatmate. Ask the main tenant or the owner whether it is needed, and keep copies of what you submit."
+      }
     ],
     "/bangalore/rent-report/": [
-      {"id": "report-source", "q": "Where do these rent figures come from?", "a": "From the live places on HiFlatmate: rooms, flats and PGs posted in Bangalore in the last 30 days, with reposts and broker posts left out. The figures are rebuilt every time the listings update."},
-      {"id": "report-typical", "q": "What does \"typical rent\" mean here?", "a": "It is the median: half of the places cost less and half cost more. We show it only when an area has enough posts, so one unusual post cannot move it much."},
-      {"id": "report-negotiate", "q": "Can I use these figures to negotiate the rent?", "a": "Yes, as a starting point. Compare the asking rent with the typical rent for the same area and room type, and ask what is included, such as maintenance, furniture and an attached bathroom."}
+      {
+        "id": "report-source",
+        "q": "Where do these rent figures come from?",
+        "a": "From the live places on HiFlatmate: rooms, flats and PGs posted in Bangalore in the last 30 days, with reposts and broker posts left out. The figures are rebuilt every time the listings update."
+      },
+      {
+        "id": "report-typical",
+        "q": "What does \"typical rent\" mean here?",
+        "a": "It is the median: half of the places cost less and half cost more. We show it only when an area has enough posts, so one unusual post cannot move it much."
+      },
+      {
+        "id": "report-negotiate",
+        "q": "Can I use these figures to negotiate the rent?",
+        "a": "Yes, as a starting point. Compare the asking rent with the typical rent for the same area and room type, and ask what is included, such as maintenance, furniture and an attached bathroom."
+      },
+      {
+        "id": "report-fair",
+        "rank": 2,
+        "q": "How do I know if a rent is fair?",
+        "a": "Find the area in the table and compare the asking rent with its typical single-room rent. Then adjust for what the room has: an attached bathroom, a balcony or full furniture usually cost more. Each place page also compares its own rent with its area."
+      }
     ]
   }
 }

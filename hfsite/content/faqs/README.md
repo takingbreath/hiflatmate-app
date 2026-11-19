@@ -85,6 +85,9 @@ Rooms = `kind == "Room in shared flat"` with a `rent`. Flats = `kind == "Whole f
 | `pets_n` | places with tag "Pet friendly" or "Pets at home", or rule "Pets allowed" |
 | `gated_n`, `gated_pct` | places with `home == "Gated society"`; % of `n` |
 | `pg_n`, `pg_median` | `kind == "PG / co-living"`; median rent |
+| `ranked_areas_n`, `cheap_areas`, `dear_areas` | over all LIVE (same on every page): areas with >= 5 priced rooms, ranked by median room rent; text of the 3 lowest / 3 highest, e.g. "Marathahalli (₹10,800), Balagere (₹13,200) and Mahadevapura (₹13,000)" |
+| `under10_n`, `under15_n` | priced rooms with rent <= ₹10,000 / <= ₹15,000 |
+| `this_rent`, `area_room_median`, `area_rooms_n`, `this_vs_area_txt`, `this_dep_months` | listing pages only: `rule_items(..., this=place)` with rs = the area's places. Median of the OTHER priced rooms in the area; text "about the same as" / "12% above" / "8% below"; this place's deposit in months |
 | `updated` | the page's "Updated" date string |
 
 If a metric is not computable (no data), it counts as 0 for `needs`.

@@ -156,7 +156,7 @@ def footer():
 <div class="brand"><a class="logo" href="/" aria-label="HiFlatmate home"><span class="hi">hi</span>flatmate</a><p>Rooms, flats and flatmates in Bangalore. No brokerage.</p></div>
 <div class="fcols">
 <div><p class="fh">Areas</p><ul><li><a href="/bangalore/">Flats and flatmates in Bangalore</a></li>{areas}</ul></div>
-<div><p class="fh">Near offices</p><ul>{hubs}<li><a href="/bangalore/near/">All offices, colleges and metro</a></li><li><a href="/bangalore/rent-report/">Bangalore rent report</a></li>{'<li><a href="/guides/">Guides</a></li>' if GUIDES else ''}</ul></div>
+<div><p class="fh">Near offices</p><ul>{hubs}<li><a href="/bangalore/near/">All offices, colleges and metro</a></li><li><a href="/bangalore/rent-report/">Bangalore rent report</a></li>{'<li><a href="/guides/">Guides</a></li>' if GUIDES else ''}{'<li><a href="/bangalore/questions/">Questions and answers</a></li>' if FAQ.get('city') else ''}</ul></div>
 <div><p class="fh">HiFlatmate</p><ul><li><a href="/about/">About</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/safety/">Safety</a></li><li><a href="/pricing/">Pricing</a></li><li><a href="/contact/">Contact us</a></li></ul></div>
 <div><p class="fh">Legal</p><ul><li><a href="/terms/">Terms</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/refund/">Refunds and cancellations</a></li><li><a href="/shipping/">Delivery policy</a></li></ul></div>
 </div></div>
@@ -431,7 +431,7 @@ def place_page(r):
 </aside>
 </div>
 <a class="stickycta" href="#lock">🔒 {contact_label(r)} · from ₹499</a>
-{(lambda fq: f'<section class="sec"><h2>Questions about this place</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('listing', [r], loc or 'Bangalore', [], 'listing', None, {'area': loc or 'Bangalore'}))}
+{(lambda fq: f'<section class="sec"><h2>Questions about this place</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('listing', BY_AREA.get(loc) or [], loc or 'Bangalore', [], 'listing', None, {'area': loc or 'Bangalore'}, this=r))}
 <section class="sec"><h2>Similar places nearby</h2><div class="grid">{''.join(card(x) for x in sim)}</div>
 <p>{f'<a class="more" href="/bangalore/{AREA[loc]}/">All places in {esc(loc)} →</a>' if loc in AREA_PAGES else '<a class="more" href="/bangalore/">All places in Bangalore →</a>'}</p></section>
 </div></main>
@@ -612,7 +612,7 @@ body = f'''{head(f'Flats and Flatmates in Bangalore: {s["n"]} rooms, no brokerag
 <section class="sec"><h2>By need</h2><div class="tiles">{need_tiles}</div></section>
 <section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(LIVE[:20]))}</div>{pager('/bangalore/', extra_pages('/bangalore/', 'Flats and flatmates in Bangalore', f'All {s["n"]} rooms, flats and PGs in Bangalore, newest first.', 'All places in Bangalore', LIVE, 20, lambda r, e: card(r, eager=e), [('Home', '/'), ('Bangalore', '/bangalore/')]), 1)}<p><a class="more" href="/app/">Filter all {s["n"]} places →</a></p></section>
 {f'<section class="sec"><h2>Finding a room in Bangalore</h2><div class="prose"><p>{esc(city_tx["about"])}</p></div></section>' if city_tx.get('about') else ''}
-{(lambda fq: f'<section class="sec"><h2>Questions</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('city', LIVE, 'Bangalore', [], 'city', None, {}, tail=[] if FAQ.get('city') else (city_tx.get('faqs') or [])))}
+{(lambda fq: f'<section class="sec"><h2>Questions</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('city', LIVE, 'Bangalore', [], 'city', None, {}, tail=[] if FAQ.get('city') else (city_tx.get('faqs') or [])))}{'<p><a class="more" href="/bangalore/questions/">All questions and answers →</a></p>' if FAQ.get('city') else ''}
 </div></main>{footer()}'''
 write('/bangalore/', body); SITEMAP_PAGES.append(('/bangalore/', lastmod(LIVE)))
 

@@ -183,17 +183,32 @@ try:
     FAQ = _fq.load_faqs(f'{HERE}/content/faqs')
 except Exception as _e:
     print('faqs: not loaded:', _e); _fq, FAQ = None, {}
-def page_faqs(page, rs, place, code_items, file=None, key=None, values=None, tail=()):
+def page_faqs(page, rs, place, code_items, file=None, key=None, values=None, tail=(), this=None, limit=16):
     """code questions (with ids) + live-data rules + written items + the owner-approved area texts' faqs (tail);
     the questions session's faq_rules.select() drops repeats and trims to 16 by rank (tail always stays)"""
     code_items = [dict(c) for c in code_items]
     if not _fq or not FAQ: return (code_items + list(tail))[:16]
     try:
-        rules = _fq.rule_items(FAQ, page, rs, LIVE, place, TODAY, UPDATED, money) if rs else []
+        rules = (_fq.rule_items(FAQ, page, rs, LIVE, place, TODAY, UPDATED, money, **({'this': this} if this is not None else {})) if rs else [])
         written = _fq.written_items(FAQ, file, key, {**(values or {}), 'name': (values or {}).get('name', place), 'updated': UPDATED}) if file else []
-        return _fq.select(code_items, rules, written, tail, FAQ, limit=16)
+        return _fq.select(code_items, rules, written, tail, FAQ, limit=limit)
     except Exception as _e:
         print('faqs: error on', page, place, _e); return (code_items + list(tail))[:16]
+def questions_page():
+    """/bangalore/questions/: every written city question and every city live-data rule, no 16 cap (questions session v2)"""
+    if not FAQ.get('city'): return
+    path = '/bangalore/questions/'
+    fq = page_faqs('city', LIVE, 'Bangalore', [], 'city', None, {}, limit=60)
+    if len(fq) < 8: return
+    cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), ('Questions and answers', path)])
+    body = f'''{head('Renting in Bangalore: Questions and Answers | HiFlatmate', f'{len(fq)} answers about renting a room or flat in Bangalore: rent, deposit, notice, flatmates and safety. Rent and deposit answers use live posts, updated {UPDATED}.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
+{header()}<div class="gut">{cr}</div>
+<main class="page gut"><div class="wrap"><h1>Renting in Bangalore: questions and answers</h1>
+<p class="answer">Answers to the questions people ask most before they rent a room or a flat in Bangalore. Rent and deposit answers come from live posts on HiFlatmate.</p><p class="updated">Updated {UPDATED}</p>
+<section class="sec">{faq_block(fq)}</section>
+<p class="note"><a href="/bangalore/">All places in Bangalore</a> · <a href="/bangalore/rent-report/">Rent report</a> · <a href="/guides/">Guides</a></p>
+</div></main>{footer()}'''
+    write(path, body); SITEMAP_PAGES.append((path, lastmod(LIVE)))
 def faq_link_sweep():
     """after every page is written: an FAQ link whose target page was not built in this run (and is not a hand-written
     page on disk) is removed, the answer stays (content/faqs/README.md rule)"""
@@ -533,7 +548,7 @@ def write_text_queue():
                'items': q}, open(f'{SEO_DIR}/text_queue.json', 'w'), indent=1, ensure_ascii=False)
 def seo_write():
     for sl, x in NP.items(): near_page(sl, x)
-    near_index(); rent_report(); write_guides()
+    near_index(); rent_report(); write_guides(); questions_page()
     open(f'{HERE}/{INDEXNOW_KEY}.txt', 'w').write(INDEXNOW_KEY)
     lines = ['# made by build_site.py (seo_layer.py): offices folded into a parent near page. Do not edit by hand.']
     for c in sorted(cands, key=lambda c: c['slug']):

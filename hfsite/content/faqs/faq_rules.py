@@ -58,8 +58,9 @@ def is_pets(r):
     return 'Pet friendly' in t or 'Pets at home' in t or 'pets allowed' in _rules_text(r)
 
 
-def metrics(rs, live, today, updated):
-    """All metrics of README.md for one page's place set rs. live = all LIVE places (for city figures)."""
+def metrics(rs, live, today, updated, this=None):
+    """All metrics of README.md for one page's place set rs. live = all LIVE places (for city figures).
+    this = the place of a place page (listing rules compare it with rs, its area's places)."""
     m = {'n': len(rs), 'updated': updated}
     rooms = [r for r in rs if r['kind'] == ROOM and r.get('rent')]
     rv = [r['rent'] for r in rooms]
@@ -74,6 +75,19 @@ def metrics(rs, live, today, updated):
         m['room_vs_city_pct'] = int(round(abs(d) * 100))
         m['room_vs_city'] = 'about the same as' if abs(d) < 0.05 else ('higher than' if d > 0 else 'lower than')
         m['room_vs_city_txt'] = 'about the same as' if abs(d) < 0.05 else f"{m['room_vs_city_pct']}% {'higher' if d > 0 else 'lower'} than"
+    # area ranking over all LIVE (same on every page): areas with >= 5 priced rooms
+    by_area = {}
+    for r in live:
+        if r['kind'] == ROOM and r.get('rent') and r.get('loc'):
+            by_area.setdefault(r['loc'], []).append(r['rent'])
+    ranked = sorted((_med(v), a) for a, v in by_area.items() if len(v) >= 5)
+    m['ranked_areas_n'] = len(ranked)
+    if len(ranked) >= 6:
+        fmt = lambda xs: ', '.join(f"{a} ({'₹{:,}'.format(v)})" for v, a in xs[:-1]) + f" and {xs[-1][1]} ({'₹{:,}'.format(xs[-1][0])})"
+        m['cheap_areas'] = fmt(ranked[:3])
+        m['dear_areas'] = fmt(ranked[::-1][:3])
+    m['under10_n'] = sum(1 for x in rv if x <= 10000)
+    m['under15_n'] = sum(1 for x in rv if x <= 15000)
     dep = [r for r in rooms if r.get('depositAmt')]
     m['dep_n'] = len(dep)
     if dep:
@@ -129,13 +143,23 @@ def metrics(rs, live, today, updated):
     m['pets_n'] = sum(map(is_pets, rs))
     m['gated_n'] = sum(r.get('home') == 'Gated society' for r in rs)
     m['gated_pct'] = int(round(100 * m['gated_n'] / len(rs))) if rs else 0
+    if this is not None and this.get('kind') == ROOM and this.get('rent') and m.get('room_median'):
+        others = [r['rent'] for r in rooms if r is not this and r.get('id') != this.get('id')]
+        if others:
+            om = _med(others)
+            m['this_rent'], m['area_room_median'], m['area_rooms_n'] = this['rent'], om, len(others)
+            d = (this['rent'] - om) / om
+            m['this_vs_area_txt'] = 'about the same as' if abs(d) < 0.05 else f"{int(round(abs(d) * 100))}% {'above' if d > 0 else 'below'}"
+            if this.get('depositAmt'):
+                mo = round(this['depositAmt'] / this['rent'] * 2) / 2
+                m['this_dep_months'] = str(int(mo)) if mo == int(mo) else str(mo)
     pg = [r['rent'] for r in rs if r['kind'] == PG and r.get('rent')]
     m['pg_n'] = sum(r['kind'] == PG for r in rs)
     m['pg_rent_n'], m['pg_median'] = len(pg), _med(pg)
     return m
 
 
-MONEY_KEYS = re.compile(r'(median|_p25|_p75|_min|_max)$')
+MONEY_KEYS = re.compile(r'(median|_p25|_p75|_min|_max|this_rent)$')
 
 
 def _fill(text, m, money, extra):
@@ -164,9 +188,10 @@ def load_faqs(folder):
     return F
 
 
-def rule_items(F, page, rs, live, place, today, updated, money):
-    """Live-data questions for one page. page: area | area-female | metro | office | college | filter | city | listing."""
-    m = metrics(rs, live, today, updated)
+def rule_items(F, page, rs, live, place, today, updated, money, this=None):
+    """Live-data questions for one page. page: area | area-female | metro | office | college | filter | city | listing.
+    For 'listing': rs = the places of the place's area, place = the area name, this = the place itself."""
+    m = metrics(rs, live, today, updated, this)
     near = page in ('metro', 'office', 'college')
     ex = {'place': place, 'at_place': ('near ' if near else 'in ') + place, 'At_place': ('Near ' if near else 'In ') + place}
     out = []
