@@ -67,3 +67,8 @@ a:hover{text-decoration-color:currentColor}
 .help svg,.help svg.wa{width:22px;height:22px;color:#1fb855;fill:currentColor}
 @media print{.help{display:none}}
 @media (prefers-reduced-motion:reduce){.btn,.pay,.hdr nav a[href="/login/"]{transition:none}}
+
+/* breadcrumbs on hand-written pages (20 Nov 2026) */
+.crumbs{max-width:760px;margin:0 auto;padding:22px 20px 0;font-size:13.5px;color:#646a85;display:flex;flex-wrap:wrap;gap:4px}
+.crumbs a{color:#646a85;text-decoration:none}
+.crumbs+.doc{padding-top:20px}

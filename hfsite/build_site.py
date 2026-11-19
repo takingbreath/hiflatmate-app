@@ -128,7 +128,7 @@ def head(title, desc, path, robots='index,follow', og_img='/assets/og/bangalore.
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
-<meta name="robots" content="{robots}">
+<meta name="robots" content="{robots + (',max-image-preview:large' if robots == 'index,follow' else '')}">
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="HiFlatmate"><meta property="og:locale" content="en_IN">
 <meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc)}"><meta property="og:url" content="{url}">
@@ -521,6 +521,7 @@ for a in sorted(AREA_PAGES):
 {stat_boxes(s)}
 <div class="chips" style="margin-top:10px">{sub}<a class="chip" href="/app/?area={qs(a)}">Filter these places</a></div>
 {area_listings(a, rs) or f'<section class="sec"><h2>Places in {esc(a)}, newest first</h2><div class="grid">' + ''.join(card(r, eager=i < 2) for i, r in enumerate(rs)) + '</div></section>'}
+{area_map(a)}
 {f'<section class="sec"><h2>Living in {esc(a)}</h2><div class="prose">{guide}</div></section>' if guide else ''}
 {f'<section class="sec"><h2>Getting to work from {esc(a)}</h2>{"<p class=prose>" + esc(commute) + "</p>" if commute else ""}<div class="tiles">{hub_line}</div><p class="note">Straight-line distances. Travel time depends on traffic.</p></section>' if hubs else ''}
 <section class="sec"><h2>Questions about {esc(a)}</h2>{faq_block(page_faqs('area', rs, a, area_faqs(a, rs, s), 'areas', a, {'area': a}, tail=tx.get('faqs') or []))}</section>
@@ -601,7 +602,7 @@ cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/')])
 area_tiles = ''.join(f'<a class="tile" href="/bangalore/{AREA[a]}/">{esc(a)}<span>{len(BY_AREA[a])}</span></a>' for a in sorted(AREA_PAGES, key=lambda a: (-len(BY_AREA[a]), a)))
 need_tiles = ''.join(f'<a class="tile" href="/bangalore/{sl}/">{esc(h1.replace(" in Bangalore", ""))}<span>{n}</span></a>' for sl, (h1, n) in NEED_PAGES.items())
 hub_tiles = ''.join(f'<a class="tile" href="/bangalore/near/{sl}/">{esc(NEAR[sl][0][0])}<span>{len(NEAR[sl][2])}</span></a>' for sl in sorted(NEAR_PAGES))
-body = f'''{head(f'Flats and Flatmates in Bangalore: {s["n"]} rooms, no brokerage | HiFlatmate', f'{s["n"]} rooms, flats and PGs in Bangalore from the last 30 days. Rent, deposit, move-in date and nearest metro. Contact the poster directly, no brokerage.', '/bangalore/', 'index,follow', '/assets/og/bangalore.png', [ld])}
+body = f'''{head(f'Flats and Flatmates in Bangalore: {s["n"]} rooms, no brokerage | HiFlatmate', f'All {s["n"]} live rooms, flats and PGs in Bangalore by area, office, metro station and budget. A single room typically costs {money(s["median"])} a month. Updated {UPDATED}.', '/bangalore/', 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Flats and flatmates in Bangalore</h1>
 <p class="answer">HiFlatmate lists {s["n"]} rooms, flats and PGs in Bangalore, posted in the last 30 days. Single rooms in shared flats cost {money(s["min"])} to {money(s["max"])} a month, typically {money(s["median"])}.</p>
@@ -623,6 +624,7 @@ n_new = sum(1 for r in LIVE if (NOW - posted(r)).total_seconds() < 86400)
 org = {'@context': 'https://schema.org', '@type': 'Organization', 'name': 'HiFlatmate', 'legalName': 'Peereve Technologies Private Limited', 'url': SITE + '/', 'logo': SITE + '/assets/logo-512.png',
        'email': 'support@hiflatmate.com', 'telephone': '[historical personal phone redacted]',
        'address': {'@type': 'PostalAddress', 'streetAddress': '176F Sainik Colony', 'addressLocality': 'Jammu', 'addressRegion': 'Jammu and Kashmir', 'postalCode': '180011', 'addressCountry': 'IN'}}
+org.update({'founder': {'@type': 'Person', 'name': 'Akhilesh Khajuria', 'jobTitle': 'Founder'}, 'foundingDate': '2026-11', 'areaServed': {'@type': 'City', 'name': 'Bangalore'}})   # brand facts (same Person as the guide author)
 if SAME_AS: org['sameAs'] = SAME_AS   # content/brand.json (written by the brand session)
 web = {'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'HiFlatmate', 'alternateName': 'hiflatmate.com', 'url': SITE + '/'}
 SEARCH_SVG = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>'

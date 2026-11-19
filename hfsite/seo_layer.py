@@ -151,6 +151,46 @@ def metro_url(name):
     sl = slug(name) + '-metro'
     return nurl(sl) if NP.get(sl, {}).get('state') == 'index' else None
 
+# ---------- area map: area centres only (never a place's point), inline SVG, no outside files (audit 20 Nov) ----------
+def area_map(a, R=4.0):
+    c = area_pt(a)
+    if not c: return ''
+    W_, H_ = 640, 400; sc = min(W_, H_) / 2 / R * 0.92          # px per km
+    def xy(pt):
+        dx = (pt[1] - c[1]) * 111.32 * math.cos(math.radians(c[0])); dy = (pt[0] - c[0]) * 110.57
+        return W_ / 2 + dx * sc, H_ / 2 - dy * sc
+    pts = [(o, area_pt(o), len(BY_AREA.get(o, []))) for o in sorted(BY_AREA) if area_pt(o) and km(c, area_pt(o)) <= R * 1.25]
+    ms = [m for m in METRO_ALL if km(c, (m['lat'], m['lng'])) <= R * 1.1]
+    out = [f'<svg class="amap" viewBox="0 0 {W_} {H_}" role="img" aria-labelledby="amap-t"><title id="amap-t">Map of {esc(a)} and nearby areas with live places (area centres, approximate)</title>',
+           f'<rect width="{W_}" height="{H_}" rx="18" fill="#f4f6fb"/>']
+    boxes = []   # label boxes already placed: a label that would overlap one is left out (the circle stays)
+    def free(x0, y0, w, h):
+        if x0 < 2 or x0 + w > W_ - 2 or y0 < 2 or y0 + h > H_ - 2: return False
+        if any(not (x0 + w < bx or bx + bw < x0 or y0 + h < by or by + bh < y0) for bx, by, bw, bh in boxes): return False
+        boxes.append((x0, y0, w, h)); return True
+    circ, labs = [], []
+    for o, pt, n in sorted(pts, key=lambda t: (t[0] != a, -t[2], t[0])):
+        x, y = xy(pt)
+        if not (-40 < x < W_ + 40 and -40 < y < H_ + 40): continue
+        r = max(10, min(46, 7 + 4.2 * math.sqrt(n)))
+        cur = o == a
+        fill, stroke = ('#ffa3b6', '#e0607e') if cur else ('#cfd5f3', '#9aa5dd')
+        el = f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="{fill}" fill-opacity="{0.85 if cur else 0.55}" stroke="{stroke}" stroke-width="2"/>'
+        fs = 15 if cur else 12.5; t = f'{o} · {n}'; w = len(t) * fs * 0.56
+        lab = f'<text x="{x:.0f}" y="{y + r + 15:.0f}" text-anchor="middle" font-size="{fs}" font-weight="{700 if cur else 500}" fill="#151a33">{esc(t)}</text>' if free(x - w / 2, y + r + 2, w, fs + 2) else ''
+        item = (f'<a href="/bangalore/{AREA[o]}/">' + el + lab + '</a>') if (o in AREA_PAGES and not cur) else el + lab
+        (circ.insert(0, item) if not cur else circ.append(item))   # the current area is drawn last (on top)
+    for m in ms:
+        x, y = xy((m['lat'], m['lng']))
+        w = len(m['name']) * 11 * 0.56
+        if 8 < x < W_ - 8 and 8 < y < H_ - 8 and free(x - 6, y - 6, w + 16, 13):
+            labs.append(f'<rect x="{x - 5:.0f}" y="{y - 5:.0f}" width="10" height="10" rx="2" fill="#151a33"/><text x="{x + 9:.0f}" y="{y + 4:.0f}" font-size="11" fill="#4a5070">{esc(m["name"])}</text>')
+    out += circ + labs
+    out.append(f'<line x1="20" y1="{H_ - 22}" x2="{20 + sc:.0f}" y2="{H_ - 22}" stroke="#151a33" stroke-width="3"/><text x="20" y="{H_ - 30}" font-size="11" fill="#4a5070">1 km</text>'
+               f'<text x="{W_ - 18}" y="28" text-anchor="end" font-size="12" fill="#4a5070">N ↑</text></svg>')
+    return (f'<section class="sec"><h2>Where the places are</h2>{"".join(out)}'
+            '<p class="note">Circles sit on area centres and grow with the number of live places. They never show an address. Squares are metro stations.</p></section>')
+
 # ---------- sub-area sections (HSR sectors, Koramangala blocks), from public text only ----------
 SUBAREA = {'HSR Layout': ('Sector', r'\b(?:sector|sec)\s*-?\s*(\d)\b|\b(\d)(?:st|nd|rd|th)\s+sector\b', 'sector'),
            'Koramangala': ('Block', r'\b(\d)(?:st|nd|rd|th)?\s*block\b|\bblock\s*(\d)\b', 'block')}
@@ -496,7 +536,7 @@ def rent_report():
           'spatialCoverage': {'@type': 'Place', 'name': 'Bangalore, Karnataka, India'}, 'creator': {'@type': 'Organization', 'name': 'HiFlatmate', 'url': SITE + '/'},
           'isAccessibleForFree': True, 'license': SITE + '/terms/',
           'variableMeasured': ['Median single-room rent (INR per month)', 'Median deposit (INR)', 'Number of live places']}
-    body = f'''{head(f'Bangalore Rent Report, {NOW.strftime("%B %Y")}: Single-Room Rent by Area | HiFlatmate', f'Median single-room rent, deposit and live supply in {len(rows_)} Bangalore areas, from live posts. Method and date stated. Updated {UPDATED}.', path, 'index,follow', '/assets/og/bangalore.png', [ld, ds])}
+    body = f'''{head(f'Bangalore Rent Report, {NOW.strftime("%B %Y")}: Single-Room Rent by Area | HiFlatmate', f'Median single-room rent, deposit and live supply in {len(rows_)} Bangalore areas, from live posts. Method and date stated. Updated {UPDATED}.', path, 'index,follow', og_image('rent-report', f'Bangalore rent report, {NOW.strftime("%B %Y")}', f'Typical single room {money(med(allroom))} a month · {len(rows_)} areas'), [ld, ds])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Bangalore rent report: rooms and flats by area</h1>
 <p class="answer">{esc(summ)}</p><p class="updated">Data date: {UPDATED}. Rebuilt every time the site updates.</p>
@@ -511,6 +551,17 @@ def rent_report():
 <p class="note"><a href="/bangalore/">All places in Bangalore</a> · <a href="/bangalore/near/">Rooms near offices and metro</a></p>
 </div></main>{footer()}'''
     write(path, body); SITEMAP_PAGES.append((path, lastmod(LIVE)))
+
+# ---------- share images (1200x630) for guides and the rent report, made with og.py's card(); the file name holds a hash of the text ----------
+def og_image(key, title, line):
+    try:
+        import og as _og
+        h_ = hashlib.sha1((title + '|' + line).encode()).hexdigest()[:8]
+        rel = f'/assets/og/{key}-{h_}.png'
+        if not os.path.exists(HERE + rel): _og.card(HERE + rel, title, line)
+        return rel
+    except Exception as e:
+        print('og image not made:', key, e); return '/assets/og/bangalore.png'
 
 # ---------- guides (content/guides/*.md, written by another session; only "approved" ones are published) ----------
 GDIR = os.environ.get('HF_GUIDES_DIR') or f'{HERE}/content/guides'   # the env var is for tests only
@@ -613,7 +664,7 @@ def write_guides():
                'publisher': org_, 'mainEntityOfPage': SITE + path, 'inLanguage': 'en-IN'}
         try: upd_h = dt.date.fromisoformat(upd).strftime('%-d %b %Y')
         except Exception: upd_h = upd
-        write(path, f'''{head(m_['title'] + ' | HiFlatmate', m_.get('description') or m_['title'], path, 'index,follow', '/assets/og/bangalore.png', [ld, art])}
+        write(path, f'''{head(m_['title'] + ' | HiFlatmate', m_.get('description') or m_['title'], path, 'index,follow', og_image('guide-' + sl, re.sub(r'\s*\(.*?\)\s*$', '', m_['title']), 'Guide · HiFlatmate Bangalore'), [ld, art])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><article class="wrap"><h1>{esc(m_['title'])}</h1><p class="updated">By {esc(au)} · Updated {esc(upd_h)}</p>
 <div class="prose guide">{md_html(md)}{_guide_extras(sl, m_)}</div>

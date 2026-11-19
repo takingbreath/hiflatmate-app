@@ -408,3 +408,5 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 .alertbox h2{margin-top:0;font-size:18px}
 .qlinks{padding-left:18px;line-height:1.8}
 .answer p{margin:0}
+.amap{width:100%;height:auto;display:block;max-width:760px}
+.amap a:hover circle{fill-opacity:.9}
