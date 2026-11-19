@@ -71,7 +71,7 @@ for o in _osm:
 cands = [c for c in cands if c['slug'] not in SKIP]
 for c in cands:   # corrected map points (office_texts.json lat/lng)
     if OTX.get(c['slug'], {}).get('lat'): c['pt'] = (OTX[c['slug']]['lat'], OTX[c['slug']]['lng'])
-INDEXED = [(sl, NEAR[sl][1], {r['id'] for _, r in NEAR[sl][2]}, 'office') for sl in NEAR_PAGES]
+INDEXED = [(sl, NEAR[sl][1], {r['id'] for _, r in NEAR[sl][2]}, 'office') for sl in sorted(NEAR_PAGES)]
 for c in cands:
     c['rad'] = 3.0 if c['group'] == 'college' else NEAR_KM
     c['near'] = near_list(c['pt'], c['rad'])
@@ -178,6 +178,7 @@ def area_listings(a, rs):
 # ---------- FAQ blocks (content/faqs/*.json from the questions session; format in its README.md) ----------
 sys.path.insert(0, f'{HERE}/content/faqs')
 try:
+    if not os.path.exists(f'{HERE}/content/faqs/READY'): raise RuntimeError('content/faqs/READY not there yet (the questions session creates it when its files are final)')
     import faq_rules as _fq
     FAQ = _fq.load_faqs(f'{HERE}/content/faqs')
 except Exception as _e:
@@ -310,7 +311,7 @@ def near_index():
     cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), ('Near offices and metro', path)])
     def tiles(items): return '<div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(sl)}">{esc(n)}<span>{c}</span></a>' for sl, n, c in items) + '</div>'
     ms = sorted(((sl, x['name'], len(x['near'])) for sl, x in NP.items() if x['type'] == 'metro' and x['state'] == 'index'), key=lambda y: y[1])
-    hubs_ = [(sl, NEAR[sl][0][0], len(NEAR[sl][2])) for sl in NEAR_PAGES]
+    hubs_ = [(sl, NEAR[sl][0][0], len(NEAR[sl][2])) for sl in sorted(NEAR_PAGES)]
     offs = sorted(((sl, x['where'], len(x['near'])) for sl, x in NP.items() if x['type'] == 'office' and x['state'] == 'index'), key=lambda y: y[1].lower())
     cols = sorted(((sl, x['name'], len(x['near'])) for sl, x in NP.items() if x['type'] == 'college' and x['state'] == 'index'), key=lambda y: y[1].lower())
     n = len(ms) + len(hubs_) + len(offs) + len(cols)

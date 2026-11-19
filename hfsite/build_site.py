@@ -149,7 +149,7 @@ def header():
 <nav><a class="hide-s" href="/bangalore/">Bangalore</a><a class="hide-s" href="/pricing/">Pricing</a><a class="btn-login" id="acct" href="/login/">Log in</a></nav></div></header>'''
 
 def footer():
-    top = sorted(BY_AREA, key=lambda a: -len(BY_AREA[a]))[:8]
+    top = sorted(BY_AREA, key=lambda a: (-len(BY_AREA[a]), a))[:8]
     areas = ''.join(f'<li><a href="/bangalore/{AREA[a]}/">Flatmates in {esc(a)}</a></li>' for a in top if a in AREA_PAGES)
     hubs = ''.join(f'<li><a href="/bangalore/near/{s}/">Near {esc(n)}</a></li>' for n, s, *_ in HUBS if s in NEAR_PAGES)
     return f'''<footer class="foot"><div class="in">
@@ -598,9 +598,9 @@ seo_write()   # SEO layer 2 pages (metro, offices, colleges, near index, rent re
 s = stats_for(LIVE)
 city_tx = TX.get('city', {})
 cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/')])
-area_tiles = ''.join(f'<a class="tile" href="/bangalore/{AREA[a]}/">{esc(a)}<span>{len(BY_AREA[a])}</span></a>' for a in sorted(AREA_PAGES, key=lambda a: -len(BY_AREA[a])))
+area_tiles = ''.join(f'<a class="tile" href="/bangalore/{AREA[a]}/">{esc(a)}<span>{len(BY_AREA[a])}</span></a>' for a in sorted(AREA_PAGES, key=lambda a: (-len(BY_AREA[a]), a)))
 need_tiles = ''.join(f'<a class="tile" href="/bangalore/{sl}/">{esc(h1.replace(" in Bangalore", ""))}<span>{n}</span></a>' for sl, (h1, n) in NEED_PAGES.items())
-hub_tiles = ''.join(f'<a class="tile" href="/bangalore/near/{sl}/">{esc(NEAR[sl][0][0])}<span>{len(NEAR[sl][2])}</span></a>' for sl in NEAR_PAGES)
+hub_tiles = ''.join(f'<a class="tile" href="/bangalore/near/{sl}/">{esc(NEAR[sl][0][0])}<span>{len(NEAR[sl][2])}</span></a>' for sl in sorted(NEAR_PAGES))
 body = f'''{head(f'Flats and Flatmates in Bangalore: {s["n"]} rooms, no brokerage | HiFlatmate', f'{s["n"]} rooms, flats and PGs in Bangalore from the last 30 days. Rent, deposit, move-in date and nearest metro. Contact the poster directly, no brokerage.', '/bangalore/', 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Flats and flatmates in Bangalore</h1>
@@ -618,7 +618,7 @@ write('/bangalore/', body); SITEMAP_PAGES.append(('/bangalore/', lastmod(LIVE)))
 
 # ---------- landing page ----------
 new_today = LIVE[:10]
-top_areas = sorted(AREA_PAGES, key=lambda a: -len(BY_AREA[a]))[:8]
+top_areas = sorted(AREA_PAGES, key=lambda a: (-len(BY_AREA[a]), a))[:8]
 n_new = sum(1 for r in LIVE if (NOW - posted(r)).total_seconds() < 86400)
 org = {'@context': 'https://schema.org', '@type': 'Organization', 'name': 'HiFlatmate', 'legalName': 'Peereve Technologies Private Limited', 'url': SITE + '/', 'logo': SITE + '/assets/logo-512.png',
        'email': 'support@hiflatmate.com', 'telephone': '[historical personal phone redacted]',
@@ -687,7 +687,7 @@ landing = f'''{head('Flats and Flatmates in Bangalore: Rooms, PGs, No Brokerage 
 <div class="center gut"><a class="btn lg" href="/bangalore/">See all {len(LIVE)} places {ARROW}</a></div></section>
 
 <section class="band gut" id="offices" aria-labelledby="h-off"><h2 id="h-off">Start with your office</h2>
-<div class="night"><ul>{''.join(hub_li(sl) for sl in sorted(NEAR_PAGES, key=lambda x: -len(NEAR[x][2])))}</ul>
+<div class="night"><ul>{''.join(hub_li(sl) for sl in sorted(NEAR_PAGES, key=lambda x: (-len(NEAR[x][2]), x)))}</ul>
 <p>Another office or college? <a href="#top" data-focus-search>Type it in the search</a>.</p></div></section>
 
 <section class="band gut" aria-labelledby="h-areas"><h2 id="h-areas">Popular areas</h2>

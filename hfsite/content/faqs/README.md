@@ -24,7 +24,7 @@ The build reads these files on every run, so live-data answers stay true after e
 
 - `id`: unique inside its file; stable (used to merge, replace or drop).
 - `q`, `a`: plain text. No HTML, no markdown. `a` may contain placeholders `{name}` (see below).
-- `link` (optional): render after the answer as a normal link. Only links that exist on the live site.
+- `link` (optional): render after the answer as a normal link. The build drops the link when its target is not a page of the same build (e.g. a guide that is not approved yet).
 - `replaces` (optional): id of a question the code makes today that this item replaces (see "Existing questions").
 - Order in the file = order on the page.
 
@@ -44,7 +44,10 @@ No number may be hard-coded in a written answer, except fixed facts (₹499, ₹
 - `pages`: page types where the rule runs. `{place}` = area name, "{station} metro", office name, college name, or "Bangalore" for `city`.
 - `needs`: every metric listed must be >= the number given, otherwise the rule is skipped on that page (no question shown). Never show a question with a missing number.
 - `parts` (optional): extra sentences, each with its own `needs`; append in order when met.
-- `when` (optional): extra condition by name (listed per rule in the comment field `note`).
+- `unless` (optional): skip the rule when every minimum in it is met (e.g. `{"veg_n": 3}`).
+- `q_near` (optional): question text used on metro, office and college pages instead of `q`.
+- `replaces` (optional): a code question id or a list of ids; the rule takes the place of the first one present on the page.
+- Placeholders `{at_place}` / `{At_place}`: "in <area>" / "In <area>" on area and city pages, "near <name>" / "Near <name>" on metro, office and college pages.
 - Each rule runs on the page's own place set `rs` (the same set the page lists: area places, places within the page radius, the filter's places, all LIVE for city).
 
 ### Metrics (all computed on `rs`; money is shown with `money()`)
@@ -59,6 +62,7 @@ Rooms = `kind == "Room in shared flat"` with a `rent`. Flats = `kind == "Whole f
 | `city_room_median` | the same median over all LIVE |
 | `room_vs_city` | text: "about the same as" if \|room_median − city_room_median\| < 5% of city, else "higher than" / "lower than" |
 | `room_vs_city_pct` | absolute % difference, integer |
+| `room_vs_city_txt` | "about the same as" or "<pct>% higher than" / "<pct>% lower than" |
 | `dep_n` | rooms with both `rent` and `depositAmt` |
 | `dep_median` | median `depositAmt` of those rooms, rounded to ₹1,000 |
 | `dep_months` | median of `depositAmt / rent` for those rooms, rounded to 0.5 and shown as "2", "2.5", "3" |
@@ -70,11 +74,12 @@ Rooms = `kind == "Room in shared flat"` with a `rent`. Flats = `kind == "Whole f
 | `flat1_n`, `flat1_median`, `flat2_n`, `flat2_median`, `flat3_n`, `flat3_median` | whole flats with rent and `bhk` 1BHK / 2BHK / 3BHK |
 | `maint_n`, `maint_median` | places whose `costs.maintenance` is a number > 0; median, rounded to ₹100 |
 | `cook_n`, `cook_median`, `maid_n`, `maid_median` | same for `costs.cook`, `costs.maid` |
+| `setup_n`, `setup_median` | rooms whose `costs.setup_cost` is a number > 0; median rounded to ₹500 |
 | `ready_n` | places whose `avail` date is on or before today + 3 days (move in now) |
 | `month_n`, `next_month_n`, `next_month_name` | places with `avail` inside the current calendar month (after today + 3 days) / the next calendar month; month name e.g. "December" |
 | `metro_top`, `metro_top_n` | most common `metro` (nearest station) in `rs` and its count |
-| `metro_km_median` | median `metroKm` over places that have it, 1 decimal |
-| `metro_1km_n` | places with `metroKm <= 1.0` |
+| `metro_km_median` | median `metroKm` over places that have it and no `metroApprox` (exact location only), 1 decimal |
+| `metro_1km_n` | same exact-location places with `metroKm <= 1.0` |
 | `veg_n` | places with tag "Veg only" or a rule containing "Vegetarian only" / "Vegetarian flatmate" / "Vegetarian preferred" |
 | `nonveg_n` | places with tag "Non-veg OK" or a rule containing "Non-veg" / "No food restrictions" |
 | `pets_n` | places with tag "Pet friendly" or "Pets at home", or rule "Pets allowed" |

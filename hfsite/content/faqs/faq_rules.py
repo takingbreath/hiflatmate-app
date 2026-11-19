@@ -97,6 +97,8 @@ def metrics(rs, live, today, updated):
     for b, k in (('1BHK', 'flat1'), ('2BHK', 'flat2'), ('3BHK', 'flat3')):
         v = [r['rent'] for r in rs if r['kind'] == FLAT and r.get('rent') and r.get('bhk') == b]
         m[k + '_n'], m[k + '_median'] = len(v), _med(v, 500)
+    su = [x for x in (_num((r.get('costs') or {}).get('setup_cost')) for r in rs if r['kind'] == ROOM) if x]
+    m['setup_n'], m['setup_median'] = len(su), _med(su, 500)
     for c in ('maintenance', 'cook', 'maid'):
         v = [x for x in (_num((r.get('costs') or {}).get(c)) or (_num(r.get('maint')) if c == 'maintenance' else None) for r in rs) if x]
         k = 'maint' if c == 'maintenance' else c
@@ -165,19 +167,21 @@ def load_faqs(folder):
 def rule_items(F, page, rs, live, place, today, updated, money):
     """Live-data questions for one page. page: area | area-female | metro | office | college | filter | city | listing."""
     m = metrics(rs, live, today, updated)
+    near = page in ('metro', 'office', 'college')
+    ex = {'place': place, 'at_place': ('near ' if near else 'in ') + place, 'At_place': ('Near ' if near else 'In ') + place}
     out = []
     for r in (F.get('rules') or {}).get('rules', []):
         if page not in r['pages'] or not _ok(r.get('needs'), m):
             continue
         if r.get('unless') and _ok(r['unless'], m):   # skip when every 'unless' minimum is met
             continue
-        a = _fill(r['a'], m, money, {'place': place})
+        a = _fill(r['a'], m, money, ex)
         for p in r.get('parts', []):
             if _ok(p.get('needs'), m):
-                a += ' ' + _fill(p['a'], m, money, {'place': place})
+                a += ' ' + _fill(p['a'], m, money, ex)
         if '{' in a:   # a placeholder had no value: skip, never show a broken answer
             continue
-        out.append({'id': r['id'], 'q': _fill(r['q'], m, money, {'place': place}), 'a': a, 'link': r.get('link'), 'replaces': r.get('replaces')})
+        out.append({'id': r['id'], 'q': _fill((r.get('q_near') if near else None) or r['q'], m, money, ex), 'a': a, 'link': r.get('link'), 'replaces': r.get('replaces')})
     return out
 
 
@@ -196,10 +200,24 @@ def written_items(F, file, key, values):
 
 
 def merge(code_items, new_items, limit=12):
-    """code_items: [{'id','q','a'}] from the build code. new items with 'replaces' take that place; others go after. Same q twice: first wins."""
-    by_rep = {it['replaces']: it for it in new_items if it.get('replaces')}
-    out = [by_rep.get(c.get('id'), c) for c in code_items]
-    out += [it for it in new_items if not it.get('replaces') or it['replaces'] not in {c.get('id') for c in code_items}]
+    """code_items: [{'id','q','a'}] from the build code. A new item whose 'replaces' (an id or a list of ids) names a
+    code item takes that item's place; other new items go after. Same q twice: the first wins."""
+    def reps(it):
+        r = it.get('replaces')
+        return [r] if isinstance(r, str) else list(r or [])
+    by_rep = {}
+    for it in new_items:
+        for rid in reps(it):
+            by_rep.setdefault(rid, it)
+    code_ids = {c.get('id') for c in code_items}
+    out, used = [], set()
+    for c in code_items:
+        it = by_rep.get(c.get('id'))
+        if it is None:
+            out.append(c)
+        elif id(it) not in used:
+            out.append(it); used.add(id(it))
+    out += [it for it in new_items if id(it) not in used and not (set(reps(it)) & code_ids)]
     seen, res = set(), []
     for it in out:
         k = it['q'].strip().lower()

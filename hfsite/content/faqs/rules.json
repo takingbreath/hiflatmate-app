@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Live-data answer rules. Format and metrics: README.md. Reference code: faq_rules.py. A rule is skipped on a page when a 'needs' minimum is not met, so no answer ever shows a missing or thin number.",
+  "note": "Live-data answer rules. Format and metrics: README.md. Reference code: faq_rules.py. A rule is skipped on a page when a 'needs' minimum is not met, so no answer ever shows a missing or thin number. Placeholders {at_place}/{At_place} = 'in <area>' on area and city pages, 'near <name>' on metro, office and college pages. 'q_near' (optional) replaces 'q' on metro, office and college pages.",
   "code_ids": {
     "area_faqs() in build_site.py": [
       "area-room-rent",
@@ -38,7 +38,11 @@
       "needs": {
         "rooms_n": 5
       },
-      "a": "A single room in a shared flat in {place} typically costs {room_median} a month. That is {room_vs_city_txt} the Bangalore typical of {city_room_median}. Half of the rooms here cost between {room_p25} and {room_p75}, from {rooms_n} live posts."
+      "a": "A single room in a shared flat {at_place} typically costs {room_median} a month. That is {room_vs_city_txt} the Bangalore typical of {city_room_median}. Half of the rooms here cost between {room_p25} and {room_p75}, from {rooms_n} live posts.",
+      "q_near": "Are rooms near {place} expensive?",
+      "replaces": [
+        "near-room-rent"
+      ]
     },
     {
       "id": "city-room-rent",
@@ -87,11 +91,15 @@
         "college",
         "city"
       ],
-      "q": "How many months of rent is the deposit in {place}?",
+      "q": "How many months of rent is the deposit {at_place}?",
       "needs": {
         "dep_n": 5
       },
-      "a": "For a single room in {place}, the typical deposit is {dep_months} months of rent ({dep_median}). {dep_le2_pct}% of these posts ask for 2 months or less. Based on {dep_n} live posts. Agree in writing what can be deducted and when you get it back."
+      "a": "For a single room {at_place}, the typical deposit is {dep_months} months of rent ({dep_median}). {dep_le2_pct}% of these posts ask for 2 months or less. Based on {dep_n} live posts. Agree in writing what can be deducted and when you get it back.",
+      "replaces": [
+        "area-deposit",
+        "near-deposit"
+      ]
     },
     {
       "id": "attached-bath",
@@ -102,11 +110,11 @@
         "college",
         "city"
       ],
-      "q": "How much does a room with an attached bathroom cost in {place}?",
+      "q": "How much does a room with an attached bathroom cost {at_place}?",
       "needs": {
         "bath_att_n": 5
       },
-      "a": "Rooms with an attached bathroom in {place} typically cost {bath_att_median} a month, from {bath_att_n} live posts.",
+      "a": "Rooms with an attached bathroom {at_place} typically cost {bath_att_median} a month, from {bath_att_n} live posts.",
       "parts": [
         {
           "needs": {
@@ -125,12 +133,12 @@
         "college",
         "city"
       ],
-      "q": "How much does a furnished room cost in {place}?",
+      "q": "How much does a furnished room cost {at_place}?",
       "needs": {
         "furn_n": 5,
         "semi_n": 5
       },
-      "a": "In {place}, rooms in fully furnished flats typically cost {furn_median} a month and rooms in semi-furnished flats {semi_median}. Based on {furn_n} and {semi_n} live posts. Check what \"furnished\" covers in your own room: a bed, a wardrobe, a fan, curtains."
+      "a": "{At_place}, rooms in fully furnished flats typically cost {furn_median} a month and rooms in semi-furnished flats {semi_median}. Based on {furn_n} and {semi_n} live posts. Check what \"furnished\" covers in your own room: a bed, a wardrobe, a fan, curtains."
     },
     {
       "id": "extra-costs",
@@ -138,11 +146,11 @@
         "area",
         "city"
       ],
-      "q": "What do I pay on top of the rent in {place}?",
+      "q": "What do I pay on top of the rent {at_place}?",
       "needs": {
         "maint_n": 5
       },
-      "a": "Many posts add maintenance on top of the rent. In {place}, posts that name it typically ask for {maint_median} a month ({maint_n} posts).",
+      "a": "Many posts add maintenance on top of the rent. {At_place}, posts that name it typically ask for {maint_median} a month ({maint_n} posts).",
       "parts": [
         {
           "needs": {
@@ -165,6 +173,21 @@
       ]
     },
     {
+      "id": "setup-cost",
+      "pages": [
+        "area",
+        "metro",
+        "office",
+        "college",
+        "city"
+      ],
+      "q": "What is the setup cost when I take a room in a shared flat?",
+      "needs": {
+        "setup_n": 5
+      },
+      "a": "Some flats ask the new flatmate for a one-time setup cost, usually for furniture or appliances that the flatmate who leaves bought for the flat. {setup_n} room posts {at_place} name one, and the typical amount is {setup_median}. Ask what it covers and whether the next person pays it back to you when you leave."
+    },
+    {
       "id": "move-in-now",
       "pages": [
         "area",
@@ -173,11 +196,11 @@
         "college",
         "city"
       ],
-      "q": "Can I move in right away in {place}?",
+      "q": "Can I move in right away {at_place}?",
       "needs": {
         "ready_n": 3
       },
-      "a": "{ready_n} of the {n} places in {place} say they are available now.",
+      "a": "{ready_n} of the {n} places {at_place} say they are available now.",
       "parts": [
         {
           "needs": {
@@ -201,11 +224,11 @@
         "office",
         "metro"
       ],
-      "q": "What is the rent for a 1BHK in {place}?",
+      "q": "What is the rent for a 1BHK {at_place}?",
       "needs": {
         "flat1_n": 3
       },
-      "a": "Whole 1BHK flats listed in {place} right now typically cost {flat1_median} a month, from {flat1_n} live posts."
+      "a": "Whole 1BHK flats listed {at_place} right now typically cost {flat1_median} a month, from {flat1_n} live posts."
     },
     {
       "id": "flat-2bhk",
@@ -215,11 +238,11 @@
         "office",
         "metro"
       ],
-      "q": "What is the rent for a 2BHK in {place}?",
+      "q": "What is the rent for a 2BHK {at_place}?",
       "needs": {
         "flat2_n": 3
       },
-      "a": "Whole 2BHK flats listed in {place} right now typically cost {flat2_median} a month, from {flat2_n} live posts. If two friends share one, each pays half of the rent plus half of the bills."
+      "a": "Whole 2BHK flats listed {at_place} right now typically cost {flat2_median} a month, from {flat2_n} live posts. If two friends share one, each pays half of the rent plus half of the bills."
     },
     {
       "id": "flat-3bhk",
@@ -229,11 +252,11 @@
         "office",
         "metro"
       ],
-      "q": "What is the rent for a 3BHK in {place}?",
+      "q": "What is the rent for a 3BHK {at_place}?",
       "needs": {
         "flat3_n": 3
       },
-      "a": "Whole 3BHK flats listed in {place} right now typically cost {flat3_median} a month, from {flat3_n} live posts."
+      "a": "Whole 3BHK flats listed {at_place} right now typically cost {flat3_median} a month, from {flat3_n} live posts."
     },
     {
       "id": "veg-food",
@@ -244,11 +267,11 @@
         "college",
         "city"
       ],
-      "q": "Can I find a vegetarian flat or a non-veg-friendly flat in {place}?",
+      "q": "Can I find a vegetarian flat or a non-veg-friendly flat {at_place}?",
       "needs": {
         "veg_n": 3
       },
-      "a": "Yes. {veg_n} places in {place} ask for a vegetarian flatmate or keep a vegetarian kitchen.",
+      "a": "Yes. {veg_n} places {at_place} ask for a vegetarian flatmate or keep a vegetarian kitchen.",
       "parts": [
         {
           "needs": {
@@ -272,11 +295,11 @@
         "office",
         "college"
       ],
-      "q": "Can I cook non-veg in a shared flat in {place}?",
+      "q": "Can I cook non-veg in a shared flat {at_place}?",
       "needs": {
         "nonveg_n": 3
       },
-      "a": "Yes. {nonveg_n} places in {place} say non-veg food is fine. Each flat sets its own rule, so ask about cooking at home before you agree.",
+      "a": "Yes. {nonveg_n} places {at_place} say non-veg food is fine. Each flat sets its own rule, so ask about cooking at home before you agree.",
       "unless": {
         "veg_n": 3
       }
@@ -287,22 +310,22 @@
         "area",
         "city"
       ],
-      "q": "Are there pet-friendly flats in {place}?",
+      "q": "Are there pet-friendly flats {at_place}?",
       "needs": {
         "pets_n": 3
       },
-      "a": "{pets_n} places in {place} say pets are allowed or already have a pet at home. Ask the poster whether the society rules also allow pets, and whether the deposit changes."
+      "a": "{pets_n} places {at_place} say pets are allowed or already have a pet at home. Ask the poster whether the society rules also allow pets, and whether the deposit changes."
     },
     {
       "id": "gated",
       "pages": [
         "area"
       ],
-      "q": "Are most flats in {place} in gated societies?",
+      "q": "Are most flats {at_place} in gated societies?",
       "needs": {
         "n": 8
       },
-      "a": "{gated_pct}% of the places in {place} ({gated_n} of {n}) are in gated societies. The rest are in apartment buildings, independent houses or PGs."
+      "a": "{gated_pct}% of the places {at_place} ({gated_n} of {n}) are in gated societies. The rest are in apartment buildings, independent houses or PGs."
     },
     {
       "id": "pg-rent",
@@ -310,7 +333,7 @@
         "city",
         "filter"
       ],
-      "q": "How much does a PG cost in {place}?",
+      "q": "How much does a PG cost {at_place}?",
       "needs": {
         "pg_rent_n": 5
       },

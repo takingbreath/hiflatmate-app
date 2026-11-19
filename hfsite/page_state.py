@@ -49,7 +49,11 @@ class PageState:
 
     def stamp(self, path, html):
         """returns the page with its real date in place of UPD; remembers the date for the sitemap"""
-        h = _hl.sha1(self._norm(html).encode()).hexdigest()[:16]
+        n_ = self._norm(html)
+        h = _hl.sha1(n_.encode()).hexdigest()[:16]
+        if _os.environ.get('HF_DUMP_NORM'):   # debugging only: write what the hash covers
+            fp = _os.path.join(_os.environ['HF_DUMP_NORM'], path.strip('/').replace('/', '__') or 'home')
+            open(fp, 'w').write(n_)
         st = self.s.setdefault(path, {})
         if st.pop('seed', None) and 'h' not in st: st['h'] = h       # first run: keep the seeded date
         if st.get('h') != h or not st.get('d'):
