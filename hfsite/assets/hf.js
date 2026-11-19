@@ -17,6 +17,43 @@
     g.addEventListener('scroll', () => { if (pc) pc.textContent = Math.min(imgs, idx() + 1); if (idx() > 0) tell(); }, { passive: true });
   });
 
+  // ---------- "Is my rent fair?" (rent report, area pages): runs in the browser; the rent typed is never sent or stored ----------
+  $$('[data-rentfair]').forEach(box => {
+    const f = box.querySelector('form'), out = box.querySelector('.rf-out'), selA = f.elements.a, selK = f.elements.k;
+    const KN = { room_in_shared_flat: 'single rooms', whole_flat_1bhk: 'whole 1BHK flats', whole_flat_2bhk: 'whole 2BHK flats', whole_flat_3bhk: 'whole 3BHK flats', pg: 'PG places' };
+    const pre = box.dataset.rentfair || '';
+    const add = n => { if ([...selA.options].some(o => o.value === n)) return; const o = document.createElement('option'); o.value = n; o.textContent = n; selA.appendChild(o); };
+    if (pre) { add(pre); selA.value = pre; }
+    let J = null;
+    const load = () => J ? Promise.resolve(J) : fetch('/data/bangalore-rent-report.json').then(r => r.json()).then(j => {
+      J = j; j.areas.filter(a => Object.values(a.kinds).some(k => k.deciles)).forEach(a => add(a.area)); if (pre) selA.value = pre; return j; });
+    ['focusin', 'pointerenter', 'touchstart'].forEach(e => box.addEventListener(e, () => { load().catch(() => {}); }, { once: true, passive: true }));
+    const r5 = x => Math.max(5, Math.min(95, Math.round(x / 5) * 5));
+    function say(d, n, kind, where, date) {
+      const r = parseInt(String(f.elements.r.value).replace(/[^0-9]/g, ''), 10);
+      if (r < d[0]) return `This rent is lower than about 90% or more of the ${n} live posts for ${kind} in ${where} (as of ${date}).`;
+      if (r > d[8]) return `This rent is higher than about 90% or more of the ${n} live posts for ${kind} in ${where} (as of ${date}).`;
+      let p = 50;
+      for (let i = 0; i < 8; i++) if (r <= d[i + 1]) { p = 10 * (i + 1) + (d[i + 1] > d[i] ? 10 * (r - d[i]) / (d[i + 1] - d[i]) : 0); break; }
+      return p <= 50 ? `This rent is lower than about ${r5(100 - p)}% of the ${n} live posts for ${kind} in ${where} (as of ${date}).`
+                     : `This rent is higher than about ${r5(p)}% of the ${n} live posts for ${kind} in ${where} (as of ${date}).`;
+    }
+    f.addEventListener('submit', e => {
+      e.preventDefault();
+      const r = parseInt(String(f.elements.r.value).replace(/[^0-9]/g, ''), 10);
+      if (!r) { out.textContent = 'Type the monthly rent in rupees, for example 18000.'; return; }
+      out.textContent = 'Checking…';
+      load().then(j => {
+        const k = selK.value, an = selA.value, kind = KN[k] || 'places';
+        const date = new Date(j.as_of).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+        const a = an && j.areas.find(x => x.area === an), s = a && a.kinds[k], c = (j.city.city_kinds || {})[k];
+        if (s && s.deciles) { out.textContent = say(s.deciles, s.rent_n, kind, an, date); return; }
+        if (c && c.deciles) { out.textContent = (an ? `Too few posts for ${kind} in ${an}. Across Bangalore: ` : '') + say(c.deciles, c.rent_n, kind, 'Bangalore', date); return; }
+        out.textContent = `Too few posts for ${kind} to compare yet.`;
+      }).catch(() => { out.textContent = 'The data did not load. Please try again.'; });
+    });
+  });
+
   // ---------- WhatsApp help links carry the page address ----------
   document.querySelectorAll('[data-wa]').forEach(a => { a.href = 'https://wa.me/000000000000?text=' + encodeURIComponent('Hi HiFlatmate, I need help.\nPage: ' + location.href); });
   if (document.querySelector('.stickycta')) document.body.classList.add('has-cta');
@@ -135,15 +172,32 @@
         (d.forms || []).forEach(u => b.push(`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">📝 Poster’s form</a>`));
         (d.links || []).forEach(u => b.push(`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener nofollow">🔗 ${esc(host(u))}</a>`));
         out.innerHTML = `<p>✅ Unlocked. Message the person who posted it.</p>${people}${b.length ? `<div class="contacts">${b.join('')}</div>` : ''}<p><a class="btn pri" data-contact="${esc(id)}" href="${esc(d.link)}" target="_blank" rel="noopener nofollow">${esc(ph.length ? 'Open the original post' : (main.dataset.contact || 'Contact the poster'))}</a></p>${d.society ? `<p><b>Society:</b> ${esc(d.society)}</p>` : ''}${d.text ? `<h3>Full post</h3><div class="posttext">${md(d.text)}</div>` : ''}`;
+        out.innerHTML += `<p class="note"><button class="linkbtn" data-taken type="button">Already taken? Tell us</button></p>`;
         out.hidden = false;
+        $('[data-taken]', out).addEventListener('click', async e => {
+          e.target.disabled = true; window.hfTrack && hfTrack('taken_click', { item_id: id, page: 'place' });
+          const j = window.hfOffers && await hfOffers.taken(id, p => pay(p));
+          toast(j ? 'Thank you. This helps the next person.' : 'Could not send. Please try again.');
+        });
+        // the third different contact opened in this browser: offer "We find it for you" once (only while the team takes such orders)
+        try {
+          const seen = new Set(JSON.parse(localStorage.getItem('hf_cv') || '[]')); seen.add(id); localStorage.setItem('hf_cv', JSON.stringify([...seen].slice(-50)));
+          if (seen.size >= 3 && !sessionStorage.getItem('hf_cc') && window.hfOffers) { sessionStorage.setItem('hf_cc', '1'); setTimeout(() => hfOffers.concierge(p => pay(p), 'third_contact'), 1500); }
+        } catch (e) {}
       }
     }
     document.addEventListener('hf:me', () => { if (ME) check(); });
     function loadRzp() { return window.Razorpay ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+    const N = +lock.dataset.n || 0, PRICE = (window.hfOffers && hfOffers.PRICE) || { one: 499, month: 699 };
     async function pay(plan) {
       const T = (n, x) => window.hfTrack && hfTrack(n, Object.assign({ item_id: id, plan, value: PRICE[plan], currency: 'INR', page: 'place' }, x || {}));
       T('unlock_click', { logged_in: !!ME });
       if (!ME) { T('login_required', { reason: 'unlock' }); login(); return; }
+      if (window.hfOffers) { const p2 = await hfOffers.bump(plan, N); if (p2 !== plan) return pay2(p2, T); }
+      return pay2(plan, T);
+    }
+    async function pay2(plan, T0) {
+      const T = (n, x) => window.hfTrack && hfTrack(n, Object.assign({ item_id: id, plan, value: PRICE[plan], currency: 'INR', page: 'place' }, x || {}));
       let j;
       try { const r = await fetch('/api/pay/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ plan, listing_id: id }) }); j = await r.json(); if (r.status === 401) { T('login_required', { reason: 'unlock' }); login(); return; } if (!r.ok) { T('payment_error', { step: 'order', reason: String(j.detail || r.status).slice(0, 80) }); toast(j.detail || 'Payment could not start. Please try again.'); return; } await loadRzp(); }
       catch (e) { T('payment_error', { step: 'order', reason: 'network' }); toast('Payment could not start. Please check your connection.'); return; }
@@ -155,6 +209,13 @@
       rz.open();
     }
     $$('[data-pay]').forEach(b => b.addEventListener('click', () => pay(b.dataset.pay)));
+    // "We find it for you" shows only while the team takes such orders. Links from our emails open an offer (?offer=249, ?concierge=1).
+    window.hfOffers && hfOffers.eligible().then(e => { if (e.concierge) $$('[data-pay="concierge"]').forEach(b => { b.hidden = false; }); });
+    document.addEventListener('hf:me', () => {
+      if (!ME || !window.hfOffers) return; const q = new URL(location.href).searchParams;
+      if (q.get('offer') === '249') hfOffers.dismissed('one', id, p => pay(p));
+      else if (q.get('concierge') === '1') hfOffers.concierge(p => pay2(p), 'link');
+    }, { once: true });
     const saveB = $('[data-save]');
     saveB && saveB.addEventListener('click', async () => {
       if (!ME) { window.hfTrack && hfTrack('login_required', { reason: 'save', item_id: id }); login(); return; }
@@ -172,27 +233,3 @@
     cl && cl.addEventListener('click', () => report('claim-remove'));
   }
 })();
-        out.innerHTML += `<p class="note"><button class="linkbtn" data-taken type="button">Already taken? Tell us</button></p>`;
-        $('[data-taken]', out).addEventListener('click', async e => {
-          e.target.disabled = true; window.hfTrack && hfTrack('taken_click', { item_id: id, page: 'place' });
-          const j = window.hfOffers && await hfOffers.taken(id, p => pay(p));
-          toast(j ? 'Thank you. This helps the next person.' : 'Could not send. Please try again.');
-        });
-        // the third different contact opened in this browser: offer "We find it for you" once (only while the team takes such orders)
-        try {
-          const seen = new Set(JSON.parse(localStorage.getItem('hf_cv') || '[]')); seen.add(id); localStorage.setItem('hf_cv', JSON.stringify([...seen].slice(-50)));
-          if (seen.size >= 3 && !sessionStorage.getItem('hf_cc') && window.hfOffers) { sessionStorage.setItem('hf_cc', '1'); setTimeout(() => hfOffers.concierge(p => pay(p), 'third_contact'), 1500); }
-        } catch (e) {}
-    const N = +lock.dataset.n || 0, PRICE = (window.hfOffers && hfOffers.PRICE) || { one: 499, month: 699 };
-      if (window.hfOffers) { const p2 = await hfOffers.bump(plan, N); if (p2 !== plan) return pay2(p2, T); }
-      return pay2(plan, T);
-    }
-    async function pay2(plan, T0) {
-      const T = (n, x) => window.hfTrack && hfTrack(n, Object.assign({ item_id: id, plan, value: PRICE[plan], currency: 'INR', page: 'place' }, x || {}));
-    // "We find it for you" shows only while the team takes such orders. Links from our emails open an offer (?offer=249, ?concierge=1).
-    window.hfOffers && hfOffers.eligible().then(e => { if (e.concierge) $$('[data-pay="concierge"]').forEach(b => { b.hidden = false; }); });
-    document.addEventListener('hf:me', () => {
-      if (!ME || !window.hfOffers) return; const q = new URL(location.href).searchParams;
-      if (q.get('offer') === '249') hfOffers.dismissed('one', id, p => pay(p));
-      else if (q.get('concierge') === '1') hfOffers.concierge(p => pay2(p), 'link');
-    }, { once: true });

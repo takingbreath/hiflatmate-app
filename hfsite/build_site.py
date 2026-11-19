@@ -540,6 +540,7 @@ for a in sorted(AREA_PAGES):
 <section class="sec"><h2>Questions about {esc(a)}</h2>{faq_block(page_faqs('area', rs, a, area_faqs(a, rs, s), 'areas', a, {'area': a}, tail=tx.get('faqs') or []))}</section>
 {f'<section class="sec"><h2>Areas near {esc(a)}</h2><div class="tiles">' + ''.join(f'<a class="tile" href="/bangalore/{AREA[o]}/">{esc(o)}<span>{len(BY_AREA[o])} · {d:.1f} km</span></a>' for d, o in near) + '</div></section>' if near else ''}
 {area_links(a)}
+{rentfair_box(a)}
 </div></main>
 {footer()}'''
     write(path, body)

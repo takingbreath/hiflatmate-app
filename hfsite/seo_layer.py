@@ -640,6 +640,20 @@ GUIDES = guide_list()
 def guides_for_area(a):
     al = {a.lower(), ALSO.get(a, a).lower()}
     return [(sl, m_) for sl, m_, md in GUIDES if any(x.lower() in al for x in (m_.get('areas') if isinstance(m_.get('areas'), list) else [m_.get('areas') or ''])) or any(x in (m_.get('title', '') + ' ' + str(m_.get('description', ''))).lower() for x in al)]
+DATE_RE = re.compile(r'\b(\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* 20\d\d)\b')
+def _live_line(h, md, upd_h):
+    """a guide that quotes our live numbers gets one line under its first section with a rupee figure (the text stays as the owner approved it)"""
+    if not re.search(r'our data|live posts|live places', md, re.I): return h
+    para = next((b for b in re.split(r'\n\s*\n', md) if re.search(r'our data|live posts|live places', b, re.I)), '')
+    dm = DATE_RE.search(para) or next((x for x in DATE_RE.finditer(md) if x.group(1).endswith(str(TODAY.year))), None)
+    when = dm.group(1) if dm else upd_h   # the date next to our numbers, else a date of this year in the guide, else its own date
+    line = f'<p class="note livenum">Numbers in this guide are from {esc(when)}. This month\'s numbers: <a href="/bangalore/rent-report/">Bangalore rent report</a></p>'
+    parts = re.split(r'(?=<h2)', h)
+    for i, p_ in enumerate(parts):
+        if '₹' in p_:
+            parts[i] = p_ + line
+            return ''.join(parts)
+    return h
 def _guide_extras(sl, m_):
     out = ''
     for a_ in m_.get('_attach') or []:
@@ -668,7 +682,7 @@ def write_guides():
         write(path, f'''{head(m_['title'] + ' | HiFlatmate', m_.get('description') or m_['title'], path, 'index,follow', og_image('guide-' + sl, re.sub(r'\s*\(.*?\)\s*$', '', m_['title']), 'Guide · HiFlatmate Bangalore'), [ld, art])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><article class="wrap"><h1>{esc(m_['title'])}</h1><p class="updated">By {esc(au)} · Updated {esc(upd_h)}</p>
-<div class="prose guide">{md_html(md)}{_guide_extras(sl, m_)}</div>
+<div class="prose guide">{_live_line(md_html(md), md, upd_h)}{_guide_extras(sl, m_)}</div>
 <p class="note"><a href="/guides/">All guides</a> · <a href="/bangalore/">Rooms and flats in Bangalore</a> · <a href="/bangalore/rent-report/">Rent report</a></p></article></main>{footer()}''')
         PS.date[path] = upd   # a guide's date is its own "updated" field (a person edits it when the text changes)
         SITEMAP_PAGES.append((path, upd))

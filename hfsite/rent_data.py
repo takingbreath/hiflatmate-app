@@ -23,6 +23,11 @@ KINDS_F = [('room_in_shared_flat', lambda r: r['kind'] == 'Room in shared flat')
            ('pg', lambda r: r['kind'] == 'PG / co-living')]
 AREA_COLS = ['as_of', 'area', 'area_slug', 'kind', 'places', 'rent_n', 'rent_median_inr', 'rent_p25_inr', 'rent_p75_inr', 'deposit_n', 'deposit_median_inr',
              'deposit_months_median', 'for_women', 'for_men', 'for_any', 'not_stated']
+HIST_COLS = list(AREA_COLS)   # the history file keeps the columns it started with (20 Nov 2026)
+DEC = [f'rent_p{k}0_inr' for k in range(1, 10)]
+AREA_COLS = AREA_COLS + DEC
+CHANGE_COLS = ['from_edition', 'to_edition', 'area', 'kind', 'n_from', 'n_to', 'median_from', 'median_to', 'change_pct']
+MIN_CHANGE = 15
 NEAR_COLS = ['as_of', 'page', 'name', 'url', 'places', 'room_n', 'room_median_inr']
 CITY_COLS = ['as_of', 'measure', 'n', 'value', 'unit']
 DICT = [('as_of', 'Date and time (IST) of the data build', 'ISO 8601'), ('area', 'Bangalore locality as named in the posts', 'text'),
@@ -35,7 +40,12 @@ DICT = [('as_of', 'Date and time (IST) of the data build', 'ISO 8601'), ('area',
         ('not_stated', 'Places that do not say who they are for', 'count'), ('page', 'metro, office, college or techpark', 'text'), ('name', 'Station, office, college or tech park', 'text'),
         ('url', 'HiFlatmate page for that place', 'URL'), ('room_n', 'Single rooms with a rent within the page radius', 'count'),
         ('room_median_inr', 'Median asking rent of those rooms (empty when room_n < 5)', 'INR'), ('measure', 'Name of a city-level figure (see the report)', 'text'),
-        ('n', 'Posts behind the figure', 'count'), ('value', 'The figure', 'see unit'), ('unit', 'INR, months, percent or count', 'text'), ('snapshot_date', 'Day of the snapshot (history file)', 'date')]
+        ('n', 'Posts behind the figure', 'count'),
+        ('rent_p10_inr … rent_p90_inr', 'Deciles of asking rent: 10th to 90th percentile (empty when rent_n < 10); also in the JSON as "deciles"', 'INR'),
+        ('from_edition', 'Earlier monthly edition (YYYY-MM)', 'text'), ('to_edition', 'Later edition (YYYY-MM), or "live" for the current numbers', 'text'),
+        ('n_from', 'Priced posts in the earlier edition', 'count'), ('n_to', 'Priced posts in the later edition', 'count'),
+        ('median_from', 'Median asking rent in the earlier edition', 'INR'), ('median_to', 'Median asking rent in the later edition', 'INR'),
+        ('change_pct', 'Change of the median in percent (only when n_from and n_to are 15 or more)', 'percent'), ('value', 'The figure', 'see unit'), ('unit', 'INR, months, percent or count', 'text'), ('snapshot_date', 'Day of the snapshot (history file)', 'date')]
 
 def _q(v, k):   # quartile k (1 or 3), inclusive method, rounded to ₹100
     return int(round(st.quantiles(v, n=4, method='inclusive')[k - 1], -2))
@@ -48,7 +58,8 @@ def _rs(rs):
             'rent_p25_inr': _q(rent, 1) if len(rent) >= MIN_PCT else None, 'rent_p75_inr': _q(rent, 3) if len(rent) >= MIN_PCT else None,
             'deposit_n': len(dep), 'deposit_median_inr': int(round(st.median([d for d, _ in dep]), -3)) if len(dep) >= MIN_MED else None,
             'deposit_months_median': round(st.median([d / r_ for d, r_ in dep]), 1) if len(dep) >= MIN_MED else None,
-            'for_women': fw, 'for_men': fm, 'for_any': fa, 'not_stated': len(rs) - fw - fm - fa}
+            'for_women': fw, 'for_men': fm, 'for_any': fa, 'not_stated': len(rs) - fw - fm - fa,
+            'deciles': [int(round(x, -2)) for x in st.quantiles(rent, n=10, method='inclusive')] if len(rent) >= MIN_PCT else None}
 def _share(k, n): return round(100 * k / n) if n >= MIN_SHARE else None
 def _med(v, r=-2): return int(round(st.median(v), r)) if len(v) >= MIN_MED else None
 def months_txt(x): return ('%.1f' % x).rstrip('0').rstrip('.') if x is not None else None
@@ -85,7 +96,9 @@ def report_data():
                         'in2bhk_n': len(bhk['2BHK']), 'in2bhk_median': _med(bhk['2BHK']), 'in3bhk_n': len(bhk['3BHK']), 'in3bhk_median': _med(bhk['3BHK'])},
          'flats': [{'bhk': k, 'n': len(v), 'median': _med(v)} for k, v in flats.items()],
          'move_in': {'n': len(LIVE), 'stated': len(av), 'stated_pct': _share(len(av), len(LIVE)), 'free_by': nxt.isoformat(), 'free_n': free},
-         'areas': [], 'near': []}
+         'areas': [], 'near': [],
+         'city_kinds': {kn: _rs([r for r in LIVE if f_(r)]) for kn, f_ in KINDS_F},
+         'demand': demand_data()}
     for a in sorted(BY_AREA, key=lambda a: (-len(BY_AREA[a]), a)):
         rs = BY_AREA[a]
         row = {'area': a, 'area_slug': AREA.get(a, slug(a)), 'page': a in AREA_PAGES, 'kinds': {}}
@@ -101,6 +114,17 @@ def report_data():
         D['near'].append({'page': typ, 'name': name, 'url': url, 'radius_km': rad, 'places': len(rs), 'room_n': len(rr), 'room_median_inr': _med(rr)})
     return D
 
+SEEK_RE = re.compile(r'\b(room|rooms|flatmate|flatmates|flat-mate|sharing|shared)\b', re.I)
+def demand_data():
+    """room-seekers: posts that look for a room (budget up to ₹35,000, the post names a room, flatmate or sharing), last 30 days"""
+    rows = [r for r in ROWS if r['kind'] == 'Looking for flat/room' and not r.get('gone') and (NOW - posted(r)).days <= 30
+            and r.get('rent') and r['rent'] <= 35000 and SEEK_RE.search(r.get('summary') or '')]
+    out = {'n': len(rows), 'gate': 20}
+    if len(rows) >= 20:
+        out['budget_median'] = int(round(st.median([r['rent'] for r in rows]), -2))
+        top = Counter(r['loc'] for r in rows if r.get('loc')).most_common()
+        out['areas'] = [{'area': a, 'n': n} for a, n in top if n >= 5][:5]
+    return out
 def as_of_area(a, rs):
     """one as-of fact sentence for an area page (clauses that fail min-n are left out)"""
     s_ = _rs([r for r in rs if r['kind'] == 'Room in shared flat'])
@@ -116,6 +140,46 @@ def as_of_near(rs, rad):
     m = _med(rr)
     return f"{len(rs)} places within about {rad:g} km; room median {money(m)} ({len(rr)} posts)." if m else f"{len(rs)} places within about {rad:g} km."
 
+# ---------- change since last month (from the second edition on) ----------
+def _pct(a, b): return round(100 * (b - a) / a, 1) if a else None
+def change_rows(F, T, to_label):
+    """per area x kind: the median change, only when both sets have 15+ priced posts"""
+    out = []
+    fa = {(r['area'], k): v for r in F['areas'] for k, v in r['kinds'].items()}
+    for r in T['areas']:
+        for k, v in r['kinds'].items():
+            u = fa.get((r['area'], k))
+            if u and u['rent_n'] >= MIN_CHANGE and v['rent_n'] >= MIN_CHANGE and u['rent_median_inr'] and v['rent_median_inr']:
+                out.append({'from_edition': F['edition'], 'to_edition': to_label, 'area': r['area'], 'kind': k, 'n_from': u['rent_n'], 'n_to': v['rent_n'],
+                            'median_from': u['rent_median_inr'], 'median_to': v['rent_median_inr'], 'change_pct': _pct(u['rent_median_inr'], v['rent_median_inr'])})
+    return out
+def _move(p):
+    if p is None: return ''
+    return 'flat' if abs(p) < 2 else (f'up {abs(p):g}%' if p > 0 else f'down {abs(p):g}%')
+def change_section(F, T, to_label):
+    c0, c1 = F['city_rooms'], T['city_rooms']
+    lines = []
+    if c0['rent_n'] >= MIN_CHANGE and c1['rent_n'] >= MIN_CHANGE and c0['rent_median_inr'] and c1['rent_median_inr']:
+        lines.append(f'City room median: {money(c0["rent_median_inr"])} ({c0["rent_n"]}) to {money(c1["rent_median_inr"])} ({c1["rent_n"]}), {_move(_pct(c0["rent_median_inr"], c1["rent_median_inr"]))}.')
+    d0, d1 = F['deposit'], T['deposit']
+    if d0['n'] >= MIN_CHANGE and d1['n'] >= MIN_CHANGE and d0['months_median'] and d1['months_median']:
+        lines.append(f'Room deposit: {months_txt(d0["months_median"])} to {months_txt(d1["months_median"])} months of rent ({d0["n"]} and {d1["n"]} posts), {_move(_pct(d0["months_median"], d1["months_median"]))}.')
+    lines.append(f'Live places: {F["live_places"]} to {T["live_places"]}.')
+    cells = change_rows(F, T, to_label)
+    KN = {'room_in_shared_flat': 'single room', 'whole_flat_1bhk': '1BHK flat', 'whole_flat_2bhk': '2BHK flat', 'whole_flat_3bhk': '3BHK flat', 'pg': 'PG'}
+    tab = ('<div class="tablew"><table class="rtable"><thead><tr><th scope="col">Area</th><th scope="col">Type</th><th scope="col">Median then (n)</th><th scope="col">Median now (n)</th><th scope="col">Change</th></tr></thead><tbody>'
+           + ''.join(f'<tr><th scope="row">{esc(x["area"])}</th><td>{KN.get(x["kind"], x["kind"])}</td><td>{money(x["median_from"])} ({x["n_from"]})</td><td>{money(x["median_to"])} ({x["n_to"]})</td><td>{_move(x["change_pct"])}</td></tr>' for x in cells)
+           + '</tbody></table></div>') if cells else '<p class="prose">Not enough posts in both months to show a change by area.</p>'
+    if not cells and len(lines) == 1:
+        return ('<section class="sec"><h2>Change since last month</h2><p class="prose">Not enough posts in both months to show a change.</p></section>')
+    return (f'<section class="sec"><h2>Change since {esc(F["edition_human"])}</h2><p class="prose">' + ' '.join(esc(x) for x in lines) + '</p>' + tab
+            + '<p class="note">An early signal from asking rents, not a confirmed trend. A change shows only when both months have 15 or more posts; a move under 2% says "flat".</p></section>')
+def prev_edition(eds, month):
+    ks = sorted(k for k in eds if k < month)
+    return eds[ks[-1]] if ks else None
+
+# ---------- state that cannot be rebuilt: restore what is missing (server copy first, then the live site) ----------
+
 # ---------- editions and history (local state, never in git) ----------
 def edition_data(D):
     os.makedirs(ED_DIR, exist_ok=True)
@@ -126,12 +190,22 @@ def edition_data(D):
     for fn in sorted(os.listdir(ED_DIR)):
         if re.fullmatch(r'\d{4}-\d\d\.json', fn): eds[fn[:7]] = json.load(open(f'{ED_DIR}/{fn}'))
     if D['edition'] not in eds: eds[D['edition']] = D   # test build: show the edition without saving it
+    if not os.environ.get('HF_NO_STATE'):
+        cf = f'{SEO_DIR}/rent_report_changelog.json'
+        CH = _j(cf, [])
+        for k, E in sorted(eds.items()):
+            tag = f'{E["edition_human"]} edition frozen'
+            if any(tag in str(x.get('change', '')) for x in CH): continue
+            c = E['city_rooms']; d = E['deposit']
+            CH.append({'date': E['as_of'][:10], 'change': f'{tag}: room median {money(c["rent_median_inr"]) if c["rent_median_inr"] else "too few"} ({c["rent_n"]}), deposit {months_txt(d["months_median"]) or "too few"} months ({d["n"]}).', 'auto': True})
+            json.dump(CH, open(cf, 'w'), ensure_ascii=False, indent=1)
     return eds
 def area_rows(D, as_of=None):
     out = []
     for row in D['areas']:
         for kn, s_ in row['kinds'].items():
-            out.append({'as_of': as_of or D['as_of'], 'area': row['area'], 'area_slug': row['area_slug'], 'kind': kn, **{k: s_[k] for k in AREA_COLS[4:]}})
+            dd = s_.get('deciles') or [None] * 9
+            out.append({'as_of': as_of or D['as_of'], 'area': row['area'], 'area_slug': row['area_slug'], 'kind': kn, **{k: s_.get(k) for k in HIST_COLS[4:]}, **dict(zip(DEC, dd))})
     return out
 def history_append(D):
     if os.environ.get('HF_NO_STATE'): return
@@ -142,9 +216,9 @@ def history_append(D):
     if day in have: return
     new = not os.path.exists(HIST)
     with open(HIST, 'a', newline='') as f:
-        w = _csv.DictWriter(f, fieldnames=['snapshot_date'] + AREA_COLS)
+        w = _csv.DictWriter(f, fieldnames=['snapshot_date'] + HIST_COLS, extrasaction='ignore')
         if new: w.writeheader()
-        for r in area_rows(D): w.writerow({'snapshot_date': day, **{k: ('' if r.get(k) is None else r[k]) for k in AREA_COLS}})
+        for r in area_rows(D): w.writerow({'snapshot_date': day, **{k: ('' if r.get(k) is None else r[k]) for k in HIST_COLS}})
 
 # ---------- files under /data/ ----------
 def _csv_text(cols, rows):
@@ -164,15 +238,19 @@ def city_rows(D):
           ('room_rent_median_semi_furnished', sr['semi_n'], sr['semi_median'], 'INR'), ('room_rent_median_in_2bhk', sr['in2bhk_n'], sr['in2bhk_median'], 'INR'),
           ('room_rent_median_in_3bhk', sr['in3bhk_n'], sr['in3bhk_median'], 'INR')]
     R += [(f'whole_flat_{x["bhk"].lower()}_rent_median', x['n'], x['median'], 'INR') for x in D['flats']]
+    dm = D.get('demand') or {}
+    if dm.get('budget_median'): R += [('seekers_room_count', dm['n'], dm['n'], 'count'), ('seeker_room_budget_median', dm['n'], dm['budget_median'], 'INR')]
     R += [('move_in_date_stated', mv['n'], mv['stated_pct'], 'percent'), (f'free_to_move_in_by_{mv["free_by"]}', mv['stated'], mv['free_n'], 'count')]
     return [{'as_of': D['as_of'], 'measure': m_, 'n': n, 'value': v, 'unit': u} for m_, n, v, u in R]
-def write_files(D, base, url_base, citation):
+def write_files(D, base, url_base, citation, changes=None, raw=False):
     os.makedirs(base, exist_ok=True)
+    if raw: open(f'{base}/edition.json', 'w').write(json.dumps(D, ensure_ascii=False))   # restore source (aggregates only)
     files = {'bangalore-rent-by-area.csv': _csv_text(AREA_COLS, area_rows(D)), 'bangalore-rent-city.csv': _csv_text(CITY_COLS, city_rows(D)),
              'bangalore-rent-near.csv': _csv_text(NEAR_COLS, [{'as_of': D['as_of'], **{k: x[k] for k in NEAR_COLS[1:]}} for x in D['near']])}
     js = {'as_of': D['as_of'], 'edition': D['edition'], 'license': LICENSE, 'citation': citation, 'source': 'Listings come from public flatmate posts in Bangalore online groups and from posts made on HiFlatmate, read and checked by HiFlatmate.', 'method_url': SITE + REPORT + '#method',
-          'city': {k: D[k] for k in ('live_places', 'city_rooms', 'deposit', 'extras', 'setup', 'for', 'setup_rent', 'flats', 'move_in')},
+          'city': {k: D[k] for k in ('live_places', 'city_rooms', 'deposit', 'extras', 'setup', 'for', 'setup_rent', 'flats', 'move_in', 'city_kinds', 'demand') if k in D},
           'areas': [{'area': r['area'], 'area_slug': r['area_slug'], 'kinds': r['kinds']} for r in D['areas']], 'near': D['near']}
+    if changes is not None: files['bangalore-rent-changes.csv'] = _csv_text(CHANGE_COLS, changes)
     files['bangalore-rent-report.json'] = json.dumps(js, ensure_ascii=False, indent=1)
     for fn, txt in files.items(): open(f'{base}/{fn}', 'w').write(txt)
     return {fn: len(t.encode()) for fn, t in files.items()}
@@ -194,8 +272,12 @@ TF = '<span class="muted">too few</span>'
 def _m(v): return money(v) if v else TF
 def render_report(D, eds, path, frozen=False):
     c = D['city_rooms']; d = D['deposit']; f = D['for']; when = D['as_of_human'] if frozen else UPDATED
+    P = prev_edition(eds, D['edition'])
     lead = (f'As of {when}, a single room in a shared flat in Bangalore has a median asking rent of {money(c["rent_median_inr"])} a month'
             + (f' (middle half {money(c["rent_p25_inr"])}–{money(c["rent_p75_inr"])}, {c["rent_n"]} live posts).' if c['rent_p25_inr'] else f' ({c["rent_n"]} live posts).')) if c['rent_median_inr'] else f'As of {when}, too few room posts give a rent.'
+    if P and c['rent_median_inr'] and P['city_rooms']['rent_median_inr'] and c['rent_n'] >= MIN_CHANGE and P['city_rooms']['rent_n'] >= MIN_CHANGE:
+        mv_ = _move(_pct(P['city_rooms']['rent_median_inr'], c['rent_median_inr']))
+        lead = lead[:-1] + (f', {mv_} from {P["edition_human"]}.' if mv_ != 'flat' else f', flat since {P["edition_human"]}.')
     if d['months_median'] is not None: lead += f' The median deposit for a room is {months_txt(d["months_median"])} months of rent ({money(c["deposit_median_inr"])}).' if c['deposit_median_inr'] else f' The median deposit for a room is {months_txt(d["months_median"])} months of rent.'
     if f['women_room_median'] and f['men_room_median']: lead += f' Rooms for women ask a median {money(f["women_room_median"])}; rooms for men {money(f["men_room_median"])}.'
     ranked = sorted((r for r in D['areas'] if r['kinds'].get('room_in_shared_flat', {}).get('rent_median_inr')), key=lambda r: r['kinds']['room_in_shared_flat']['rent_median_inr'])
@@ -213,6 +295,8 @@ def render_report(D, eds, path, frozen=False):
                 '<th scope="col">Room rent, median (n)</th><th scope="col">Middle half (P25–P75)</th><th scope="col">Room deposit, months of rent (n)</th><th scope="col">For women</th></tr></thead><tbody>'
                 + ''.join(rows_) + '</tbody></table></div>')
     S = []
+    if P: S.append(change_section(P, D, D['edition'] if frozen else 'live'))
+    if not frozen: S.append(rentfair_box(None))
     if d['months_median'] is not None:
         S.append(f'<section class="sec"><h2>Deposit</h2><p class="prose">For a single room, the median deposit is {months_txt(d["months_median"])} months of rent ({d["n"]} posts that give both).'
                  + (f' {d["le2_pct"]}% of these posts ask 2 months or less and {d["ge3_pct"]}% ask 3 months or more.' if d['le2_pct'] is not None else '') + '</p></section>')
@@ -229,6 +313,12 @@ def render_report(D, eds, path, frozen=False):
     S.append('<section class="sec"><h2>Rent by setup</h2><div class="tablew"><table class="rtable"><thead><tr><th scope="col">Type</th><th scope="col">Median a month</th><th scope="col">Posts (n)</th></tr></thead><tbody>'
              + ''.join(f'<tr><th scope="row">{esc(k)}</th><td>{_m(v)}</td><td>{n}</td></tr>' for k, v, n in rr) + '</tbody></table></div>'
              '<p class="note">Different flats in different areas: compare like with like.</p></section>')
+    dm = D.get('demand') or {}
+    if dm.get('budget_median') and c['rent_median_inr']:
+        gap = _pct(c['rent_median_inr'], dm['budget_median'])
+        S.append(f'<section class="sec"><h2>People looking for a room</h2><p class="prose">{dm["n"]} posts in the last 30 days look for a room (budget up to ₹35,000). Their median stated budget is {money(dm["budget_median"])} ({dm["n"]} posts), '
+                 + (f'about {round(abs(gap))}% {"below" if gap < 0 else "above"} the median asking rent of {money(c["rent_median_inr"])}.' if gap is not None and abs(gap) >= 2 else f'about the same as the median asking rent of {money(c["rent_median_inr"])}.')
+                 + (' Areas they name most often: ' + ', '.join(f'{esc(x["area"])} ({x["n"]})' for x in dm['areas']) + '.' if dm.get('areas') else '') + '</p></section>')
     mv = D['move_in']
     if mv['stated_pct'] is not None:
         S.append(f'<section class="sec"><h2>Move-in dates</h2><p class="prose">{mv["stated_pct"]}% of live places state a move-in date ({mv["stated"]} of {mv["n"]}). {mv["free_n"]} of them are free to move in by {dt.date.fromisoformat(mv["free_by"]).strftime("%-d %B %Y")}.</p></section>')
@@ -279,6 +369,14 @@ def render_report(D, eds, path, frozen=False):
     if frozen: PS.date[path] = D['as_of'][:10]
     SITEMAP_PAGES.append((path, D['as_of'][:10] if frozen else lastmod(LIVE)))
 
+def rentfair_box(area=None):
+    """client-side check: nothing is sent or stored; hf.js fetches the public JSON on the first use"""
+    return (f'<section class="sec rentfair" data-rentfair="{esc(area or "")}"><h2>Is my rent fair?</h2>'
+            '<form class="rf" onsubmit="return false"><label>Area<select name="a"><option value="">Bangalore (all areas)</option></select></label>'
+            '<label>Type<select name="k"><option value="room_in_shared_flat">Single room in a shared flat</option><option value="whole_flat_1bhk">Whole 1BHK flat</option>'
+            '<option value="whole_flat_2bhk">Whole 2BHK flat</option><option value="whole_flat_3bhk">Whole 3BHK flat</option><option value="pg">PG or co-living</option></select></label>'
+            '<label>Rent a month (₹)<input name="r" inputmode="numeric" autocomplete="off" placeholder="18000"></label><button class="btn pri" type="submit">Check</button></form>'
+            '<p class="rf-out prose" aria-live="polite"></p><p class="note">The check runs in your browser. We do not send or store what you type. It compares your rent with live asking rents, not signed leases.</p></section>')
 def data_page(D, sizes):
     path = '/data/'
     cr, ld = crumbs([('Home', '/'), ('Bangalore rent data', path)])
@@ -286,7 +384,8 @@ def data_page(D, sizes):
               'bangalore-rent-city.csv': 'City-level figures from the report: rent, deposit, extra costs, who rooms are for, move-in.',
               'bangalore-rent-near.csv': 'Places and room median near each metro station, office, college and tech park page.',
               'bangalore-rent-history.csv': 'One snapshot per day (area x kind), same columns as by-area plus snapshot_date. Starts 20 November 2026.',
-              'bangalore-rent-report.json': 'Everything above in one JSON file, with licence and citation.'}
+              'bangalore-rent-report.json': 'Everything above in one JSON file, with deciles, licence and citation.',
+              'bangalore-rent-changes.csv': 'Median change per area and kind between monthly editions (only cells with 15+ posts in both).'}
     rows = ''.join(f'<tr><th scope="row"><a href="/data/{fn}">{fn}</a></th><td>{esc(desc_f.get(fn, ""))}</td><td>{max(1, sz // 1024)} KB</td></tr>' for fn, sz in sizes.items())
     dic = ''.join(f'<tr><th scope="row"><code>{esc(k)}</code></th><td>{esc(v)}</td><td>{esc(u)}</td></tr>' for k, v, u in DICT)
     ld2 = _dataset_ld(D, SITE + path, False, SITE + '/data/')
@@ -306,10 +405,14 @@ def rent_report():
     """replaces seo_layer.rent_report(): the live report, the frozen editions, /data/ files and page"""
     D = report_data()
     eds = edition_data(D)
+    keys = sorted(eds)
+    ch = [x for i in range(1, len(keys)) for x in change_rows(eds[keys[i - 1]], eds[keys[i]], keys[i])]
+    P = prev_edition(eds, D['edition'])
+    if P: ch += change_rows(P, D, 'live')
     render_report(D, eds, REPORT)
     for k, E in eds.items():
         render_report(E, eds, f'{REPORT}{k}/', frozen=True)
-        szs = write_files(E, f'{DATA_DIR}/editions/{k}', f'/data/editions/{k}/', _cite(E, SITE + REPORT + k + '/'))
+        szs = write_files(E, f'{DATA_DIR}/editions/{k}', f'/data/editions/{k}/', _cite(E, SITE + REPORT + k + '/'), raw=True)
         cr_, ld_ = crumbs([('Home', '/'), ('Bangalore rent data', '/data/'), (f'{E["edition_human"]} edition files', f'/data/editions/{k}/')])
         write(f'/data/editions/{k}/', f'''{head(f'Bangalore Rent Data, {E["edition_human"]} Edition Files | HiFlatmate', f'Frozen CSV and JSON files of the Bangalore rent report, {E["edition_human"]} edition (data as of {E["as_of_human"]}). CC BY 4.0.', f'/data/editions/{k}/', 'noindex,follow', '/assets/og/bangalore.png', [ld_])}
 {header()}<div class="gut">{cr_}</div>
@@ -317,7 +420,7 @@ def rent_report():
 <p class="answer">Frozen copies, data as of {esc(E["as_of_human"])}. The report: <a href="{REPORT}{k}/">{esc(E["edition_human"])} edition</a>. Column meanings: <a href="/data/#dictionary">data dictionary</a>. Licence: CC BY 4.0.</p>
 <ul class="qlinks">{''.join(f'<li><a href="/data/editions/{k}/{fn}">{fn}</a> <small>({max(1, sz // 1024)} KB)</small></li>' for fn, sz in sorted(szs.items()))}</ul></div></main>{footer()}''')
         PS.date[f'/data/editions/{k}/'] = E['as_of'][:10]
-    sizes = write_files(D, DATA_DIR, '/data/', _cite(D, SITE + REPORT + D['edition'] + '/'))
+    sizes = write_files(D, DATA_DIR, '/data/', _cite(D, SITE + REPORT + D['edition'] + '/'), changes=ch)
     history_append(D)
     if os.path.exists(HIST):
         h = open(HIST).read(); open(f'{DATA_DIR}/bangalore-rent-history.csv', 'w').write(h); sizes['bangalore-rent-history.csv'] = len(h.encode())
