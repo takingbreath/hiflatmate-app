@@ -1,0 +1,274 @@
+{
+  "infineon-solarium-city-whitefield": {
+    "name": "Infineon",
+    "text": "Infineon Technologies leased a 630,000 sq ft campus called SILANE at Bagmane Solarium, near Doddanekkundi in east Bengaluru, to merge its two Bengaluru sites into one. The plan gives room for up to 4,500 staff and 170,000 sq ft of semiconductor labs, with work set to start in autumn 2026. Kundalahalli station on the Purple Line is about a kilometre away.",
+    "sources": [
+      "https://evertiq.com/design/2025-10-15-infineon-consolidates-indian-operations-with-new-bengaluru-campus"
+    ]
+  },
+  "nokia-embassy-manyata-business-park": {
+    "name": "Nokia",
+    "text": "Nokia uses the L5 and L6 buildings of Embassy Manyata Business Park, on the Outer Ring Road at Nagawara. Building L5 is also the address of Nokia Bell Labs in Bengaluru. In 2021 Nokia renewed its lease of about 5.11 lakh sq ft in the park. Most staff come in on the Outer Ring Road, which links Hebbal and KR Puram.",
+    "sources": [
+      "https://www.nokia.com/contact-us/worldwide-offices/india/",
+      "https://www.nokia.com/bell-labs/about/locations/Bengaluru-india/",
+      "https://www.business-standard.com/article/companies/nokia-india-renews-bengaluru-office-lease-with-embassy-reit-121102101313_1.html"
+    ]
+  },
+  "oracle-embassy-business-park-cv-raman-nagar": {
+    "skip": true,
+    "why": "Oracle's own office list gives this office (Oracle Financial Services Software) as 'Embassy Business Park, C V Raman Nagar, 560093'. Our map point and the folded offices (Meta, Microsoft, Goldman Sachs, IBM and others) are at Embassy GolfLinks in Challaghatta/Domlur (560071), about 3-4 km away. No source ties Oracle to Embassy GolfLinks, so the place cannot be confirmed. Fix the map point or the label first."
+  },
+  "adobe-prestige-platina-technology-park": {
+    "name": "Adobe",
+    "text": "Adobe's Bengaluru office is Adobe Tower, Block A of Prestige Platina Tech Park, on the Outer Ring Road at Kadubeesanahalli. In 2023 Adobe opened a second tower beside this campus, with space for more than 2,000 employees. Oracle's Tech Hub blocks are on the same road in Kadubeesanahalli. Staff mostly commute along the Outer Ring Road between Marathahalli and Bellandur.",
+    "sources": [
+      "https://www.ambitionbox.com/overview/adobe-overview/locations/bengaluru-offices",
+      "https://www.siliconindia.com/news/general/adobe-expands-operations-in-india-with-new-office-tower-in-bengaluru-nid-222483-cid-1.html",
+      "https://www.oracle.com/in/corporate/contact/field-offices.html"
+    ]
+  },
+  "palo-alto-networks-quay-building-bagmane-tech-park": {
+    "name": "Palo Alto Networks",
+    "text": "The cybersecurity company Palo Alto Networks has its Bengaluru office on the second floor of the Quay Building in Bagmane Tech Park, CV Raman Nagar. In 2021 it leased about 150,000 sq ft in the park for an engineering centre, to be taken up in two phases. Benniganahalli station on the Purple Line is a little over a kilometre away.",
+    "sources": [
+      "https://www.paloaltonetworks.in/company",
+      "https://www.ciotechoutlook.com/industry/data-center///news/palo-alto-solutions-to-set-up-engineering-office-in-bengaluru--nid-7320-cid-9.html"
+    ]
+  },
+  "sutherland-bharatiya-city": {
+    "name": "Sutherland",
+    "text": "Sutherland, the business process and digital services company, has an office on the ninth floor of Office Block 1 at the Bharatiya Centre of Information Technology (BCIT) in Bhartiya City. This business park is on Thanisandra Main Road in north Bengaluru, and IBM also has a large office there. Thanisandra Main Road runs south to the Outer Ring Road near Manyata Tech Park.",
+    "sources": [
+      "https://www.sutherlandglobal.com/locations",
+      "https://www.business-standard.com/article/companies/bengaluru-s-vibrant-office-space-mart-116020800023_1.html"
+    ]
+  },
+  "sutherland-rmz-galleria": {
+    "name": "Sutherland",
+    "text": "Sutherland's Yelahanka office is on the 14th floor of the RMZ Galleria office block on Bellary Road. It is one of four Bengaluru sites that Sutherland lists, and three of them are in the north of the city. Bellary Road (NH 44) is the main way in, and the same road continues north to Kempegowda International Airport.",
+    "sources": [
+      "https://www.sutherlandglobal.com/locations"
+    ]
+  },
+  "sutherland-centennial-business-park": {
+    "name": "Sutherland",
+    "text": "In Brookefield, Sutherland works from Unit 201 on the second floor of Campus D at Centennial Business Park, on Kundalahalli Main Road in the EPIP Area. This is the only one of Sutherland's four Bengaluru offices on the Whitefield side; the other three are in the north. Kundalahalli station on the Purple Line is about 1.5 km away.",
+    "sources": [
+      "https://www.sutherlandglobal.com/locations"
+    ]
+  },
+  "sutherland-north-gate-sez": {
+    "name": "Sutherland",
+    "text": "Sutherland has an office on the first floor of Wing B in North Gate Phase I, a special economic zone (SEZ) at Venkatala village in Yelahanka Hobli. The business park sits near Bagalur Cross in the far north of the city. Bellary Road (NH 44) is the main access road, and the nearest metro station is more than 10 km away.",
+    "sources": [
+      "https://www.sutherlandglobal.com/locations"
+    ]
+  },
+  "jio-rmz-icon": {
+    "name": "Jio",
+    "text": "Reliance Jio Infocomm gives RMZ Icon, No. 51 Palace Cross Road, as its Karnataka office in the telecom regulator TRAI's list of operator contacts. The building is in Vasanth Nagar, near Cunningham Road and the Bangalore Palace grounds. Vidhana Soudha station on the Purple Line is about 1.3 km away.",
+    "sources": [
+      "https://www.trai.gov.in/taxonomy/term/3767?page=3"
+    ]
+  },
+  "international-business-school": {
+    "skip": true,
+    "why": "OpenStreetMap has a point named 'International Business School' on Hosur Road at Chikkathoguru, but no college site, university list or news source confirms a college of that name at this place. The only 'International Business School' found in listings is on Begur Road, Hongasandra, several km away."
+  },
+  "capgemini-mahadevapura": {
+    "name": "Capgemini",
+    "text": "Capgemini Business Services has an office in Summit Tower A of Brigade Metropolis, on Whitefield Main Road at Garudacharpalya, Mahadevapura. The same complex also has a BHIVE coworking centre. Garudacharpalya station on the Purple Line is next to the complex, with direct trains to Whitefield and Indiranagar.",
+    "sources": [
+      "https://www.ambitionbox.com/jobs/technology-jobs-in-capgemini-cmpdesig",
+      "https://www.bhiveworkspace.com/"
+    ]
+  },
+  "oracle-india": {
+    "name": "Oracle",
+    "text": "Oracle India has an office in the Krishna Magnum building in Bilekahalli, off Bannerghatta Road in south Bengaluru. Oracle lists it as one of its Bengaluru sites, along with the three Oracle Tech Hub blocks on the Outer Ring Road at Kadubeesanahalli. Bannerghatta Road is the main route here, and the Pink Line metro is built along it.",
+    "sources": [
+      "https://www.oracle.com/in/corporate/contact/field-offices.html"
+    ]
+  },
+  "east-point-college": {
+    "name": "East Point College of Higher Education",
+    "text": "East Point College of Higher Education is on 80 Feet Road (7th Main) in HRBR Layout, Kalyan Nagar. It teaches commerce, management and computer courses such as B.Com, BBA and BCA, and postgraduate courses including the MBA. The East Point engineering college is on a separate campus off Old Madras Road. The Outer Ring Road passes along the edge of Kalyan Nagar.",
+    "sources": [
+      "https://eastpoint.ac.in/",
+      "https://www.careers360.com/colleges/east-point-college-of-higher-education-bangalore"
+    ]
+  },
+  "the-oxford-college-of-engineering": {
+    "name": "The Oxford College of Engineering",
+    "text": "The Oxford College of Engineering stands at the 10th Milestone on Hosur Road in Bommanahalli, next to HSR Layout. It started in 2000, is affiliated to Visvesvaraya Technological University (VTU) and is approved by AICTE. Hongasandra station on the Yellow Line is only a short walk away, and the line runs to Silk Board in one direction and Electronic City in the other.",
+    "sources": [
+      "https://www.careers360.com/colleges/the-oxford-college-of-engineering-bangalore",
+      "https://collegedekho.com/colleges/the-oxford-college-of-engineering"
+    ]
+  },
+  "cisco-bilekahalli": {
+    "skip": true,
+    "why": "OpenStreetMap has a 'Cisco' point in JP Nagar 3rd Phase, but Cisco's own sources give its Bengaluru sites as the Sarjapur Outer Ring Road campus and Brigade South Parade on MG Road. No source confirms a Cisco office in Bilekahalli or JP Nagar."
+  },
+  "ozone-indiranagar": {
+    "skip": true,
+    "why": "Not identifiable. 'Ozone' matches no confirmed company office in Indiranagar (the only Ozone found is Ozone Realtors, a residential developer in Nagavara). The map point shows only a house name on OpenStreetMap."
+  },
+  "slk-software": {
+    "skip": true,
+    "why": "SLK's headquarters is now SLK Green Park, Pujanahalli, Devanahalli Taluk (SLK became part of Altimetrik in 2025). The Yelahanka address (40/A, KHB Industrial Area) appears only in an old partner directory, so I cannot confirm the office still works there."
+  },
+  "cgi-marathahalli": {
+    "name": "CGI",
+    "text": "CGI, the Canadian IT and consulting company, has an office in Divyasree Technopolis at 124–125 Yemalur, off Old Airport Road. Its other two Bengaluru offices are in Electronic City Phase 1. Yemalur lies between Old Airport Road and the Outer Ring Road at Marathahalli, so staff can use either road.",
+    "sources": [
+      "https://www.cgi.com/en/offices/india"
+    ]
+  },
+  "jio-kalyan-nagar": {
+    "skip": true,
+    "why": "The map point is a 'Jio' point on King Street Road, Kammanahalli, which looks like a retail store. No source shows a Jio office or other workplace at this place."
+  },
+  "cleartax": {
+    "name": "ClearTax",
+    "text": "ClearTax, the tax and GST filing software company now called Clear, gives its address as AMR Tech Park on Hosur Road at Hongasandra. Its legal name is Defmacro Software. Hongasandra station on the Yellow Line is about 200 metres from the tech park, with direct trains to Silk Board and Electronic City.",
+    "sources": [
+      "https://cleartax.in/Meta/contact"
+    ]
+  },
+  "jd-institute-of-fashion-technology": {
+    "name": "JD Institute of Fashion Technology",
+    "text": "JD Institute of Fashion Technology runs its Bangalore centre from Edward House, No. 18 Brigade Road, just off MG Road. The institute started in Bangalore in 1988 and teaches fashion, interior and jewellery design, among other courses. Mahatma Gandhi Road station on the Purple Line is about 200 metres away.",
+    "sources": [
+      "https://www.jdinstitute.edu.in/",
+      "https://designwanted.com/directory/jd-institute-of-fashion-technology/"
+    ]
+  },
+  "wework-mg-road-2": {
+    "name": "WeWork",
+    "text": "WeWork Prestige Central is at 36 Infantry Road, between Cubbon Park and Shivajinagar in central Bengaluru. WeWork lists a gym and a library among the facilities in this building. Cubbon Park station on the Purple Line is about 600 metres away, and MG Road and Commercial Street are close by.",
+    "sources": [
+      "https://wework.co.in/bengaluru",
+      "https://wework.co.in/bangalore/infantry-road/prestige-central/"
+    ]
+  },
+  "hustle-hub": {
+    "name": "Hustlehub",
+    "text": "This Hustlehub coworking building is on 19th Main Road in Sector 1 of HSR Layout. Hustlehub runs many coworking buildings across HSR Layout; its main campus, Hustlehub Tech Park, is on Somasundarapalya Main Road in Sector 2. Bommanahalli station on the Yellow Line is about 2 km away.",
+    "sources": [
+      "https://myhq.in/bangalore/coworking-brands/hustlehub",
+      "https://myhq.in/coworking-space/hustlehub-hsrlayout-8"
+    ]
+  },
+  "bhive-workspace-btm-layout": {
+    "name": "BHIVE Workspace",
+    "text": "BHIVE Workspace's HSR Silk Board centre is on the Outer Ring Road in HSR Layout Sector 6, close to the Silk Board junction and BTM Layout. BHIVE lists nine coworking sites in HSR Layout alone. Central Silk Board station on the Yellow Line is about 500 metres away, with direct trains to Electronic City and RV Road.",
+    "sources": [
+      "https://www.bhiveworkspace.com/"
+    ]
+  },
+  "ibm-jakkur": {
+    "name": "IBM",
+    "text": "IBM has a large office in Bhartiya City, the integrated business park on Thanisandra Main Road near Jakkur. IBM took most of a 550,000 sq ft building there and later signed a 15-year lease for about 5 lakh sq ft to bring together its Bengaluru operations. Thanisandra Main Road is the main way in from the Outer Ring Road.",
+    "sources": [
+      "https://www.business-standard.com/article/companies/bengaluru-s-vibrant-office-space-mart-116020800023_1.html",
+      "https://www.constructionworld.in/latest-construction-news/real-estate-news/ibm-signs-lease-agreement-for-5-lakh-sq-ft-office-space-in-bengaluru/31093"
+    ]
+  },
+  "bhive": {
+    "name": "BHIVE",
+    "text": "BHIVE's coworking campus in AKR Tech Park is on Hosur Road (7th Mile) in the Krishna Reddy Industrial Area, near Kudlu Gate. It opened in 2022 with more than 8,000 seats over about 3 lakh sq ft, and BHIVE called it the largest coworking space in Bengaluru at launch. Kudlu Gate station on the Yellow Line is about half a kilometre away.",
+    "sources": [
+      "https://theprint.in/economy/bhive-workspace-opens-8000-seat-centre-in-bengaluru/1000821",
+      "https://yourstory.com/2022/01/bhive-set-launch-largest-co-working-space-bengaluru",
+      "https://myhq.in/managed-office/bhive-workspaces-akr-tech-park"
+    ]
+  },
+  "magenta": {
+    "skip": true,
+    "why": "Not identifiable. 'Magenta' at 5th Main Road, Vijaya Bank Layout, Bilekahalli is only an OpenStreetMap label. No source confirms which company (if any) has an office there; Magenta EVET's Bengaluru office has no confirmed address in this area."
+  },
+  "wework-bilekahalli": {
+    "name": "WeWork",
+    "text": "WeWork Salarpuria Symbiosis is on Bannerghatta Main Road at Arekere, in Venugopal Reddy Layout. Of WeWork's 26 Bengaluru centres, it is the only one on Bannerghatta Road. Hulimavu station on the Pink Line, which is built along Bannerghatta Road, is under a kilometre away.",
+    "sources": [
+      "https://wework.co.in/bengaluru"
+    ]
+  },
+  "infosys-jp-nagar": {
+    "name": "Infosys BPM",
+    "text": "Infosys BPM, the business process arm of Infosys, lists an office in J.P. Nagar on its contact page. Job listings place it at No. 785 on 100 Feet Road (the Outer Ring Road) in Sarakki, JP Nagar 1st Phase. JP Nagar station on the Green Line is about half a kilometre away, on Kanakapura Road.",
+    "sources": [
+      "https://www.infosysbpm.com/contact/apac-bpm.html",
+      "https://capage.in/infosys-bpm-walk-in-drive-on-20th-september-2025"
+    ]
+  },
+  "pwc-sahakar-nagar": {
+    "skip": true,
+    "why": "OpenStreetMap has a 'PWC' point on Kodigehalli Road near Kirloskar Business Park, Hebbal, but PwC's official office list and its Bengaluru service centre's registered address (Quay Building, Bagmane Tech Park) do not mention this place. No source confirms a PwC office here."
+  },
+  "wework-rt-nagar": {
+    "name": "WeWork",
+    "text": "WeWork Embassy One is at 8 Bellary Road in Ganganagar, between RT Nagar and Hebbal. It is one of two WeWork centres on Bellary Road; the other is at RMZ Latitude in Hebbal. Bellary Road is the main route, with buses into the city centre and north towards the airport.",
+    "sources": [
+      "https://wework.co.in/bengaluru"
+    ]
+  },
+  "morgan-stanley-bellandur": {
+    "name": "Morgan Stanley",
+    "text": "Morgan Stanley's Bengaluru teams work at RMZ Ecoworld on the Sarjapur–Marathahalli Outer Ring Road in Bellandur, in Campus 6A and Campus 8B. The bank opened its first office in this park in 2015, built for up to 1,400 people, and has since leased more space there. The Outer Ring Road links Ecoworld with Marathahalli and Silk Board.",
+    "sources": [
+      "https://www.morganstanley.com/about-us/global-offices/asia-pacific/india/about-us",
+      "https://www.morganstanley.com/press-releases/morgan-stanley-inaugurates-new-office-in-bengaluru-india_4c98a2fa-7aca-477a-9643-ad7390e4995d",
+      "https://www.millenniumpost.in/morgan-stanley-opens-back-office-at-bengaluru-61205"
+    ]
+  },
+  "bhive-workspace-ulsoor": {
+    "name": "BHIVE Workspace",
+    "text": "BHIVE Workspace's MG Road centre is in Mahalakshmi Chambers, 29 MG Road, right beside Trinity station on the Purple Line. BHIVE also runs other sites in the central business district, such as its Platinum campus on Church Street. With the metro at the door, Indiranagar and Whitefield are a direct train ride away.",
+    "sources": [
+      "https://www.bhiveworkspace.com/",
+      "https://myhq.in/dedicated/coworking-space/bhive-workspace-mahatmagandhiroad?cs=nb"
+    ]
+  },
+  "tech-mahindra-hosa-road": {
+    "name": "Tech Mahindra",
+    "text": "Tech Mahindra's Bengaluru campus is at Plot 45–47 in the KIADB Industrial Area, Electronic City Phase II, off Hosur Road. It is the Bengaluru address on the company's own contact page. Infosys Foundation Konappana Agrahara station on the Yellow Line is about a kilometre away, and the Hosur Road elevated expressway serves the area by road.",
+    "sources": [
+      "https://www.techmahindra.com/contact-us/",
+      "https://techmahindrafoundation.org/contact-us/csr-projects-bengaluru"
+    ]
+  },
+  "sap-labs-brookefield": {
+    "name": "SAP Labs India",
+    "text": "SAP Labs India's Whitefield campus is at No. 138, EPIP Zone, a few minutes' walk from Kundalahalli station on the Purple Line. In August 2025 SAP opened a second Bengaluru campus in Devanahalli, near the airport, and reports said that site is nearly twice the size of this one. SAP still lists Whitefield as a key Bengaluru site.",
+    "sources": [
+      "https://www.sap.com/about/company/office-locations/india.html",
+      "https://www.angelone.in/news/economy/sap-labs-opens-new-bengaluru-campus-with-194-million-investment"
+    ]
+  },
+  "accenture-brookefield": {
+    "name": "Accenture",
+    "text": "Accenture has an office in Divyasree Technopark SEZ at 36/2 Kundalahalli village, Whitefield, near Brookefield. Capgemini also uses four blocks in the same tech park. Nallurahalli station on the Purple Line is under a kilometre away, which gives a direct metro link to Whitefield and the city centre.",
+    "sources": [
+      "https://www.accenture.com/us-en/about/location",
+      "https://www.capgemini.com/cn-zh/about-us/locations/"
+    ]
+  },
+  "wework-doddanekkundi": {
+    "name": "WeWork",
+    "text": "WeWork Roshni Tech Hub is on Marathahalli Main Road in the EPIP Zone at Chinnapanna Halli, near Doddanekkundi. WeWork lists a gym and a coffee bar for members here. WeWork files it under Marathahalli in its list of 26 Bengaluru centres. Seetharampalya station on the Purple Line is about 2 km away.",
+    "sources": [
+      "https://wework.co.in/bengaluru"
+    ]
+  },
+  "biocon-electronic-city-2": {
+    "name": "Biocon",
+    "text": "Biocon, the biotechnology company, has its head office at the 20th km of Hosur Road in Electronic City, at Hebbagodi. The Yellow Line station nearby is called Biocon Hebbagodi because the Biocon Foundation paid ₹65 crore towards building it and got the naming rights for 30 years. The station is about 400 metres from the gate.",
+    "sources": [
+      "https://www.biocon.com/contact-us/",
+      "https://www.deccanherald.com/amp/story/india%2Fkarnataka%2Fbengaluru%2Fbiocon-to-fund-hebbagodi-metro-station-899391.html"
+    ]
+  }
+}

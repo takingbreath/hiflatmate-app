@@ -1,0 +1,105 @@
+{
+ "ibm-embassy-golf-links-business-park": {
+  "name": "IBM",
+  "text": "IBM India has a large office base at Embassy GolfLinks Business Park, off the Intermediate Ring Road in Challaghatta, between Domlur and Koramangala. In 2024 the company signed a 10-year lease for about 8.3 lakh sq ft here. In 2025 it added more than 1.6 lakh sq ft on two floors of the Pine Valley block. The Intermediate Ring Road is the main way in.",
+  "sources": [
+   "https://www.constructionworld.in/latest-construction-news/real-estate-news/ibm-leases-161000-sq-ft-at-embassy-golflinks/83348",
+   "https://therealtytoday.com/news/news/ibm-secures-83-lakh-sq-ft-office-lease-in-bengaluru-for-10-years/"
+  ]
+ },
+ "dunzo": {
+  "skip": true,
+  "why": "Dunzo stopped its services in January 2025, and NCLT admitted the company to insolvency in August 2025. It is not an active workplace."
+ },
+ "slice-ashford-park-view-koramangala": {
+  "name": "Slice",
+  "text": "Slice, the fintech company founded by Rajan Bajaj, runs its corporate office from No. 9 Ashford Park View on 80 Feet Road, Koramangala 3rd Block. Its merger with North East Small Finance Bank took effect on 27 October 2024, and the bank keeps its registered office in Guwahati. Central Silk Board station on the Yellow Line is about 2 km to the south-west.",
+  "sources": [
+   "https://slice.bank.in/contact-us",
+   "https://entrackr.com/news/slice-completes-merger-with-north-east-small-finance-bank-7367679"
+  ]
+ },
+ "pocket-fm": {
+  "name": "Pocket FM",
+  "text": "Pocket FM, the audio series app launched in 2018, lists its Bengaluru office at 6, 20th Main Road in KHB Colony, Koramangala Industrial Layout. In 2024 the company raised $103 million in a Series D round led by Lightspeed. For the metro, Central Silk Board station on the Yellow Line is about 2 km to the south.",
+  "lat": 12.93496,
+  "lng": 77.61777,
+  "point_source": "https://www.openstreetmap.org/search?query=KHB%20Colony%2C%20Koramangala",
+  "sources": [
+   "https://pocketfm.com/contact-us",
+   "https://businesstoday.in/latest/trends/story/from-near-death-to-100-mn-funding-how-pocket-fm-built-on-a-idea-that-came-from-a-metro-ride-424628-2024-04-07"
+  ]
+ },
+ "nvidia-chinappa-layout-mahadevapura": {
+  "name": "Nvidia",
+  "text": "Nvidia's Indian arm, NVIDIA Graphics, leased about 7.6 lakh sq ft across 12 floors of Memphis South Tower at Bagmane Capital in Mahadevapura. The 10-year lease started on 1 April 2026, with rent rising 15% every three years. The campus is on the Outer Ring Road, which links it to K R Puram in the north and Marathahalli in the south.",
+  "lat": 12.98504,
+  "lng": 77.70297,
+  "point_source": "https://www.openstreetmap.org/search?query=Bagmane%20Capital%2C%20Bengaluru",
+  "sources": [
+   "https://www.digitimes.com/news/a20260428VL217.html",
+   "https://en.channeliam.com/2026/04/28/nvidia-bengaluru-office-lease-india/",
+   "https://gharpe.com/bangalore/bagmane-capital"
+  ]
+ },
+ "applied-materials-itpb-endeavour": {
+  "name": "Applied Materials",
+  "text": "Applied Materials, the US maker of chip-making equipment, leased 8.06 lakh sq ft in the ITPB-Endeavour building inside International Tech Park Bangalore, Whitefield. The 10-year lease started on 1 April 2025 and covers the ground floor and 15 upper floors. Pattandur Agrahara station on the Purple Line is next to the park.",
+  "lat": 12.98564,
+  "lng": 77.73588,
+  "point_source": "https://en.wikipedia.org/wiki/International_Tech_Park,_Bangalore",
+  "sources": [
+   "https://therealtytoday.com/news/commercial/applied-materials-signs-855-crore-lease-for-8-lakh-sq-ft-office-space-in-bengaluru/",
+   "https://en.wikipedia.org/wiki/Pattandur_Agrahara_metro_station"
+  ]
+ },
+ "harman-india": {
+  "name": "Harman",
+  "text": "Harman, the audio and car technology company owned by Samsung since 2017, runs Harman Connected Services from Wing A of the C4 block at Manyata Tech Park, Nagavara. Manyata covers about 300 acres on the Outer Ring Road, on the stretch between Hebbal and K R Puram.",
+  "lat": 13.05025,
+  "lng": 77.62342,
+  "point_source": "https://en.wikipedia.org/wiki/Manyata_Tech_Park",
+  "sources": [
+   "https://www.bsigroup.com/en-IN/products-and-services/assessment-and-certification/validation-and-verification/client-directory-profile/SYMPHO-0047312355-009",
+   "https://en.wikipedia.org/wiki/Harman_International",
+   "https://en.wikipedia.org/wiki/Manyata_Tech_Park"
+  ]
+ },
+ "91springboard-bilekahalli": {
+  "name": "91springboard",
+  "text": "The 91springboard JP Nagar hub is on Bannerghatta Main Road, about 100 m on foot from Vega City Mall. It offers private offices, dedicated desks and shared work zones, and it stays open 24/7. Jayadeva Hospital station on the Yellow Line is about 1 km north along Bannerghatta Road.",
+  "sources": [
+   "https://www.91springboard.com/co-working-office-space-bangalore/j-p-nagar/",
+   "https://en.wikipedia.org/wiki/Jayadeva_Hospital_metro_station"
+  ]
+ },
+ "infosys-btm-layout": {
+  "skip": true,
+  "why": "No source shows an Infosys office in BTM Layout or near Jayadeva. Infosys's Bengaluru sites are at Electronics City and other places."
+ },
+ "accenture-bilekahalli": {
+  "skip": true,
+  "why": "Accenture's own location page lists nine Bengaluru offices and none is on Bannerghatta Road or in Bilekahalli. Only a third-party directory names RMZ Futura."
+ },
+ "analog-devices-indiranagar": {
+  "name": "Analog Devices",
+  "text": "Analog Devices India lists its office at Salarpuria Nova on Old Madras Road, in Nagavarapalya near C V Raman Nagar. In April 2018 the company opened a 175,000 sq ft India headquarters on Old Madras Road, and it holds one of its top three global design centres. Baiyappanahalli station on the Purple Line is a short walk away.",
+  "lat": 12.99135,
+  "lng": 77.65841,
+  "point_source": "https://www.openstreetmap.org/search?query=Salarpuria%20Nova%2C%20Nagavarapalya",
+  "sources": [
+   "https://lei.bloomberg.com/leis/view/549300JA6BVJZZHG6618",
+   "https://www.electronicsforyou.biz/?p=62423",
+   "https://www.analog.com/en/lp/001/asia-pacific.html"
+  ]
+ },
+ "uber-bellandur": {
+  "name": "Uber",
+  "text": "Uber has leased more than 11 lakh sq ft at Prestige Lakeshore Drive on the Outer Ring Road in Bellandur for a new tech campus. The campus will seat about 5,000 people, and Uber plans to open it by the end of 2027. The site is on the ORR stretch between Marathahalli and the Sarjapur Road junction.",
+  "sources": [
+   "https://themainstream.co.in/?p=126122",
+   "https://www.peoplematters.in/news/business/uber-to-open-new-tech-centres-in-bengaluru-and-hyderabad-by-2027-49759",
+   "https://techcrunch.com/2026/05/14/uber-to-open-2-campuses-in-india-to-support-product-development-operations/"
+  ]
+ }
+}

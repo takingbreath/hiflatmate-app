@@ -1,0 +1,67 @@
+{
+ "cred-100-feet-road-indiranagar": {
+  "name": "CRED",
+  "text": "CRED, the credit card bill payment app founded in 2018, has its office at Nos. 769 and 770 on 100 Feet Road, at 12th Main Road in HAL 2nd Stage, Indiranagar. In June 2026 Meta agreed to invest about $900 million in the company, and founder Kunal Shah left the CEO role to lead WhatsApp. Indiranagar station on the Purple Line is about 1 km to the north.",
+  "lat": 12.97000,
+  "lng": 77.64140,
+  "point_source": "https://www.openstreetmap.org/search?query=Indiranagar%2012th%20Main%2C%20100%20Feet%20Road%2C%20Bengaluru",
+  "sources": [
+   "https://cred.club/legal/other-disclosures",
+   "https://www.outlookbusiness.com/corporate/meta-to-invest-8550-cr-in-cred-appoints-founder-kunal-shah-as-global-whatsapp-head"
+  ]
+ },
+ "capgemini-epip-campus-whitefield": {
+  "name": "Capgemini",
+  "text": "Capgemini's EPIP campus sits in EPIP Phase II near Kundalahalli, Whitefield. The 16-acre campus has seven buildings. In 2019 it became the first corporate campus in India to get the IGBC Net-Zero Energy Platinum rating, helped by a 1,100 kWp solar plant on site. Kundalahalli station on the Purple Line is about 500 m to the north.",
+  "lat": 12.97305,
+  "lng": 77.71669,
+  "point_source": "https://www.openstreetmap.org/way/181695461",
+  "sources": [
+   "https://www.capgemini.com/jp-jp/about-us/locations/",
+   "https://www.capgemini.com/gb-en/news/press-releases/bangalore-campus-net-zero-energy/"
+  ]
+ },
+ "postman-indiranagar": {
+  "name": "Postman",
+  "text": "Postman's Bengaluru office is at Building 310 on 6th Main Road, Indiranagar. The API platform started in Bengaluru in 2012 as a side project of Abhinav Asthana, and the company moved its headquarters to San Francisco in 2017. For the metro, Indiranagar station on the Purple Line is less than 1 km to the north-west.",
+  "sources": [
+   "https://www.postman.com/company/contact-us/",
+   "https://en.wikipedia.org/wiki/Postman_(software)"
+  ]
+ },
+ "hsbc-rmz-futura-bannerghatta-road": {
+  "name": "HSBC",
+  "text": "HSBC Electronic Data Processing India has an office at RMZ Futura, No. 148/1 on Bannerghatta Main Road in Bilekahalli. In July 2026 HSBC signed a letter of intent for a 1.2 million sq ft campus at Prestige JRC Signature Towers on the Outer Ring Road, to bring its Bengaluru teams together. Bilekahalli IIMB station on the new Pink Line stretch is about 400 m away.",
+  "sources": [
+   "https://www.knowyourgst.com/gst-number-search/hsbc-electronic-data-processing-india-pvt-ltd-29AAACH8235M1Z5",
+   "https://www.outlookbusiness.com/corporate/prestige-group-pre-leases-12-mn-sq-ft-office-spaces-in-bengaluru-to-hsbc",
+   "https://www.newkerala.com/news/a/pm-modi-inaugurates-namma-metro-pink-line-bengaluru-660.htm"
+  ]
+ },
+ "synopsys-troy": {
+  "name": "Synopsys",
+  "text": "Synopsys works from the 9th and 10th floors of Troy at Bagmane Capital Business Park, on the Outer Ring Road in Mahadevapura. In 2025 the chip design software company opened a 455,000 sq ft R&D centre at Bagmane Capital to mark 30 years in India. Garudacharpalya station on the Purple Line is about 700 m to the north.",
+  "lat": 12.98741,
+  "lng": 77.70261,
+  "point_source": "https://www.openstreetmap.org/node/12316542715",
+  "sources": [
+   "https://www.synopsys.com/company/contact-synopsys/office-locations/india.html",
+   "https://www.crnasia.com/india/news-network/news/synopsys-marks-30-years-in-india-with-new-bengaluru-rd-hub"
+  ]
+ },
+ "amazon-bagmane-capital-tech": {
+  "name": "Amazon",
+  "text": "Amazon's BLR27 office is in the Rome South tower at Bagmane Capital, off the Outer Ring Road in Doddanekundi, Mahadevapura. Its six floors cover 318,627 sq ft, and a skybridge on the second floor joins it to its twin, Rome North. Seetharampalya station on the Purple Line is about 700 m to the south-east.",
+  "lat": 12.98519,
+  "lng": 77.70396,
+  "point_source": "https://www.openstreetmap.org/way/1065147865",
+  "sources": [
+   "https://www.aboutamazon.in/news/amazon-offices/amazon-office-bagmane-bangalore",
+   "https://bagmanegroup.com/portfolio/bagmane-capital"
+  ]
+ },
+ "niit": {
+  "skip": true,
+  "why": "Our point is an old NIIT training centre on 100 Feet Road, Indiranagar; no current source confirms it still runs. NIIT has left street-level centres, and its only listed Bengaluru site is a small Learner Hub for career advice at HJS Chambers, Richmond Road."
+ }
+}

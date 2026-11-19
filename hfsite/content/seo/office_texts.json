@@ -1,0 +1,78 @@
+{
+ "accenture-divyasree-technopark-whitefield": {
+  "lat": 12.97107,
+  "lng": 77.7258,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "capgemini-divyasree-techno-park": {
+  "lat": 12.97107,
+  "lng": 77.7258,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "sasken-domlur": {
+  "lat": 12.95408,
+  "lng": 77.63888,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "hexaware-north-square-infantry-road": {
+  "lat": 12.98258,
+  "lng": 77.6002,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "bain": {
+  "lat": 12.96954,
+  "lng": 77.59448,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "accenture-godrej-centre-hebbal": {
+  "lat": 13.06038,
+  "lng": 77.59265,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "ltimindtree-epip-plot-150": {
+  "lat": 12.98305,
+  "lng": 77.7219,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "sutherland-bharatiya-city": {
+  "lat": 13.08528,
+  "lng": 77.64453,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "quest-global-prestige-shantiniketan": {
+  "lat": 12.98927,
+  "lng": 77.72665,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "ey-gds-prestige-shantiniketan-whitefield": {
+  "lat": 12.98927,
+  "lng": 77.72665,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "hcltech-outer-ring-road-nagavara": {
+  "lat": 13.04433,
+  "lng": 77.6187,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "morgan-stanley-bellandur": {
+  "lat": 12.92036,
+  "lng": 77.68743,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "pwc-exora-business-park-orr": {
+  "lat": 12.94297,
+  "lng": 77.69252,
+  "point_note": "corrected 19 Nov 2026 (writer found the research point wrong; Google Places via /api/geocode)"
+ },
+ "accenture-bagmane-sez-ii-doddanekundi": {
+  "skip": true,
+  "why": "map point unsure: building in Doddanekundi not found (19 Nov 2026)"
+ },
+ "uber-bellandur": {
+  "skip": true,
+  "why": "Uber campus at Prestige Lakeshore Drive opens by end of 2027; no current office found (19 Nov 2026)"
+ },
+ "cred-100-feet-road-indiranagar": {
+  "text": "CRED, the credit card bill payment app founded in 2018, has its office at Nos. 769 and 770 on 100 Feet Road, at 12th Main Road in HAL 2nd Stage, Indiranagar. Indiranagar station on the Purple Line is about 1 km to the north."
+ }
+}

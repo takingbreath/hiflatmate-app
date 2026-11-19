@@ -1,0 +1,90 @@
+{
+  "updated": "2026-11-20",
+  "note": "Render only guides whose status is \"approved\". The owner approves after review. rent-split-calculator-spec.md is an internal spec, not a guide. Approved by the owner on 20 Nov 2026 (manager session).",
+  "guides": [
+    {
+      "slug": "find-flatmates-bangalore-without-broker",
+      "title": "How to Find Flatmates in Bangalore Without a Broker (2026)",
+      "status": "approved",
+      "priority": 1,
+      "order": 1,
+      "file": "find-flatmates-bangalore-without-broker.md",
+      "updated": "2026-11-20"
+    },
+    {
+      "slug": "pg-or-shared-flat-bangalore",
+      "title": "PG or Shared Flat in Bangalore: Costs and Trade-offs",
+      "status": "approved",
+      "priority": 1,
+      "order": 2,
+      "file": "pg-or-shared-flat-bangalore.md",
+      "updated": "2026-11-20"
+    },
+    {
+      "slug": "rent-broker-scams-bangalore",
+      "title": "Rent and Broker Scams in Bangalore: How to Spot Them",
+      "status": "approved",
+      "priority": 1,
+      "order": 4,
+      "file": "rent-broker-scams-bangalore.md",
+      "updated": "2026-11-20"
+    },
+    {
+      "slug": "flatmate-agreement-template-india",
+      "title": "Flatmate Agreement Template for India (Free, Editable)",
+      "status": "approved",
+      "priority": 2,
+      "order": 5,
+      "file": "flatmate-agreement-template-india.md",
+      "updated": "2026-11-20",
+      "attachments": [
+        "flatmate-agreement-template-india.docx"
+      ]
+    },
+    {
+      "slug": "replacement-flatmate-deposit-notice",
+      "title": "Replacement Flatmates: How Deposits and Notice Work",
+      "status": "approved",
+      "priority": 2,
+      "order": 6,
+      "file": "replacement-flatmate-deposit-notice.md",
+      "updated": "2026-11-20"
+    },
+    {
+      "slug": "best-areas-outer-ring-road-whitefield-electronic-city",
+      "title": "Best Areas to Live near Outer Ring Road, Whitefield and Electronic City",
+      "status": "approved",
+      "priority": 2,
+      "order": 7,
+      "file": "best-areas-outer-ring-road-whitefield-electronic-city.md",
+      "updated": "2026-11-20"
+    },
+    {
+      "slug": "moving-to-bangalore-first-job-30-days",
+      "title": "Moving to Bangalore for Your First Job: the First 30 Days",
+      "status": "approved",
+      "priority": 2,
+      "order": 8,
+      "file": "moving-to-bangalore-first-job-30-days.md",
+      "updated": "2026-11-20"
+    },
+    {
+      "slug": "women-flatmate-safety-bangalore",
+      "title": "Safety Guide for Women Looking for Flatmates in Bangalore",
+      "status": "approved",
+      "priority": 2,
+      "order": 9,
+      "file": "women-flatmate-safety-bangalore.md",
+      "updated": "2026-11-20"
+    },
+    {
+      "slug": "split-rent-shared-flat",
+      "title": "How to Split Rent in a Shared Flat (Fairly)",
+      "status": "approved",
+      "priority": 2,
+      "order": 10,
+      "file": "split-rent-shared-flat.md",
+      "updated": "2026-11-20"
+    }
+  ]
+}

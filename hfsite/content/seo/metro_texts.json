@@ -1,0 +1,389 @@
+{
+ "Hopefarm Channasandra": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2023-03",
+  "status": "open",
+  "road": "Whitefield Main Road",
+  "nearby": [
+   "Hope Farm",
+   "Channasandra",
+   "Kadugodi",
+   "Maithri Layout"
+  ],
+  "text": "Hopefarm Channasandra is a Purple Line station on Whitefield Main Road in Kadugodi. It is one stop before the line's eastern end at Whitefield (Kadugodi). The station opened in March 2023, and BMRCL added \"Hopefarm\" to its old name, Channasandra, just before the opening.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Hopefarm_Channasandra_metro_station",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/ahead-of-inauguration-bmrcl-renames-six-stations-in-whitefield-kr-puram-line-1203336.html",
+   "https://www.thenewsminute.com/article/bengaluru-s-kr-pura-whitefield-metro-line-all-you-need-know-175091"
+  ]
+ },
+ "Whitefield (Kadugodi)": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2023-03",
+  "status": "open",
+  "road": "",
+  "nearby": [
+   "Kadugodi BMTC bus station",
+   "Brindavan ashram of Sri Sathya Sai Baba",
+   "Whitefield railway station"
+  ],
+  "text": "Whitefield (Kadugodi) is the eastern end of the Purple Line, and trains from here run west to Challaghatta. It opened in March 2023. The station stands opposite the Kadugodi BMTC bus station, and Sathya Sai Baba's Brindavan ashram is in the same Kadugodi area.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Whitefield_(Kadugodi)_metro_station",
+   "https://en.wikipedia.org/wiki/Kadugodi",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/ahead-of-inauguration-bmrcl-renames-six-stations-in-whitefield-kr-puram-line-1203336.html"
+  ]
+ },
+ "Nallurahalli": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2023-03",
+  "status": "open",
+  "road": "",
+  "nearby": [
+   "Vydehi Hospital",
+   "EPIP Zone",
+   "GE HealthCare",
+   "Prasad Tech Park"
+  ],
+  "text": "Nallurahalli is a Purple Line station in the EPIP Zone of Whitefield. Vydehi Hospital is close to the station, and its two exits face the GE HealthCare side and the Prasad Tech Park side. It opened in March 2023 on the Krishnarajapura–Whitefield stretch.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Nallurhalli_metro_station",
+   "https://www.thenewsminute.com/article/bengaluru-s-kr-pura-whitefield-metro-line-all-you-need-know-175091"
+  ]
+ },
+ "Kundalahalli": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2023-03",
+  "status": "open",
+  "road": "",
+  "nearby": [
+   "SAP Labs India",
+   "Fortune Select Trinity hotel",
+   "EPIP Zone",
+   "Brookefield"
+  ],
+  "text": "Kundalahalli station is in the EPIP Zone at Brookefield. Exit A is on the SAP Labs India side, and the Fortune Select Trinity hotel is also close by. Purple Line trains have stopped here since March 2023, when the line reached Whitefield.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Kundalahalli_metro_station",
+   "https://www.thenewsminute.com/article/bengaluru-s-kr-pura-whitefield-metro-line-all-you-need-know-175091"
+  ]
+ },
+ "N S Palya": {
+  "line": "Pink",
+  "lines": [
+   "Pink"
+  ],
+  "interchange": "Orange Line (planned, Phase 3)",
+  "opened": "2026-11",
+  "status": "open",
+  "road": "Bannerghatta Road",
+  "nearby": [
+   "Vega City Mall",
+   "JP Nagar 3rd and 4th Phase",
+   "BTM Layout"
+  ],
+  "text": "N S Palya – JP Nagar 4th Phase is a Pink Line station on Bannerghatta Road. It was called JP Nagar 4th Phase until passenger service began on 14 November 2026. Vega City Mall is near the station, and the planned Orange Line along the Outer Ring Road will share its concourse.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/JP_Nagar_4th_Phase_metro_station",
+   "https://www.freepressjournal.in/india/pm-narendra-modi-inaugurates-bengaluru-metros-pink-line-all-you-need-to-know",
+   "https://www.siasat.com/pink-lines-7-5-km-stretch-to-open-for-commuters-on-november-14-3576124/",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/bengaluru-namma-metro-to-have-3-of-indias-tallest-stations-3824421"
+  ]
+ },
+ "Hongasandra": {
+  "line": "Yellow",
+  "lines": [
+   "Yellow"
+  ],
+  "interchange": "",
+  "opened": "2025-08",
+  "status": "open",
+  "road": "Hosur Road (service road)",
+  "nearby": [
+   "The Oxford College of Engineering",
+   "Garvebhavi Palya",
+   "Kudlu Gate"
+  ],
+  "text": "Hongasandra is a Yellow Line station beside Hosur Road, between Bommanahalli and Kudlu Gate. It opened in August 2025, and its other name is Garvebhavi Palya.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Hongasandra_metro_station",
+   "https://en.wikipedia.org/wiki/Yellow_Line_(Namma_Metro)",
+   "https://www.pmindia.gov.in/en/news_updates/pm-inaugurates-lays-foundation-stone-of-metro-projects-worth-around-rs-22800-crore-in-bengaluru-karnataka/",
+   "https://www.nobroker.in/blog/hongasandra-metro-station-bangalore"
+  ]
+ },
+ "Bommanahalli": {
+  "line": "Yellow",
+  "lines": [
+   "Yellow"
+  ],
+  "interchange": "",
+  "opened": "2025-08",
+  "status": "open",
+  "road": "Hosur Road (service road)",
+  "nearby": [
+   "Roopena Agrahara",
+   "Bommanahalli",
+   "Central Silk Board"
+  ],
+  "text": "Bommanahalli station sits beside Hosur Road in Roopena Agrahara, the next stop after Central Silk Board toward Bommasandra. Early tender papers called the area HSR Layout, and the station code is still HSRL. It has served the Yellow Line since August 2025.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Bommanahalli_metro_station",
+   "https://en.wikipedia.org/wiki/Yellow_Line_(Namma_Metro)",
+   "https://www.pmindia.gov.in/en/news_updates/pm-inaugurates-lays-foundation-stone-of-metro-projects-worth-around-rs-22800-crore-in-bengaluru-karnataka/"
+  ]
+ },
+ "Rashtreeya Vidyalaya Road": {
+  "line": "Green",
+  "lines": [
+   "Green",
+   "Yellow"
+  ],
+  "interchange": "Green and Yellow (both open)",
+  "opened": "2017-06",
+  "status": "open",
+  "road": "Rashtreeya Vidyalaya Road",
+  "nearby": [
+   "Jayanagar 5th Block",
+   "Jayanagar 7th Block",
+   "Jayanagar 8th Block"
+  ],
+  "text": "Rashtreeya Vidyalaya Road is the interchange between the Green Line and the Yellow Line. Green Line trains came in June 2017, and the Yellow Line, which starts here, came in August 2025. Its three exits lead to Jayanagar 5th, 7th and 8th Blocks.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Rashtreeya_Vidyalaya_Road_metro_station",
+   "https://themetrorailguy.com/?p=18258",
+   "https://www.pmindia.gov.in/en/news_updates/pm-inaugurates-lays-foundation-stone-of-metro-projects-worth-around-rs-22800-crore-in-bengaluru-karnataka/"
+  ]
+ },
+ "Singayyanapalya": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2023-03",
+  "status": "open",
+  "road": "Whitefield Main Road",
+  "nearby": [
+   "Phoenix Marketcity",
+   "VR Bengaluru",
+   "Mahadevapura"
+  ],
+  "text": "Singayyanapalya is a Purple Line station on Whitefield Main Road in Mahadevapura. Plans called it Mahadevapura, but BMRCL changed the name in March 2023 because the station is closer to Singayyanapalya. The Phoenix Marketcity and VR Bengaluru malls are near the station.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Singayyanapalya_metro_station",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/ahead-of-inauguration-bmrcl-renames-six-stations-in-whitefield-kr-puram-line-1203336.html",
+   "https://yometro.com/metro-station-near-pheonix-market-city-krishnarajapura-bangalore"
+  ]
+ },
+ "Ragigudda": {
+  "line": "Yellow",
+  "lines": [
+   "Yellow"
+  ],
+  "interchange": "",
+  "opened": "2025-08",
+  "status": "open",
+  "road": "Marenahalli Road",
+  "nearby": [
+   "Ragigudda Anjaneya Temple",
+   "Jayanagar 9th Block",
+   "JP Nagar 2nd and 3rd Phase",
+   "Marenahalli"
+  ],
+  "text": "Ragigudda takes its name from the Ragigudda Anjaneya Temple, but the station itself stands in Marenahalli, between Jayanagar 9th Block and JP Nagar 2nd and 3rd Phase. It opened in August 2025. The Yellow Line here runs above the Ragigudda–Silk Board double-decker flyover.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Ragigudda_metro_station",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/why-not-name-bengaluru-metro-station-after-shankar-nag-3721153",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/bengalurus-first-double-deck-flyover-opens-for-traffic-3109828",
+   "https://www.pmindia.gov.in/en/news_updates/pm-inaugurates-lays-foundation-stone-of-metro-projects-worth-around-rs-22800-crore-in-bengaluru-karnataka/"
+  ]
+ },
+ "Jaya Prakash Nagar": {
+  "line": "Green",
+  "lines": [
+   "Green"
+  ],
+  "interchange": "Orange Line (planned, Phase 3)",
+  "opened": "2017-06",
+  "status": "open",
+  "road": "Kanakapura Road",
+  "nearby": [
+   "JP Nagar 6th Phase",
+   "Outer Ring Road",
+   "Sarakki"
+  ],
+  "text": "Jaya Prakash Nagar is a Green Line station on Kanakapura Road. It opened in June 2017, and its exits serve the Outer Ring Road side and JP Nagar 6th Phase. Under Phase 3, BMRCL plans a foot overbridge from here to a new Orange Line station.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Jaya_Prakash_Nagar_metro_station",
+   "https://themetrorailguy.com/?p=18258",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/bengaluru-namma-metro-to-have-3-of-indias-tallest-stations-3824421"
+  ]
+ },
+ "Benniganahalli": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2023-10",
+  "status": "open",
+  "road": "Old Madras Road",
+  "nearby": [
+   "Tin Factory",
+   "Benniganahalli Lake",
+   "C V Raman Nagar"
+  ],
+  "text": "Benniganahalli, also called Tin Factory, is a Purple Line station above Old Madras Road. It opened on 9 October 2023, when the missing link between Baiyappanahalli and Krishnarajapura closed. Benniganahalli Lake is next to the station, and the Blue Line interchange will be one stop east at Krishnarajapura.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Benniganahalli_metro_station",
+   "https://swarajyamag.com/infrastructure/milestone-for-bengaluru-metro-purple-line-now-fully-operational-to-boost-east-west-connectivity",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/cheers-as-fully-opened-purple-line-eases-traffic-snarls-on-bengaluru-roads-2719462"
+  ]
+ },
+ "Swami Vivekananda Road": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2011-10",
+  "status": "open",
+  "road": "Old Madras Road (Swami Vivekananda Road)",
+  "nearby": [
+   "Isolation Hospital",
+   "Michael Palya",
+   "Old Binnamangala",
+   "Indiranagar"
+  ],
+  "text": "Swami Vivekananda Road station is on Old Madras Road, next to the Isolation Hospital. It opened in October 2011 as part of the first Namma Metro stretch, Baiyappanahalli to MG Road. It serves Michael Palya, Old Binnamangala and parts of Indiranagar.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Swami_Vivekananda_Road_metro_station",
+   "https://www.deccanherald.com/content/34813/catching-metro-sv-road-station.html",
+   "https://en.wikipedia.org/wiki/Purple_Line_(Namma_Metro)"
+  ]
+ },
+ "Indiranagar": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2011-10",
+  "status": "open",
+  "road": "CMH Road",
+  "nearby": [
+   "ESI Hospital",
+   "Raghavendra Swamy Mutt",
+   "Indiranagar"
+  ],
+  "text": "Indiranagar station stands on CMH Road in the Indiranagar locality. It opened on 20 October 2011, on the first day of Namma Metro service. ESI Hospital is near exits B and C, and a Raghavendra Swamy Mutt is near exit A.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Indira_Nagar_metro_station_(Bengaluru)",
+   "https://www.business-standard.com/article/economy-policy/bangalore-joins-league-of-metro-cities-111102100061_1.html"
+  ]
+ },
+ "BTM Layout": {
+  "line": "Yellow",
+  "lines": [
+   "Yellow"
+  ],
+  "interchange": "",
+  "opened": "2025-08",
+  "status": "open",
+  "road": "Outer Ring Road",
+  "nearby": [
+   "BTM Layout 1st Stage",
+   "BTM Layout 2nd Stage",
+   "HSR Layout (by road flyover)"
+  ],
+  "text": "BTM Layout station is on the Outer Ring Road, with Exit A on the 1st Stage side and Exit B on the 2nd Stage side. It opened with the Yellow Line in August 2025. Below the metro, a double-decker road flyover links BTM Layout to Hosur Road and HSR Layout.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/BTM_Layout_metro_station",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/bengalurus-first-double-deck-flyover-opens-for-traffic-3109828",
+   "https://www.pmindia.gov.in/en/news_updates/pm-inaugurates-lays-foundation-stone-of-metro-projects-worth-around-rs-22800-crore-in-bengaluru-karnataka/"
+  ]
+ },
+ "Jayadeva Hospital": {
+  "line": "Yellow",
+  "lines": [
+   "Yellow",
+   "Pink"
+  ],
+  "interchange": "Yellow and Pink (both open)",
+  "opened": "2025-08",
+  "status": "open",
+  "road": "Bannerghatta Road and Outer Ring Road (Jayadeva Junction)",
+  "nearby": [
+   "Sri Jayadeva Institute of Cardiovascular Sciences and Research",
+   "BTM Layout 2nd Stage",
+   "Jayanagar 9th Block"
+  ],
+  "text": "Jayadeva Hospital is the interchange between the Yellow Line, open since August 2025, and the Pink Line, open since November 2026. BMRCL says it is the tallest metro station in India, 38 metres high at roof level. It is named after the Sri Jayadeva Institute of Cardiovascular Sciences and Research nearby.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Jayadeva_Hospital_metro_station",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/bengaluru-namma-metro-to-have-3-of-indias-tallest-stations-3824421",
+   "https://www.freepressjournal.in/india/pm-narendra-modi-inaugurates-bengaluru-metros-pink-line-all-you-need-to-know",
+   "https://www.pmindia.gov.in/en/news_updates/pm-inaugurates-lays-foundation-stone-of-metro-projects-worth-around-rs-22800-crore-in-bengaluru-karnataka/"
+  ]
+ },
+ "Garudacharpalya": {
+  "line": "Purple",
+  "lines": [
+   "Purple"
+  ],
+  "interchange": "",
+  "opened": "2023-03",
+  "status": "open",
+  "road": "Whitefield Main Road",
+  "nearby": [
+   "Hoodi",
+   "Decathlon Whitefield",
+   "Mahadevapura"
+  ],
+  "text": "Garudacharpalya is a Purple Line station on Whitefield Main Road at Hoodi, open since March 2023. Decathlon Whitefield is among the nearby landmarks. The next stop east, Hoodi, is about 1.6 km away, one of the longer gaps between stations on the line.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Garudacharpalya_metro_station",
+   "https://en.wikipedia.org/wiki/Garudacharpalya",
+   "https://www.thenewsminute.com/article/bengaluru-s-kr-pura-whitefield-metro-line-all-you-need-know-175091"
+  ]
+ },
+ "Central Silk Board": {
+  "line": "Yellow",
+  "lines": [
+   "Yellow"
+  ],
+  "interchange": "Blue Line (under construction)",
+  "opened": "2025-08",
+  "status": "open",
+  "road": "Hosur Road and Outer Ring Road (Silk Board Junction)",
+  "nearby": [
+   "Silk Board Junction",
+   "Central Silk Board Colony",
+   "BTM Layout 2nd Stage"
+  ],
+  "text": "Central Silk Board station is at Silk Board Junction, where Hosur Road meets the Outer Ring Road. The Yellow Line has stopped here since August 2025. The Blue Line to Krishnarajapura and the airport will start here, and it is still under construction.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Central_Silk_Board_metro_station",
+   "https://www.deccanherald.com/india/karnataka/bengaluru/bengalurus-first-double-deck-flyover-opens-for-traffic-3109828",
+   "https://swarajyamag.com/infrastructure/bengaluru-metros-blue-line-to-kia-airport-slated-for-completion-by-end-of-2027-report",
+   "https://www.pmindia.gov.in/en/news_updates/pm-inaugurates-lays-foundation-stone-of-metro-projects-worth-around-rs-22800-crore-in-bengaluru-karnataka/"
+  ]
+ }
+}

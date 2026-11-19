@@ -1,0 +1,524 @@
+"""HiFlatmate customer API."""
+import base64, hashlib, hmac, json, math, os, re, secrets, sqlite3, time, urllib.parse
+from html import escape as html_esc
+from contextlib import closing
+import httpx
+from fastapi import FastAPI, Request, Response, HTTPException
+from fastapi.responses import JSONResponse, RedirectResponse
+
+BASE = os.environ.get('HF_BASE', './local-data')
+ENV = {}
+for line in open(f'{BASE}/.env'):
+    if '=' in line and not line.startswith('#'):
+        k, v = line.rstrip('\n').split('=', 1); ENV[k] = v
+E = lambda k, d='': ENV.get(k) or os.environ.get(k) or d
+SITE = os.environ.get('HF_SITE', 'https://hiflatmate.com')
+DB = f'{BASE}/data/hiflatmate.db'
+LOCKED = f'{BASE}/data/locked.json'
+PLANS = {'one': {'amount': 49900, 'days': 30, 'label': 'Unlock this place'}, 'month': {'amount': 69900, 'days': 90, 'label': 'All places for 3 months'}}
+COOKIE = 'hf_s'
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+def db():
+    c = sqlite3.connect(DB, timeout=10); c.row_factory = sqlite3.Row
+    c.execute('PRAGMA journal_mode=WAL'); return c
+
+with closing(db()) as c:
+    c.executescript('''
+    CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, phone TEXT UNIQUE, email TEXT, google_sub TEXT UNIQUE, name TEXT, created_at INTEGER);
+    CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at INTEGER, expires_at INTEGER);
+    CREATE TABLE IF NOT EXISTS otps(phone TEXT PRIMARY KEY, code_hash TEXT, expires_at INTEGER, attempts INTEGER, sent_at INTEGER);
+    CREATE TABLE IF NOT EXISTS saves(user_id INTEGER, listing_id TEXT, created_at INTEGER, PRIMARY KEY(user_id, listing_id));
+    CREATE TABLE IF NOT EXISTS views(listing_id TEXT, day TEXT, n INTEGER, PRIMARY KEY(listing_id, day));
+    CREATE TABLE IF NOT EXISTS payments(order_id TEXT PRIMARY KEY, user_id INTEGER, plan TEXT, listing_id TEXT, amount INTEGER, status TEXT, payment_id TEXT, created_at INTEGER, updated_at INTEGER);
+    CREATE TABLE IF NOT EXISTS entitlements(id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, listing_id TEXT, city TEXT, expires_at INTEGER, order_id TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, user_id INTEGER, email TEXT, city TEXT, filters TEXT, active INTEGER DEFAULT 1, created_at INTEGER);
+    CREATE TABLE IF NOT EXISTS alert_sent(alert_id INTEGER, listing_id TEXT, PRIMARY KEY(alert_id, listing_id));
+    CREATE TABLE IF NOT EXISTS geocache(q TEXT PRIMARY KEY, lat REAL, lng REAL, name TEXT, at INTEGER);
+    CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, listing_id TEXT, reason TEXT, user_id INTEGER, ip TEXT, at INTEGER);
+    ''')
+
+_locked = {'mtime': 0, 'data': {}}
+def locked():
+    try:
+        m = os.path.getmtime(LOCKED)
+        if m != _locked['mtime']: _locked.update(mtime=m, data=json.load(open(LOCKED)))
+    except FileNotFoundError: pass
+    return _locked['data']
+
+def _json_cached(path, cache={}):
+    try:
+        m = os.path.getmtime(path)
+        if cache.get(path, (0,))[0] != m: cache[path] = (m, json.load(open(path)))
+        return cache[path][1]
+    except FileNotFoundError: return {}
+
+_hits = {}
+def limit(key, n, per):
+    now = time.time(); q = [t for t in _hits.get(key, []) if now - t < per]
+    if len(q) >= n: raise HTTPException(429, 'Too many tries. Please wait a little and try again.')
+    q.append(now); _hits[key] = q
+
+def ip(req: Request): return req.headers.get('x-forwarded-for', req.client.host if req.client else '').split(',')[0].strip()
+
+def user(req: Request, need=False):
+    tok = req.cookies.get(COOKIE)
+    if tok:
+        with closing(db()) as c:
+            r = c.execute('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires_at>?', (tok, int(time.time()))).fetchone()
+            if r: return dict(r)
+    if need: raise HTTPException(401, 'Please log in first.')
+    return None
+
+def start_session(resp: Response, uid: int):
+    tok = secrets.token_hex(32); now = int(time.time())
+    with closing(db()) as c:
+        c.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, uid, now, now + 30 * 86400)); c.commit()
+    resp.set_cookie(COOKIE, tok, max_age=30 * 86400, httponly=True, secure=True, samesite='lax', path='/')
+
+PH_KEY = E('POSTHOG_KEY', '')
+def ph(event, uid, props=None, set_=None, set_once=None):
+    """Send one event to PostHog in the background. Never raises, never blocks the request."""
+    if not PH_KEY or not uid: return
+    pr = dict(props or {}); pr['source'] = 'server'
+    if set_: pr['$set'] = set_
+    if set_once: pr['$set_once'] = set_once
+    body = {'api_key': PH_KEY, 'event': event, 'distinct_id': f'u_{uid}', 'properties': pr, 'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
+    def go():
+        try: httpx.post('https://us.i.posthog.com/i/v0/e/', json=body, timeout=8)
+        except Exception: pass
+    import threading; threading.Thread(target=go, daemon=True).start()
+
+def entitled(uid, listing_id=None):
+    now = int(time.time())
+    with closing(db()) as c:
+        rows = c.execute('SELECT kind, listing_id FROM entitlements WHERE user_id=? AND expires_at>?', (uid, now)).fetchall()
+    return any(r['kind'] == 'all' or (listing_id and r['listing_id'] == listing_id) for r in rows), [dict(r) for r in rows]
+
+@app.get('/api/health')
+def health(): return {'ok': True, 'listings_locked': len(locked())}
+
+@app.get('/api/me')
+def me(req: Request):
+    u = user(req)
+    if not u: return {'user': None}
+    with closing(db()) as c:
+        saved = [r['listing_id'] for r in c.execute('SELECT listing_id FROM saves WHERE user_id=?', (u['id'],))]
+        al = [dict(r) for r in c.execute('SELECT id, email, city, filters, created_at FROM alerts WHERE user_id=? AND active=1', (u['id'],))]
+    _, ent = entitled(u['id'])
+    return {'user': {'id': u['id'], 'phone': u['phone'], 'email': u['email'], 'name': u['name']}, 'saved': saved, 'entitlements': ent, 'alerts': al}
+
+# ---------- phone OTP (same MSG91 flow and template as SkySurf) ----------
+def otp_hash(phone, code): return hmac.new(E('SESSION_SECRET').encode(), f'{phone}:{code}'.encode(), 'sha256').hexdigest()
+
+@app.post('/api/auth/otp/start')
+async def otp_start(req: Request):
+    body = await req.json(); phone = re.sub(r'\D', '', str(body.get('phone', '')))[-10:]
+    if not re.fullmatch(r'[6-9]\d{9}', phone): raise HTTPException(400, 'Enter a 10-digit Indian mobile number.')
+    limit('otp-ip:' + ip(req), 8, 3600); limit('otp-ph:' + phone, 4, 3600)
+    now = int(time.time())
+    with closing(db()) as c:
+        r = c.execute('SELECT sent_at FROM otps WHERE phone=?', (phone,)).fetchone()
+        if r and now - r['sent_at'] < 45: raise HTTPException(429, 'We just sent a code. Wait a few seconds before you ask for a new one.')
+        code = f'{secrets.randbelow(10000):04d}'
+        c.execute('INSERT OR REPLACE INTO otps VALUES(?,?,?,?,?)', (phone, otp_hash(phone, code), now + 600, 0, now)); c.commit()
+    payload = {'template_id': E('MSG91_OTP_TEMPLATE_ID'), 'short_url': '0', 'realTimeResponse': '1', 'recipients': [{'mobiles': f'91{phone}', 'var1': phone, 'var2': code}]}
+    async with httpx.AsyncClient(timeout=10) as h:
+        r = await h.post('https://control.msg91.com/api/v5/flow', json=payload, headers={'authkey': E('MSG91_AUTH_KEY'), 'accept': 'application/json', 'content-type': 'application/json'})
+    ok = r.status_code == 200 and (r.json().get('type', '').lower() == 'success')
+    if not ok: raise HTTPException(502, 'We could not send the SMS. Please try again, or log in with Google.')
+    return {'sent': True}
+
+@app.post('/api/auth/otp/verify')
+async def otp_verify(req: Request):
+    body = await req.json(); phone = re.sub(r'\D', '', str(body.get('phone', '')))[-10:]; code = re.sub(r'\D', '', str(body.get('code', '')))
+    limit('otpv-ip:' + ip(req), 30, 3600)
+    now = int(time.time())
+    with closing(db()) as c:
+        r = c.execute('SELECT * FROM otps WHERE phone=?', (phone,)).fetchone()
+        if not r or r['expires_at'] < now: raise HTTPException(400, 'The code has expired. Ask for a new one.')
+        if r['attempts'] >= 5: raise HTTPException(429, 'Too many wrong codes. Ask for a new one.')
+        if not hmac.compare_digest(r['code_hash'], otp_hash(phone, code)):
+            c.execute('UPDATE otps SET attempts=attempts+1 WHERE phone=?', (phone,)); c.commit()
+            raise HTTPException(400, 'That code is not right. Check the SMS and try again.')
+        c.execute('DELETE FROM otps WHERE phone=?', (phone,))
+        u = c.execute('SELECT id FROM users WHERE phone=?', (phone,)).fetchone()
+        uid = u['id'] if u else c.execute('INSERT INTO users(phone, created_at) VALUES(?,?)', (phone, now)).lastrowid
+        c.commit()
+    if not u: ph('user_signed_up', uid, {'method': 'phone'}, set_once={'signup_method': 'phone', 'signed_up_at': now})
+    ph('user_logged_in', uid, {'method': 'phone', 'new_user': not u}, set_={'last_login_method': 'phone'})
+    resp = JSONResponse({'ok': True, 'new_user': not u, 'uid': uid}); start_session(resp, uid); return resp
+
+# ---------- Google login ----------
+@app.get('/api/auth/google/start')
+def google_start(next: str = '/app/'):
+    if not E('GOOGLE_CLIENT_ID'): return RedirectResponse('/login/?error=google_not_ready')
+    state = secrets.token_urlsafe(24)
+    nxt = next if next.startswith('/') and not next.startswith('//') else '/app/'
+    url = 'https://accounts.google.com/o/oauth2/v2/auth?' + urllib.parse.urlencode({'client_id': E('GOOGLE_CLIENT_ID'), 'redirect_uri': f'{SITE}/api/auth/google/callback', 'response_type': 'code', 'scope': 'openid email profile', 'state': state, 'prompt': 'select_account'})
+    resp = RedirectResponse(url); resp.set_cookie('hf_g', f'{state}|{nxt}', max_age=600, httponly=True, secure=True, samesite='lax', path='/api/auth/google'); return resp
+
+@app.get('/api/auth/google/callback')
+async def google_cb(req: Request, code: str = '', state: str = ''):
+    st, _, nxt = (req.cookies.get('hf_g') or '').partition('|')
+    if not code or not st or not hmac.compare_digest(st, state): return RedirectResponse('/login/?error=google')
+    async with httpx.AsyncClient(timeout=10) as h:
+        t = await h.post('https://oauth2.googleapis.com/token', data={'code': code, 'client_id': E('GOOGLE_CLIENT_ID'), 'client_secret': E('GOOGLE_CLIENT_SECRET'), 'redirect_uri': f'{SITE}/api/auth/google/callback', 'grant_type': 'authorization_code'})
+        if t.status_code != 200: return RedirectResponse('/login/?error=google')
+        info = (await h.get('https://openidconnect.googleapis.com/v1/userinfo', headers={'Authorization': 'Bearer ' + t.json()['access_token']})).json()
+    sub, email, name = info.get('sub'), info.get('email'), info.get('name')
+    if not sub: return RedirectResponse('/login/?error=google')
+    now = int(time.time())
+    with closing(db()) as c:
+        u = c.execute('SELECT id FROM users WHERE google_sub=?', (sub,)).fetchone()
+        uid = u['id'] if u else c.execute('INSERT INTO users(google_sub, email, name, created_at) VALUES(?,?,?,?)', (sub, email, name, now)).lastrowid
+        c.commit()
+    if not u: ph('user_signed_up', uid, {'method': 'google'}, set_once={'signup_method': 'google', 'signed_up_at': now})
+    ph('user_logged_in', uid, {'method': 'google', 'new_user': not u}, set_={'last_login_method': 'google'})
+    dest = nxt or '/app/'
+    dest += ('&' if '?' in dest else '?') + 'login=google' + ('' if u else '&new=1')
+    resp = RedirectResponse(dest); start_session(resp, uid); resp.delete_cookie('hf_g', path='/api/auth/google'); return resp
+
+@app.post('/api/logout')
+def logout(req: Request):
+    tok = req.cookies.get(COOKIE)
+    if tok:
+        with closing(db()) as c: c.execute('DELETE FROM sessions WHERE token=?', (tok,)); c.commit()
+    resp = JSONResponse({'ok': True}); resp.delete_cookie(COOKIE, path='/'); return resp
+
+# ---------- saves, views, interest ----------
+@app.post('/api/save')
+async def save(req: Request):
+    u = user(req, need=True); b = await req.json(); lid = str(b.get('id', ''))
+    if lid not in locked(): raise HTTPException(404, 'Unknown place.')
+    with closing(db()) as c:
+        if b.get('on', True): c.execute('INSERT OR IGNORE INTO saves VALUES(?,?,?)', (u['id'], lid, int(time.time())))
+        else: c.execute('DELETE FROM saves WHERE user_id=? AND listing_id=?', (u['id'], lid))
+        c.commit()
+    return {'ok': True}
+
+@app.post('/api/view')
+async def view(req: Request):
+    b = await req.json(); lid = str(b.get('id', ''))
+    if lid not in locked(): return {'ok': False}
+    try: limit(f'view:{ip(req)}:{lid}', 1, 6 * 3600)
+    except HTTPException: return {'ok': True}
+    day = time.strftime('%Y-%m-%d')
+    with closing(db()) as c:
+        c.execute('INSERT INTO views VALUES(?,?,1) ON CONFLICT(listing_id, day) DO UPDATE SET n=n+1', (lid, day)); c.commit()
+    return {'ok': True}
+
+@app.get('/api/stats')
+def stats():
+    week = time.strftime('%Y-%m-%d', time.localtime(time.time() - 7 * 86400))
+    with closing(db()) as c:
+        saves = {r['listing_id']: r['n'] for r in c.execute('SELECT listing_id, COUNT(*) n FROM saves GROUP BY listing_id')}
+        views = {r['listing_id']: r['n'] for r in c.execute('SELECT listing_id, SUM(n) n FROM views WHERE day>=? GROUP BY listing_id', (week,))}
+    L = locked()
+    saves = {k: v for k, v in saves.items() if k in L}; views = {k: v for k, v in views.items() if k in L}
+    return JSONResponse({'saves': saves, 'views7': views}, headers={'Cache-Control': 'public, max-age=60'})
+
+# ---------- the locked part of a listing ----------
+@app.get('/api/listing/{lid}')
+def listing(lid: str, req: Request):
+    d = locked().get(lid)
+    if not d: raise HTTPException(404, 'Unknown place.')
+    u = user(req)
+    if not u: return JSONResponse({'need': 'login'}, status_code=401)
+    ok, _ = entitled(u['id'], lid)
+    if not ok: return JSONResponse({'need': 'pay', 'plans': PLANS}, status_code=402)
+    return {k: v for k, v in d.items() if k != 'pid'}
+
+# ---------- payments (Razorpay) ----------
+def rz_auth(): return (E('RAZORPAY_KEY_ID'), E('RAZORPAY_KEY_SECRET'))
+
+def grant(c, uid, plan, lid, order_id):
+    if c.execute('SELECT 1 FROM entitlements WHERE order_id=?', (order_id,)).fetchone(): return
+    exp = int(time.time()) + PLANS[plan]['days'] * 86400
+    c.execute('INSERT INTO entitlements(user_id, kind, listing_id, city, expires_at, order_id) VALUES(?,?,?,?,?,?)', (uid, 'all' if plan == 'month' else 'one', lid if plan == 'one' else None, 'Bangalore', exp, order_id))
+
+@app.post('/api/pay/order')
+async def pay_order(req: Request):
+    u = user(req, need=True); b = await req.json(); plan = b.get('plan'); lid = str(b.get('listing_id') or '')
+    if plan not in PLANS: raise HTTPException(400, 'Unknown plan.')
+    if plan == 'one' and lid not in locked(): raise HTTPException(400, 'Pick a place to unlock.')
+    if not E('RAZORPAY_KEY_ID'): raise HTTPException(503, 'Payments open very soon. Please check back in a little while.')
+    amt = PLANS[plan]['amount']
+    async with httpx.AsyncClient(timeout=15) as h:
+        r = await h.post('https://api.razorpay.com/v1/orders', auth=rz_auth(), json={'amount': amt, 'currency': 'INR', 'receipt': f'hf-{u["id"]}-{int(time.time())}', 'notes': {'user_id': str(u['id']), 'plan': plan, 'listing_id': lid, 'site': 'hiflatmate.com'}})
+    if r.status_code != 200: raise HTTPException(502, 'Payment could not start. Please try again.')
+    o = r.json(); now = int(time.time())
+    with closing(db()) as c:
+        c.execute('INSERT INTO payments VALUES(?,?,?,?,?,?,?,?,?)', (o['id'], u['id'], plan, lid or None, amt, 'created', None, now, now)); c.commit()
+    ph('order_created', u['id'], {'order_id': o['id'], 'plan': plan, 'item_id': lid or None, 'value': amt / 100, 'currency': 'INR'})
+    return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'prefill': {'contact': u.get('phone') or '', 'email': u.get('email') or '', 'name': u.get('name') or ''}}
+
+@app.post('/api/pay/verify')
+async def pay_verify(req: Request):
+    u = user(req, need=True); b = await req.json()
+    oid, pid, sig = b.get('razorpay_order_id', ''), b.get('razorpay_payment_id', ''), b.get('razorpay_signature', '')
+    good = hmac.new(E('RAZORPAY_KEY_SECRET').encode(), f'{oid}|{pid}'.encode(), 'sha256').hexdigest()
+    if not hmac.compare_digest(good, sig): raise HTTPException(400, 'We could not confirm this payment. If money left your account, write to us.')
+    async with httpx.AsyncClient(timeout=15) as h:
+        p = (await h.get(f'https://api.razorpay.com/v1/payments/{pid}', auth=rz_auth())).json()
+        if p.get('status') == 'authorized' and p.get('order_id') == oid:
+            cp = await h.post(f'https://api.razorpay.com/v1/payments/{pid}/capture', auth=rz_auth(), json={'amount': p.get('amount'), 'currency': 'INR'})
+            if cp.status_code == 200: p = cp.json()
+    with closing(db()) as c:
+        row = c.execute('SELECT * FROM payments WHERE order_id=? AND user_id=?', (oid, u['id'])).fetchone()
+        if not row or p.get('order_id') != oid or p.get('amount') != row['amount'] or p.get('status') != 'captured':
+            raise HTTPException(400, 'We could not confirm this payment. If money left your account, write to us.')
+        first = row['status'] != 'paid'
+        c.execute('UPDATE payments SET status=?, payment_id=?, updated_at=? WHERE order_id=?', ('paid', pid, int(time.time()), oid))
+        grant(c, u['id'], row['plan'], row['listing_id'], oid); c.commit()
+    if first: ph('payment_captured', u['id'], {'order_id': oid, 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'verify'}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
+    return {'ok': True}
+
+@app.post('/api/pay/webhook')
+async def pay_webhook(req: Request):
+    raw = await req.body(); sec = E('RAZORPAY_WEBHOOK_SECRET')
+    if not sec or not hmac.compare_digest(hmac.new(sec.encode(), raw, 'sha256').hexdigest(), req.headers.get('x-razorpay-signature', '')): raise HTTPException(400, 'bad signature')
+    ev = json.loads(raw)
+    if ev.get('event') in ('payment.captured', 'order.paid'):
+        p = ev['payload']['payment']['entity']
+        with closing(db()) as c:
+            row = c.execute('SELECT * FROM payments WHERE order_id=?', (p.get('order_id'),)).fetchone()
+            if row and p.get('amount') == row['amount']:
+                first = row['status'] != 'paid'
+                c.execute('UPDATE payments SET status=?, payment_id=?, updated_at=? WHERE order_id=?', ('paid', p['id'], int(time.time()), row['order_id']))
+                grant(c, row['user_id'], row['plan'], row['listing_id'], row['order_id']); c.commit()
+                if first: ph('payment_captured', row['user_id'], {'order_id': row['order_id'], 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'webhook'}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
+    return {'ok': True}
+
+# ---------- email (SES) and alerts ----------
+def send_mail(to, subject, html, text):
+    if not E('AWS_ACCESS_KEY_ID'): return False
+    import boto3
+    ses = boto3.client('sesv2', region_name=E('AWS_REGION', 'ap-south-1'), aws_access_key_id=E('AWS_ACCESS_KEY_ID'), aws_secret_access_key=E('AWS_SECRET_ACCESS_KEY'))
+    ses.send_email(FromEmailAddress=E('MAIL_FROM', 'HiFlatmate <alerts@hiflatmate.com>'), Destination={'ToAddresses': [to]}, ReplyToAddresses=['support@hiflatmate.com'],
+                   Content={'Simple': {'Subject': {'Data': subject}, 'Body': {'Html': {'Data': html}, 'Text': {'Data': text}}}})
+    return True
+
+def describe(f):
+    """Short words for what an alert covers, for emails."""
+    p = []
+    if f.get('areas'): p.append(', '.join(f['areas']))
+    if f.get('near'): p.append(f"{f['near'].get('radius') or 5:g} km of {f['near'].get('name')}")
+    if f.get('max'): p.append(f"up to Rs {f['max']:,}")
+    if f.get('dep'): p.append(f"deposit up to Rs {f['dep']:,}")
+    if f.get('for'): p.append('for women' if f['for'] == 'Female' else 'for men')
+    if f.get('by'): p.append('available now' if f['by'] == 'now' else 'move in by ' + f['by'])
+    for k in ('kinds', 'bhk', 'homes', 'vibes', 'must'):
+        if f.get(k): p.append(', '.join(f[k]))
+    if f.get('q'): p.append('"' + f['q'] + '"')
+    return ' · '.join(p) or 'all of Bangalore'
+
+@app.post('/api/alerts')
+async def add_alert(req: Request):
+    u = user(req, need=True); b = await req.json()
+    email = str(b.get('email') or u.get('email') or '').strip()
+    if not re.fullmatch(r'[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}', email): raise HTTPException(400, 'Enter a valid email address.')
+    limit('alert:' + str(u['id']), 10, 3600)
+    f = {}
+    for k in ('areas', 'kinds', 'bhk', 'homes', 'vibes', 'must'):
+        v = b.get(k)
+        if isinstance(v, list) and v: f[k] = [str(x)[:60] for x in v][:30]
+    for k in ('max', 'dep'):
+        if isinstance(b.get(k), (int, float)) and b[k] > 0: f[k] = int(b[k])
+    if b.get('for') in ('Female', 'Male'): f['for'] = b['for']
+    if b.get('by') == 'now' or (isinstance(b.get('by'), str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', b['by'])): f['by'] = b['by']
+    if isinstance(b.get('q'), str) and b['q'].strip(): f['q'] = b['q'].strip()[:100]
+    n = b.get('near')
+    if isinstance(n, dict) and n.get('lat') is not None and n.get('lng') is not None:
+        f['near'] = {'name': str(n.get('name') or '')[:80], 'lat': float(n['lat']), 'lng': float(n['lng']), 'radius': float(n.get('radius') or 5)}
+    with closing(db()) as c:
+        aid = c.execute('INSERT INTO alerts(user_id, email, city, filters, created_at) VALUES(?,?,?,?,?)', (u['id'], email, b.get('city', 'Bangalore'), json.dumps(f), int(time.time()))).lastrowid
+        if not u.get('email'): c.execute('UPDATE users SET email=? WHERE id=?', (email, u['id']))
+        c.commit()
+    ph('alert_saved', u['id'], {'areas': len(f.get('areas') or []), 'near': bool(f.get('near')), 'max_rent': f.get('max')})
+    areas = describe(f)
+    try:
+        send_mail(email, 'Your HiFlatmate alert is on', f'<p>Hi,</p><p>Your alert for <b>{html_esc(areas)}</b> in Bangalore is on. We email you when a new place that matches all of this comes up, at most once a day.</p><p><a href="{SITE}/app/">Open HiFlatmate</a></p><p style="color:#777;font-size:12px">To stop alerts, open HiFlatmate and turn the alert off.</p>',
+                  f'Your alert for {areas} in Bangalore is on. We email you when a new place that matches all of this comes up, at most once a day. {SITE}/app/')
+    except Exception: pass
+    return {'ok': True, 'id': aid}
+
+@app.get('/api/alerts/off')
+def alert_off(a: int = 0, t: str = ''):
+    good = hmac.new(E('SESSION_SECRET').encode(), f'alert-off:{a}'.encode(), 'sha256').hexdigest()[:32]
+    if not a or not hmac.compare_digest(good, t): return RedirectResponse('/app/', status_code=303)
+    with closing(db()) as c: c.execute('UPDATE alerts SET active=0 WHERE id=?', (a,)); c.commit()
+    return Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alert stopped · HiFlatmate</title>'
+                    '<body style="font-family:Arial,sans-serif;max-width:480px;margin:60px auto;padding:0 16px;color:#232946"><h1 style="font-size:24px">Alert stopped</h1>'
+                    '<p>You will not get emails for this alert any more.</p><p><a href="/app/" style="color:#232946;font-weight:700">Back to HiFlatmate</a></p></body>', media_type='text/html')
+
+@app.delete('/api/alerts/{aid}')
+def del_alert(aid: int, req: Request):
+    u = user(req, need=True)
+    with closing(db()) as c: c.execute('UPDATE alerts SET active=0 WHERE id=? AND user_id=?', (aid, u['id'])); c.commit()
+    return {'ok': True}
+
+# ---------- places and prompt search ----------
+GAZ = {}
+try: GAZ = json.load(open(f'{BASE}/data/places.json'))
+except FileNotFoundError: pass
+
+import asyncio
+_NOM_LOCK = asyncio.Lock(); _NOM_LAST = [0.0]
+
+async def _google_place(q):
+    """Google Places (New) text search, used first when a working key is set (GOOGLE_PLACES_KEY)."""
+    k = E('GOOGLE_PLACES_KEY')
+    if not k: return None
+    limit('gplaces-day', 2000, 86400)
+    async with httpx.AsyncClient(timeout=10) as h:
+        r = await h.post('https://places.googleapis.com/v1/places:searchText', headers={'X-Goog-Api-Key': k, 'X-Goog-FieldMask': 'places.displayName,places.location,places.shortFormattedAddress'},
+                         json={'textQuery': q + ', Bengaluru', 'maxResultCount': 1, 'locationRestriction': {'rectangle': {'low': {'latitude': 12.70, 'longitude': 77.30}, 'high': {'latitude': 13.30, 'longitude': 77.95}}}})
+    p = (r.json().get('places') or [None])[0] if r.status_code == 200 else None
+    if not p: return None
+    return {'name': p['displayName']['text'], 'area': (p.get('shortFormattedAddress') or '').split(',')[-2].strip() if ',' in (p.get('shortFormattedAddress') or '') else '', 'lat': p['location']['latitude'], 'lng': p['location']['longitude']}
+
+async def _nominatim(q):
+    async with _NOM_LOCK:                                   # one request per second, wait instead of failing
+        gap = 1.1 - (time.time() - _NOM_LAST[0])
+        if gap > 0: await asyncio.sleep(gap)
+        _NOM_LAST[0] = time.time()
+        async with httpx.AsyncClient(timeout=10, headers={'User-Agent': 'HiFlatmate/1.0 (https://hiflatmate.com)'}) as h:
+            r = await h.get('https://nominatim.openstreetmap.org/search', params={'q': q + ', Bengaluru', 'format': 'json', 'limit': 1, 'viewbox': '77.30,13.30,77.95,12.70', 'bounded': 1, 'countrycodes': 'in'})
+    res = r.json()[:1] if r.status_code == 200 else []
+    if not res: return None
+    parts = [x.strip() for x in res[0].get('display_name', '').split(',')]
+    area = next((x for x in parts[1:4] if x and not x.lower().startswith(('bengaluru', 'bangalore')) and not x.isdigit()), '')
+    return {'name': parts[0] or q.strip().title(), 'area': area, 'lat': float(res[0]['lat']), 'lng': float(res[0]['lon'])}
+
+async def geocode(q):
+    key = q.strip().lower()
+    if not key: return None
+    for name, v in GAZ.items():
+        if key == name.lower() or (len(key) > 4 and key in name.lower()): return {'name': name, 'lat': v[0], 'lng': v[1]}
+    with closing(db()) as c:
+        r = c.execute('SELECT * FROM geocache WHERE q=?', (key,)).fetchone()
+        if r: return json.loads(r['name']) if (r['name'] or '').startswith('{') else ({'name': r['name'], 'lat': r['lat'], 'lng': r['lng']} if r['lat'] is not None else None)
+    out = None
+    try: out = await _google_place(q)
+    except Exception: out = None
+    if not out:
+        try: out = await _nominatim(q)
+        except Exception: return None
+    with closing(db()) as c:
+        c.execute('INSERT OR REPLACE INTO geocache VALUES(?,?,?,?,?)', (key, out and out['lat'], out and out['lng'], json.dumps(out) if out else None, int(time.time()))); c.commit()
+    return out
+
+# ---------- reports, poster photos, old place addresses ----------
+@app.post('/api/report')
+async def report(req: Request):
+    b = await req.json(); lid = str(b.get('id', ''))[:12]; reason = str(b.get('reason', ''))[:40]
+    if lid not in locked(): raise HTTPException(404, 'Unknown place.')
+    limit('report:' + ip(req), 10, 3600)
+    u = user(req)
+    with closing(db()) as c:
+        c.execute('INSERT INTO reports(listing_id, reason, user_id, ip, at) VALUES(?,?,?,?,?)', (lid, reason, u['id'] if u else None, ip(req), int(time.time()))); c.commit()
+    try: send_mail('support@hiflatmate.com', f'HiFlatmate report: {reason} {lid}', f'<p>Place {lid}: {reason}</p>', f'Place {lid}: {reason}')
+    except Exception: pass
+    return {'ok': True}
+
+@app.get('/api/avatar/{key}')
+def avatar(key: str, req: Request):
+    if not re.fullmatch(r'[0-9a-f]{6,16}', key): raise HTTPException(404)
+    fp = f'{BASE}/data/avatars/{key}.jpg'   # public since 19 Nov (owner): every visitor sees the poster photo
+    if not os.path.exists(fp): raise HTTPException(404)
+    return Response(open(fp, 'rb').read(), media_type='image/jpeg', headers={'Cache-Control': 'public, max-age=604800', 'X-Robots-Tag': 'noindex'})
+
+def _ver():
+    try: return open('/var/www/hiflatmate/assets/ver.txt').read().strip()
+    except Exception: return '1'
+
+def _page(status, title, body):
+    return Response(f'<!doctype html><html lang="en-IN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{title} · HiFlatmate</title>'
+                    f'<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/hf.css?v={_ver()}"></head><body>'
+                    '<header class="hdr gut"><div class="wrap"><a class="logo" href="/"><span class="hi">hi</span>flatmate</a></div></header>'
+                    f'<main class="page gut"><div class="wrap"><h1>{title}</h1>{body}</div></main></body></html>', status_code=status, media_type='text/html')
+
+@app.get('/r/{sid}')
+def short_link(sid: str):
+    """The link people copy and share: /r/<id> opens the place page (or the place it moved to, or the app)."""
+    sid = sid.strip('/').lower()[:6]
+    live = _json_cached(f'{BASE}/data/places_live.json'); gone = _json_cached(f'{BASE}/data/gone.json')
+    if sid in live: return RedirectResponse(live[sid], status_code=301)
+    g = gone.get(sid) or {}
+    if g.get('moved'): return RedirectResponse(g['moved'], status_code=301)
+    if g.get('url'): return RedirectResponse(g['url'], status_code=301)   # the API answers 410 with similar places there
+    if re.fullmatch(r'[a-z0-9]{6}', sid): return RedirectResponse(f'/app/?open={sid}', status_code=302)
+    raise HTTPException(404)
+
+@app.get('/bangalore/{rest:path}')
+def old_place(rest: str):
+    m = re.search(r'(?:^|/)r/([a-z0-9]{6})(?:-|/|$)', rest)
+    live = _json_cached(f'{BASE}/data/places_live.json'); gone = _json_cached(f'{BASE}/data/gone.json')
+    if m:
+        sid = m.group(1)
+        if sid in live and live[sid].strip('/') != ('bangalore/' + rest).strip('/'): return RedirectResponse(live[sid], status_code=301)
+        if sid in live: return RedirectResponse(live[sid], status_code=301)
+        g = gone.get(sid)
+        if g and g.get('moved'): return RedirectResponse(g['moved'], status_code=301)
+        if g:
+            back = f'/bangalore/{g["area"]}/' if g.get('area') else '/bangalore/'
+            crumbs = '<a href="/">Home</a> › <a href="/bangalore/">Bangalore</a>' + (f' › <a href="{back}">{html_esc(g["areaName"])}</a>' if g.get('areaName') else '')
+            sim = ''.join(f'<a class="card" href="{html_esc(x["u"])}"><div class="ph">' + (f'<img src="/p/{html_esc(x["ph"])}" alt="{html_esc(x["t"])}" width="640" height="480" loading="lazy">' if x.get('ph') else '') +
+                          f'</div><div class="bd"><div class="rent">{html_esc(x.get("rent") or "")}</div><div class="t">{html_esc(x["t"])}</div></div></a>' for x in (g.get('similar') or []))
+            return _page(410, 'This place is no longer available', f'<nav class="crumbs">{crumbs}</nav><p class="answer">{html_esc(g.get("title", "This room"))} was filled or the post is older than 30 days. Here are similar places that are free now.</p>'
+                         f'<div class="grid">{sim}</div><p style="margin-top:16px"><a class="btn pri" href="{back}">See all places{" in " + html_esc(g["areaName"]) if g.get("areaName") else ""}</a> <a class="btn" href="/app/?alert=1">Get an alert for new places</a></p>')
+    return _page(404, 'Page not found', '<p class="answer">We could not find this page.</p><p><a class="btn pri" href="/bangalore/">See all places in Bangalore</a></p>')
+
+@app.get('/api/geocode')
+async def geocode_api(q: str, req: Request):
+    limit('geo:' + ip(req), 30, 600)
+    return {'place': await geocode(q[:120])}
+
+PARSE_PROMPT = '''You turn a flat-hunting request in Bangalore into search filters. Reply with ONE JSON object and nothing else.
+Keys (omit a key when the request does not say it):
+"kinds": list from ["Room in shared flat","Whole flat for rent","PG / co-living"] (a room/flatmate/sharing = Room in shared flat; a 1BHK/2BHK/whole flat/house = Whole flat for rent; PG/hostel/co-living = PG / co-living)
+"bhk": list from ["1RK","1BHK","2BHK","3BHK","4BHK"]
+"max_rent": integer INR per month ("20k" = 20000)
+"max_deposit": integer INR
+"for": "Female" or "Male" (who the place is for: "for women", "girls only", "I am a woman" = Female)
+"areas": list of Bangalore localities named in the request, exactly as in this list when possible: AREAS
+"near": the office, college, metro station or landmark the person wants to be close to, as written (e.g. "Manyata Tech Park", "Christ University")
+"radius_km": number, if a distance is given ("within 5 km")
+"by": move-in date as YYYY-MM-DD if a date is given ("by 1st Dec" = 2026-12-01, "now"/"immediately" = TODAY)
+"must": list from ["Attached bath","Furnished","No brokerage","Non-veg OK","Veg only","Pets at home","No smoking","Gym","Pool","Parking","Cook","Maid","Wi-Fi","Near metro"]
+"vibe": list from ["Social","Calm","Fitness","Food","Pets","Work from home","Big society","Just the flat"]
+"words": up to 3 other important words to search in the post text
+Today is TODAY.'''
+
+@app.post('/api/parse')
+async def parse(req: Request):
+    limit('parse:' + ip(req), 40, 600)
+    b = await req.json(); q = str(b.get('q', ''))[:300].strip()
+    if not q: raise HTTPException(400, 'Type what you are looking for.')
+    areas = b.get('areas') or []
+    prompt = PARSE_PROMPT.replace('AREAS', ', '.join(areas[:120])).replace('TODAY', time.strftime('%Y-%m-%d'))
+    f = {}
+    try:
+        async with httpx.AsyncClient(timeout=20) as h:
+            r = await h.post('https://openrouter.ai/api/v1/chat/completions', headers={'Authorization': 'Bearer ' + E('OPENROUTER_API_KEY'), 'X-Title': 'HiFlatmate'},
+                             json={'model': 'meta/muse-ember', 'temperature': 0, 'max_tokens': 1500, 'reasoning': {'effort': 'minimal'}, 'response_format': {'type': 'json_object'},
+                                   'messages': [{'role': 'system', 'content': prompt}, {'role': 'user', 'content': q}]})
+        txt = r.json()['choices'][0]['message']['content']
+        f = json.loads(txt[txt.find('{'): txt.rfind('}') + 1])
+    except Exception:
+        f = {}
+    # an "area" we do not know (a society, a landmark, a misspelt place) becomes a place on the map
+    known = {a.lower() for a in areas}
+    if isinstance(f.get('areas'), list) and known:
+        unknown = [a for a in f['areas'] if str(a).lower() not in known]
+        f['areas'] = [a for a in f['areas'] if str(a).lower() in known]
+        if unknown and not f.get('near'): f['near'] = str(unknown[0])
+    near = None
+    if f.get('near'): near = await geocode(str(f['near']))
+    if not near and not f.get('areas') and not any(f.get(k) for k in ('kinds', 'bhk', 'max_rent', 'for', 'must', 'vibe')):
+        near = await geocode(q)                      # plain place name: try the whole text on the map
+        if near: f.pop('words', None)
+        elif not f: f = {'words': q.split()[:3]}
+    return {'filters': f, 'near': near}

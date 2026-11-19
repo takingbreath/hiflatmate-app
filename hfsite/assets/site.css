@@ -1,0 +1,69 @@
+/* HiFlatmate hand-written pages (about, pricing, terms, privacy, contact, refund, shipping, login).
+   Design v2, 19 Nov 2026: same look as hf.css. White page, ink-edge buttons, soft cards, navy text, blush pink. */
+:root{
+  --bg:#fff; --ink:#151a33; --navy:#232946; --navy-2:#0e1124; --muted:#646a85; --line:#e7e8ef; --soft:#f5f5f9;
+  --edge-w:#e2e3eb; --edge-w2:#d0d2de; --blush:#ffa3b6; --blush-e:#e0768e; --blush-h:#ffb4c4; --lav:#c8cef5;
+  --spring:cubic-bezier(.34,1.56,.64,1);
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif; --display:"Young Serif",Georgia,serif;
+  --gutter:20px;
+  /* names from the first design, still used in inline styles */
+  --white:#fff; --page:#fff; --lav-2:#eceefb;
+}
+@media (min-width:640px){:root{--gutter:40px}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+a{color:var(--ink);text-decoration-color:var(--edge-w2);text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:3px solid color-mix(in oklab,var(--navy) 35%,transparent);outline-offset:3px}
+.gut{padding-left:max(var(--gutter),env(safe-area-inset-left,0px));padding-right:max(var(--gutter),env(safe-area-inset-right,0px))}
+
+/* header */
+.hdr{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.88);-webkit-backdrop-filter:saturate(1.8) blur(14px);backdrop-filter:saturate(1.8) blur(14px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
+.hdr .wrap{max-width:1120px;margin:0 auto;height:60px;display:flex;align-items:center;gap:12px}
+.logo{display:inline-flex;align-items:center;gap:5px;text-decoration:none;color:var(--navy);font-family:var(--display);font-size:22px;line-height:1}
+.logo .hi{display:inline-grid;place-items:center;height:30px;padding:0 8px 2px;background:var(--blush);color:var(--navy);border-radius:12px 12px 12px 3px;font-size:18px;box-shadow:inset 0 -2px 0 var(--blush-e)}
+.hdr nav{margin-left:auto;display:flex;gap:22px;align-items:center}
+.hdr nav a{color:var(--muted);text-decoration:none;font-weight:500;font-size:15px}
+.hdr nav a:hover{color:var(--ink)}
+.hdr nav a[href="/login/"]{--e:var(--edge-w);display:inline-flex;align-items:center;min-height:38px;padding:0 16px;border-radius:999px;border:2px solid var(--e);background:#fff;box-shadow:0 3px 0 0 var(--e);color:var(--ink);font-weight:600;font-size:14px;transition:translate 220ms var(--spring),box-shadow 220ms var(--spring)}
+.hdr nav a[href="/login/"]:active{translate:0 3px;box-shadow:0 0 0 0 var(--e);transition-duration:0s}
+@media (max-width:639px){.hdr nav a:not([href="/login/"]){display:none}}
+
+/* document pages */
+.doc{max-width:760px;margin:0 auto;padding-top:48px;padding-bottom:40px}
+.doc h1{font-weight:600;font-size:clamp(34px,5.4vw,48px);line-height:1.1;letter-spacing:-.035em;margin:0 0 10px;text-wrap:balance}
+.doc .updated{color:var(--muted);font-size:14px;margin:0 0 32px}
+.doc h2{font-weight:600;font-size:clamp(22px,2.8vw,26px);line-height:1.25;letter-spacing:-.03em;margin:40px 0 10px;text-wrap:balance}
+.doc p,.doc li{max-width:68ch;color:#2c3150}
+.doc ul,.doc ol{padding-left:22px}
+.doc li{margin:0 0 6px}
+.doc li::marker{color:var(--blush-e)}
+.doc .card{background:#fff;border-radius:20px;padding:22px 24px;margin:20px 0;box-shadow:0 0 0 1px var(--line),0 18px 40px -26px rgba(17,20,42,.3)}
+.doc .card h2{margin-top:0}
+.doc .card p:last-child{margin-bottom:0}
+.doc table{border-collapse:separate;border-spacing:0;width:100%;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.doc th,.doc td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+.doc th{background:var(--soft);font-weight:600}
+.doc tr:last-child td{border-bottom:0}
+
+/* ink-edge buttons for hand-written pages */
+.btn,.pay{--f:#fff;--e:var(--edge-w);display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px;border-radius:12px;border:2px solid var(--e);background:var(--f);box-shadow:0 4px 0 0 var(--e);color:var(--ink);font:inherit;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:translate 220ms var(--spring),box-shadow 220ms var(--spring),background-color .15s,border-color .15s}
+.btn:active,.pay:active{translate:0 4px;box-shadow:0 0 0 0 var(--e);transition-duration:0s}
+.btn.pri,.pay:not(.alt){--f:var(--blush);--e:var(--blush-e)}
+.btn.pri:hover,.pay:not(.alt):hover{background:var(--blush-h)}
+.btn:not(.pri):hover,.pay.alt:hover{--e:var(--edge-w2)}
+.pay[disabled]{opacity:.6;cursor:wait}
+
+/* footer */
+.foot{margin:72px 12px 12px;border-radius:24px;background:var(--soft);font-size:14px}
+@media (min-width:640px){.foot{margin:96px 16px 16px}}
+.foot .wrap{max-width:1120px;margin:0 auto;padding:32px 0 26px;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center}
+.foot a{color:var(--muted);text-decoration:none}
+.foot a:hover{color:var(--ink)}
+.foot .co{flex-basis:100%;margin-top:10px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;line-height:1.6}
+
+/* WhatsApp help */
+.help{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:45;display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 16px 0 13px;border-radius:999px;background:#fff;border:2px solid var(--edge-w);box-shadow:0 3px 0 0 var(--edge-w),0 14px 30px -10px rgba(17,20,42,.30);color:var(--ink);font-family:var(--body);font-weight:600;font-size:14.5px;text-decoration:none}
+.help svg,.help svg.wa{width:22px;height:22px;color:#1fb855;fill:currentColor}
+@media print{.help{display:none}}
+@media (prefers-reduced-motion:reduce){.btn,.pay,.hdr nav a[href="/login/"]{transition:none}}

@@ -1,0 +1,8 @@
+[out:json][timeout:120];
+(
+  nwr["office"]["name"](12.80,77.40,13.20,77.85);
+  nwr["building"~"office|commercial"]["name"](12.80,77.40,13.20,77.85);
+  nwr["landuse"="commercial"]["name"](12.80,77.40,13.20,77.85);
+  nwr["amenity"~"college|university"]["name"](12.80,77.40,13.20,77.85);
+);
+out center tags;
