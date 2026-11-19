@@ -156,7 +156,7 @@ def footer():
 <div class="brand"><a class="logo" href="/" aria-label="HiFlatmate home"><span class="hi">hi</span>flatmate</a><p>Rooms, flats and flatmates in Bangalore. No brokerage.</p></div>
 <div class="fcols">
 <div><p class="fh">Areas</p><ul><li><a href="/bangalore/">Flats and flatmates in Bangalore</a></li>{areas}</ul></div>
-<div><p class="fh">Near offices</p><ul>{hubs}<li><a href="/bangalore/near/">All offices, colleges and metro</a></li><li><a href="/bangalore/rent-report/">Bangalore rent report</a></li>{'<li><a href="/guides/">Guides</a></li>' if GUIDES else ''}{'<li><a href="/bangalore/questions/">Questions and answers</a></li>' if FAQ.get('city') else ''}</ul></div>
+<div><p class="fh">Near offices</p><ul>{hubs}<li><a href="/bangalore/near/">All offices, colleges and metro</a></li><li><a href="/bangalore/rent-report/">Bangalore rent report</a></li><li><a href="/data/">Rent data (CSV, JSON)</a></li>{'<li><a href="/guides/">Guides</a></li>' if GUIDES else ''}{'<li><a href="/bangalore/questions/">Questions and answers</a></li>' if FAQ.get('city') else ''}</ul></div>
 <div><p class="fh">HiFlatmate</p><ul><li><a href="/about/">About</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/safety/">Safety</a></li><li><a href="/pricing/">Pricing</a></li><li><a href="/contact/">Contact us</a></li></ul></div>
 <div><p class="fh">Legal</p><ul><li><a href="/terms/">Terms</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/refund/">Refunds and cancellations</a></li><li><a href="/shipping/">Delivery policy</a></li></ul></div>
 </div></div>
@@ -272,6 +272,7 @@ for h in HUBS:
 NEAR_PAGES = {s for s, (_, _, rs) in NEAR.items() if PS.hold(f'/bangalore/near/{s}/', len(rs) >= 5)}
 HF_CSS = open(f'{HERE}/assets/hf.css').read().replace('\n', '')
 exec(open(f'{HERE}/seo_layer.py').read())   # SEO layer 2 (20 Nov 2026): metro, office, college pages, rent report, guides
+exec(open(f'{HERE}/rent_data.py').read())   # rent data v2 (20 Nov 2026): report, monthly editions, /data/ files (replaces seo_layer.rent_report)
 
 # ---------- pagination: every live place is linked from an indexable list page ----------
 def pager(base, n, cur):
@@ -413,6 +414,7 @@ def place_page(r):
 <div class="two" style="margin-top:16px">
 <div>
 <p class="answer">{esc(r.get('summary') or '')}</p>
+{('<p class="note alsoas">The same person also offers this flat as ' + ' or '.join(esc(x) for x in r['alsoAs']) + '.</p>') if r.get('alsoAs') else ''}
 {facts}
 {more_blocks(r)}
 {('<div class="sec" style="padding-top:18px"><h2>Who you will live with</h2>' + about_mates + quote + tags + '</div>') if (about_mates or quote) else (('<div class="sec" style="padding-top:18px"><h2>Good to know</h2>' + tags + '</div>') if tags else '')}
@@ -517,6 +519,7 @@ for a in sorted(AREA_PAGES):
 <main class="page gut"><div class="wrap">
 <h1>Flats and flatmates in {esc(a)}, Bangalore</h1>
 <p class="answer">{esc(answer)}</p>
+{(lambda t: f'<p class="prose asof">{esc(t)} <a href="/bangalore/rent-report/">Bangalore rent report</a></p>' if t else '')(as_of_area(a, rs))}
 <p class="updated">Updated {UPDATED}</p>
 {stat_boxes(s)}
 <div class="chips" style="margin-top:10px">{sub}<a class="chip" href="/app/?area={qs(a)}">Filter these places</a></div>
