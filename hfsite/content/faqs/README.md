@@ -96,6 +96,7 @@ If a metric is not computable (no data), it counts as 0 for `needs`.
 ## Rendering
 
 - Visible answer is what counts. Use the existing `faq_block()` look (details/summary).
-- Live-data rules first, then written items, then `area_texts.json` faqs; total at most 12 per page; drop the lowest written items first.
+- Call `faq_rules.select(code_items, rules, written, tail, F, limit=16)`: it drops `drop_code_ids`, applies `replaces`, removes repeated questions and trims to 16 by `rank` (3 first, then 2, from the end). Code questions get rank 1; `tail` (area_texts.json faqs) always stays.
+- `rank` (optional, default 2) on rules and written items: 1 = keep, 2 = normal, 3 = optional.
 - Same `q` text twice on one page: keep the first.
 - FAQPage JSON-LD is optional (Google stopped FAQ rich results in May 2026); if you add it, it must contain exactly the visible text.

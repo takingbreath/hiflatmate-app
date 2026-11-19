@@ -6,73 +6,118 @@
       "id": "find-flatmate",
       "q": "How do I find a flatmate or a room in Bangalore without a broker?",
       "a": "Pick one or two areas near your office first, then look at rooms in shared flats there. On HiFlatmate you can browse every place for free and contact the person who posted it directly, with no brokerage. Visit the flat and meet the flatmates before you pay anything.",
-      "link": {"href": "/guides/find-flatmates-bangalore-without-broker/", "text": "How to find flatmates in Bangalore without a broker"}
+      "link": {
+        "href": "/guides/find-flatmates-bangalore-without-broker/",
+        "text": "How to find flatmates in Bangalore without a broker"
+      },
+      "rank": 1
     },
     {
       "id": "best-area",
       "q": "Which area in Bangalore is best to live in for working people?",
       "a": "The best area is the one close to your office, because traffic makes long commutes slow. For the Outer Ring Road tech parks, the close areas are Bellandur, Kadubeesanahalli, Marathahalli and HSR Layout. For Whitefield they are Brookefield, Kundalahalli and Hoodi, and for Manyata Tech Park they are Hebbal, Thanisandra and Nagawara. Open the page for your office to see the areas with places now.",
-      "link": {"href": "/bangalore/near/", "text": "Rooms near offices, colleges and metro stations"}
+      "link": {
+        "href": "/bangalore/near/",
+        "text": "Rooms near offices, colleges and metro stations"
+      },
+      "rank": 2
     },
     {
       "id": "pg-vs-flat",
       "q": "Should I choose a PG or a shared flat in Bangalore?",
       "a": "A PG suits you if you want food and cleaning included, a small deposit and no setup work, for example in your first months. A shared flat gives you more space, more privacy and your own choice of flatmates, but you pay a larger deposit and share the bills and chores. Many people start in a PG and move to a flat once they know the city.",
-      "link": {"href": "/guides/pg-or-shared-flat-bangalore/", "text": "PG or shared flat: costs and trade-offs"}
+      "link": {
+        "href": "/guides/pg-or-shared-flat-bangalore/",
+        "text": "PG or shared flat: costs and trade-offs"
+      },
+      "rank": 1
     },
     {
       "id": "token-refund",
       "q": "Is token money refundable, and should I pay it before a visit?",
       "a": "Never pay token money before you see the room and meet the flatmates. A token is refundable only if both sides agree that in writing, so ask for the terms on WhatsApp or email before you pay. Requests to pay a token or a visit fee to hold a room you have not seen are a common sign of a scam.",
-      "link": {"href": "/guides/rent-broker-scams-bangalore/", "text": "Rent and broker scams in Bangalore"}
+      "link": {
+        "href": "/guides/rent-broker-scams-bangalore/",
+        "text": "Rent and broker scams in Bangalore"
+      },
+      "rank": 1
     },
     {
       "id": "deposit-refund",
       "q": "How do deposits work in a shared flat in Bangalore?",
       "a": "You pay the deposit when you move in, and you get it back when you leave, minus agreed deductions such as unpaid bills or damage. In a shared flat, the person who moves in after you often pays their deposit to you. Agree the amount, the notice period and what can be deducted in writing, and keep the receipt.",
-      "link": {"href": "/guides/replacement-flatmate-deposit-notice/", "text": "Replacement flatmates: how deposits and notice work"}
+      "link": {
+        "href": "/guides/replacement-flatmate-deposit-notice/",
+        "text": "Replacement flatmates: how deposits and notice work"
+      },
+      "rank": 1
     },
     {
       "id": "notice-period",
       "q": "What notice period do I give when I leave a shared flat?",
-      "a": "One month is common, but each flat sets its own rule, and some leases add a lock-in period. Ask for the notice period and any lock-in before you pay the deposit, and get both in writing. If you must find a replacement flatmate before you get your deposit back, that should also be in writing."
+      "a": "One month is common, but each flat sets its own rule, and some leases add a lock-in period. Ask for the notice period and any lock-in before you pay the deposit, and get both in writing. If you must find a replacement flatmate before you get your deposit back, that should also be in writing.",
+      "rank": 2
     },
     {
       "id": "rent-agreement",
       "q": "Do I need a rent agreement when I share a flat?",
       "a": "Yes, get something in writing. Usually the main tenant has the lease with the owner, and each flatmate agrees the rent share, deposit, notice period and house rules with the main tenant. A short written flatmate agreement, even on email or WhatsApp, protects your deposit if there is a dispute.",
-      "link": {"href": "/guides/flatmate-agreement-template-india/", "text": "Free flatmate agreement template for India"}
+      "link": {
+        "href": "/guides/flatmate-agreement-template-india/",
+        "text": "Free flatmate agreement template for India"
+      },
+      "rank": 2
     },
     {
       "id": "split-rent",
       "q": "How do flatmates split rent in a shared flat?",
       "a": "The simplest way is equal shares. If one room is larger or has an attached bathroom or a balcony, that room usually pays more. Agree the split for rent, maintenance, electricity, Wi-Fi, cook and maid before you move in.",
-      "link": {"href": "/guides/split-rent-shared-flat/", "text": "How to split rent in a shared flat fairly"}
+      "link": {
+        "href": "/guides/split-rent-shared-flat/",
+        "text": "How to split rent in a shared flat fairly"
+      },
+      "rank": 3
     },
     {
       "id": "women-safety",
       "q": "How can a woman check that a shared flat is safe?",
       "a": "Visit in daylight, tell a friend where you go, and meet the people who already live in the flat. Ask who else has keys, what the guest rules are, and whether the building has a guard or CCTV. Never pay before the visit.",
-      "link": {"href": "/guides/women-flatmate-safety-bangalore/", "text": "Safety guide for women looking for flatmates"}
+      "link": {
+        "href": "/guides/women-flatmate-safety-bangalore/",
+        "text": "Safety guide for women looking for flatmates"
+      },
+      "rank": 1
     },
     {
       "id": "first-job",
       "q": "I am moving to Bangalore for my first job. Where do I stay first?",
       "a": "Many people book a PG or a short stay near the office for the first few weeks, then look for a room in a shared flat once they know the area and their commute. Bring documents for the rent agreement and keep money for the deposit, which is often a few months of rent.",
-      "link": {"href": "/guides/moving-to-bangalore-first-job-30-days/", "text": "Moving to Bangalore for your first job: the first 30 days"}
+      "link": {
+        "href": "/guides/moving-to-bangalore-first-job-30-days/",
+        "text": "Moving to Bangalore for your first job: the first 30 days"
+      },
+      "rank": 1
     },
     {
       "id": "is-free",
       "q": "Is HiFlatmate free?",
       "a": "Searching is free: you see photos, rent, deposit, move-in date and the area of every place without logging in. To get the poster's contact and the full post, you pay ₹499 for one place for 30 days, or ₹699 for all places for 3 months. Both are one-time payments with no brokerage and no share of the rent.",
-      "link": {"href": "/pricing/", "text": "Pricing"},
-      "replaces": "city-is-free"
+      "link": {
+        "href": "/pricing/",
+        "text": "Pricing"
+      },
+      "replaces": "city-is-free",
+      "rank": 1
     },
     {
       "id": "where-listings",
       "q": "Where do the places on HiFlatmate come from?",
       "a": "They come from public online posts and from people who post on HiFlatmate. We show places posted in the last 30 days, leave out posts that look like broker posts. We do not verify identities or visit flats, so check the place yourself before you pay.",
-      "link": {"href": "/how-it-works/", "text": "How HiFlatmate works"}
+      "link": {
+        "href": "/how-it-works/",
+        "text": "How HiFlatmate works"
+      },
+      "rank": 3
     }
   ]
 }

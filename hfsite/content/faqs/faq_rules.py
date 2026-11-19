@@ -179,9 +179,11 @@ def rule_items(F, page, rs, live, place, today, updated, money):
         for p in r.get('parts', []):
             if _ok(p.get('needs'), m):
                 a += ' ' + _fill(p['a'], m, money, ex)
-        if '{' in a:   # a placeholder had no value: skip, never show a broken answer
+        a = a.strip()
+        if not a or '{' in a:   # no part applied, or a placeholder had no value: skip, never show a broken answer
             continue
-        out.append({'id': r['id'], 'q': _fill((r.get('q_near') if near else None) or r['q'], m, money, ex), 'a': a, 'link': r.get('link'), 'replaces': r.get('replaces')})
+        out.append({'id': r['id'], 'q': _fill((r.get('q_near') if near else None) or r['q'], m, money, ex), 'a': a, 'link': r.get('link'),
+                    'replaces': r.get('replaces'), 'rank': r.get('rank', 2)})
     return out
 
 
@@ -195,7 +197,7 @@ def written_items(F, file, key, values):
             continue
         q = re.sub(r'\{(\w+)\}', lambda x: str(values.get(x.group(1), x.group(0))), it['q'])
         a = re.sub(r'\{(\w+)\}', lambda x: str(values.get(x.group(1), x.group(0))), it['a'])
-        out.append({'id': it['id'], 'q': q, 'a': a, 'link': it.get('link'), 'replaces': it.get('replaces')})
+        out.append({'id': it['id'], 'q': q, 'a': a, 'link': it.get('link'), 'replaces': it.get('replaces'), 'rank': it.get('rank', 2)})
     return out
 
 
@@ -226,3 +228,24 @@ def merge(code_items, new_items, limit=12):
         seen.add(k)
         res.append(it)
     return res[:limit]
+
+
+def select(code_items, rules, written, tail=(), F=None, limit=16):
+    """The whole FAQ list for one page, in page order: code questions, live-data rules, written items, then the
+    owner-approved area texts' faqs (tail).
+    - code questions listed in rules.json "drop_code_ids" are left out (they repeat a section that the page shows anyway);
+    - 'replaces' and same-question rules as in merge();
+    - over `limit`: drop rank 3 items from the end, then rank 2; code questions (rank 1) and the tail stay."""
+    drop = set(((F or {}).get('rules') or {}).get('drop_code_ids', []))
+    code = [dict(c, rank=c.get('rank', 1)) for c in code_items if c.get('id') not in drop]
+    items = merge(code, list(rules) + list(written), limit=10 ** 6) + [dict(t, rank=0) for t in tail]
+    seen, out = set(), []
+    for it in items:
+        k = it['q'].strip().lower()
+        if k not in seen:
+            seen.add(k)
+            out.append(it)
+    for lvl in (3, 2, 1):
+        while len(out) > limit and any(it.get('rank') == lvl for it in out):
+            out.pop(max(i for i, it in enumerate(out) if it.get('rank') == lvl))
+    return out

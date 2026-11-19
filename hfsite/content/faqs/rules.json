@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "Live-data answer rules. Format and metrics: README.md. Reference code: faq_rules.py. A rule is skipped on a page when a 'needs' minimum is not met, so no answer ever shows a missing or thin number. Placeholders {at_place}/{At_place} = 'in <area>' on area and city pages, 'near <name>' on metro, office and college pages. 'q_near' (optional) replaces 'q' on metro, office and college pages.",
+  "note": "Live-data answer rules. Format and metrics: README.md. Reference code: faq_rules.py. A rule is skipped on a page when a 'needs' minimum is not met, so no answer ever shows a missing or thin number. Placeholders {at_place}/{At_place} = 'in <area>' on area and city pages, 'near <name>' on metro, office and college pages. 'q_near' (optional) replaces 'q' on metro, office and college pages. 'rank': 1 = keep, 2 = normal, 3 = optional; select() drops rank 3 first, then 2, when a page has more than 16 questions. 'drop_code_ids': code questions left out because the page already shows the same facts as tiles ('Areas near', 'Getting to work').",
   "code_ids": {
     "area_faqs() in build_site.py": [
       "area-room-rent",
@@ -42,7 +42,8 @@
       "q_near": "Are rooms near {place} expensive?",
       "replaces": [
         "near-room-rent"
-      ]
+      ],
+      "rank": 1
     },
     {
       "id": "city-room-rent",
@@ -58,7 +59,8 @@
         "href": "/bangalore/rent-report/",
         "text": "Bangalore rent report: every area"
       },
-      "replaces": "city-avg-rent"
+      "replaces": "city-avg-rent",
+      "rank": 1
     },
     {
       "id": "filter-room-rent",
@@ -69,7 +71,8 @@
       "needs": {
         "rooms_n": 5
       },
-      "a": "Single rooms on this page typically cost {room_median} a month. Half of them cost between {room_p25} and {room_p75}. Based on {rooms_n} live posts, updated {updated}."
+      "a": "Single rooms on this page typically cost {room_median} a month. Half of them cost between {room_p25} and {room_p75}. Based on {rooms_n} live posts, updated {updated}.",
+      "rank": 1
     },
     {
       "id": "filter-deposit",
@@ -80,7 +83,8 @@
       "needs": {
         "dep_n": 5
       },
-      "a": "For single rooms on this page, the typical deposit is {dep_months} months of rent ({dep_median}). {dep_le2_pct}% of these posts ask for 2 months or less. Based on {dep_n} live posts."
+      "a": "For single rooms on this page, the typical deposit is {dep_months} months of rent ({dep_median}). {dep_le2_pct}% of these posts ask for 2 months or less. Based on {dep_n} live posts.",
+      "rank": 1
     },
     {
       "id": "deposit-months",
@@ -99,7 +103,8 @@
       "replaces": [
         "area-deposit",
         "near-deposit"
-      ]
+      ],
+      "rank": 1
     },
     {
       "id": "attached-bath",
@@ -122,7 +127,8 @@
           },
           "a": "Rooms that share a bathroom typically cost {bath_com_median}."
         }
-      ]
+      ],
+      "rank": 2
     },
     {
       "id": "furnished-room",
@@ -138,7 +144,8 @@
         "furn_n": 5,
         "semi_n": 5
       },
-      "a": "{At_place}, rooms in fully furnished flats typically cost {furn_median} a month and rooms in semi-furnished flats {semi_median}. Based on {furn_n} and {semi_n} live posts. Check what \"furnished\" covers in your own room: a bed, a wardrobe, a fan, curtains."
+      "a": "{At_place}, rooms in fully furnished flats typically cost {furn_median} a month and rooms in semi-furnished flats {semi_median}. Based on {furn_n} and {semi_n} live posts. Check what \"furnished\" covers in your own room: a bed, a wardrobe, a fan, curtains.",
+      "rank": 3
     },
     {
       "id": "extra-costs",
@@ -170,7 +177,8 @@
           },
           "a": "Ask whether electricity and Wi-Fi are in the rent or split, and ask for the last two bills."
         }
-      ]
+      ],
+      "rank": 2
     },
     {
       "id": "setup-cost",
@@ -185,7 +193,8 @@
       "needs": {
         "setup_n": 5
       },
-      "a": "Some flats ask the new flatmate for a one-time setup cost, usually for furniture or appliances that the flatmate who leaves bought for the flat. {setup_n} room posts {at_place} name one, and the typical amount is {setup_median}. Ask what it covers and whether the next person pays it back to you when you leave."
+      "a": "Some flats ask the new flatmate for a one-time setup cost, usually for furniture or appliances that the flatmate who leaves bought for the flat. {setup_n} room posts {at_place} name one, and the typical amount is {setup_median}. Ask what it covers and whether the next person pays it back to you when you leave.",
+      "rank": 2
     },
     {
       "id": "move-in-now",
@@ -214,49 +223,46 @@
           },
           "a": "Each place shows its own move-in date."
         }
+      ],
+      "rank": 2
+    },
+    {
+      "id": "flat-rent",
+      "pages": [
+        "area",
+        "city",
+        "office",
+        "metro"
+      ],
+      "q": "How much does a whole flat cost {at_place}?",
+      "needs": {
+        "n": 1
+      },
+      "a": "",
+      "parts": [
+        {
+          "needs": {
+            "flat1_n": 3
+          },
+          "a": "Whole 1BHK flats listed {at_place} right now typically cost {flat1_median} a month ({flat1_n} posts)."
+        },
+        {
+          "needs": {
+            "flat2_n": 3
+          },
+          "a": "2BHK flats typically cost {flat2_median} ({flat2_n} posts)."
+        },
+        {
+          "needs": {
+            "flat3_n": 3
+          },
+          "a": "3BHK flats typically cost {flat3_median} ({flat3_n} posts)."
+        }
+      ],
+      "rank": 2,
+      "replaces": [
+        "area-whole-flat"
       ]
-    },
-    {
-      "id": "flat-1bhk",
-      "pages": [
-        "area",
-        "city",
-        "office",
-        "metro"
-      ],
-      "q": "What is the rent for a 1BHK {at_place}?",
-      "needs": {
-        "flat1_n": 3
-      },
-      "a": "Whole 1BHK flats listed {at_place} right now typically cost {flat1_median} a month, from {flat1_n} live posts."
-    },
-    {
-      "id": "flat-2bhk",
-      "pages": [
-        "area",
-        "city",
-        "office",
-        "metro"
-      ],
-      "q": "What is the rent for a 2BHK {at_place}?",
-      "needs": {
-        "flat2_n": 3
-      },
-      "a": "Whole 2BHK flats listed {at_place} right now typically cost {flat2_median} a month, from {flat2_n} live posts. If two friends share one, each pays half of the rent plus half of the bills."
-    },
-    {
-      "id": "flat-3bhk",
-      "pages": [
-        "area",
-        "city",
-        "office",
-        "metro"
-      ],
-      "q": "What is the rent for a 3BHK {at_place}?",
-      "needs": {
-        "flat3_n": 3
-      },
-      "a": "Whole 3BHK flats listed {at_place} right now typically cost {flat3_median} a month, from {flat3_n} live posts."
     },
     {
       "id": "veg-food",
@@ -285,7 +291,8 @@
           },
           "a": "Ask about eggs and cooking at home before you agree, because each flat sets its own rule."
         }
-      ]
+      ],
+      "rank": 3
     },
     {
       "id": "nonveg-food",
@@ -302,7 +309,8 @@
       "a": "Yes. {nonveg_n} places {at_place} say non-veg food is fine. Each flat sets its own rule, so ask about cooking at home before you agree.",
       "unless": {
         "veg_n": 3
-      }
+      },
+      "rank": 3
     },
     {
       "id": "pets",
@@ -314,7 +322,8 @@
       "needs": {
         "pets_n": 3
       },
-      "a": "{pets_n} places {at_place} say pets are allowed or already have a pet at home. Ask the poster whether the society rules also allow pets, and whether the deposit changes."
+      "a": "{pets_n} places {at_place} say pets are allowed or already have a pet at home. Ask the poster whether the society rules also allow pets, and whether the deposit changes.",
+      "rank": 3
     },
     {
       "id": "gated",
@@ -325,7 +334,8 @@
       "needs": {
         "n": 8
       },
-      "a": "{gated_pct}% of the places {at_place} ({gated_n} of {n}) are in gated societies. The rest are in apartment buildings, independent houses or PGs."
+      "a": "{gated_pct}% of the places {at_place} ({gated_n} of {n}) are in gated societies. The rest are in apartment buildings, independent houses or PGs.",
+      "rank": 3
     },
     {
       "id": "pg-rent",
@@ -337,7 +347,12 @@
       "needs": {
         "pg_rent_n": 5
       },
-      "a": "PG and co-living places listed now typically cost {pg_median} a month, from {pg_rent_n} live posts. Check whether food, cleaning and electricity are included."
+      "a": "PG and co-living places listed now typically cost {pg_median} a month, from {pg_rent_n} live posts. Check whether food, cleaning and electricity are included.",
+      "rank": 2
     }
+  ],
+  "drop_code_ids": [
+    "area-nearby",
+    "area-hub-distance"
   ]
 }

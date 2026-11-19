@@ -184,26 +184,16 @@ try:
 except Exception as _e:
     print('faqs: not loaded:', _e); _fq, FAQ = None, {}
 def page_faqs(page, rs, place, code_items, file=None, key=None, values=None, tail=()):
-    """code questions (with ids) + live-data rules + written items, then the area texts' own faqs; at most 12;
-    when too many, the last written items go first"""
+    """code questions (with ids) + live-data rules + written items + the owner-approved area texts' faqs (tail);
+    the questions session's faq_rules.select() drops repeats and trims to 16 by rank (tail always stays)"""
     code_items = [dict(c) for c in code_items]
-    if not _fq or not FAQ: return (code_items + list(tail))[:12]
+    if not _fq or not FAQ: return (code_items + list(tail))[:16]
     try:
         rules = _fq.rule_items(FAQ, page, rs, LIVE, place, TODAY, UPDATED, money) if rs else []
         written = _fq.written_items(FAQ, file, key, {**(values or {}), 'name': (values or {}).get('name', place), 'updated': UPDATED}) if file else []
+        return _fq.select(code_items, rules, written, tail, FAQ, limit=16)
     except Exception as _e:
-        print('faqs: error on', page, place, _e); return (code_items + list(tail))[:12]
-    for w in written: w['_w'] = 2
-    for r_ in rules: r_['_w'] = 1
-    items = _fq.merge(code_items, rules + written, limit=99) + [dict(t) for t in tail]   # tail = owner-approved area texts' faqs
-    seen, out = set(), []
-    for it in items:
-        k = it['q'].strip().lower()
-        if k not in seen: seen.add(k); out.append(it)
-    for lvl in (2, 1):   # over 12: drop the last written items, then the last live-data rules; code and owner texts stay
-        while len(out) > 12 and any(it.get('_w') == lvl for it in out):
-            out.pop(max(i for i, it in enumerate(out) if it.get('_w') == lvl))
-    return out[:12]
+        print('faqs: error on', page, place, _e); return (code_items + list(tail))[:16]
 def faq_link_sweep():
     """after every page is written: an FAQ link whose target page was not built in this run (and is not a hand-written
     page on disk) is removed, the answer stays (content/faqs/README.md rule)"""
