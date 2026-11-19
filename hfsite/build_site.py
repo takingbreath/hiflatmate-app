@@ -735,6 +735,8 @@ open(f'{HERE}/404.html', 'w').write(f'''{head('Page not found | HiFlatmate', 'Th
 <main class="page gut"><div class="wrap"><h1>Page not found</h1><p class="answer">We could not find this page. It may have moved.</p>
 <p><a class="btn pri" href="/bangalore/">See all places in Bangalore</a> <a class="btn" href="/">Search by office or area</a></p></div></main>{footer()}''')
 
+faq_link_sweep()   # FAQ links to pages that this run did not build go away
+
 # ---------- robots, sitemaps, suggestions, server data ----------
 open(f'{HERE}/robots.txt', 'w').write(f'''User-agent: *
 Allow: /

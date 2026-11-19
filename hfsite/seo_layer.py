@@ -204,6 +204,23 @@ def page_faqs(page, rs, place, code_items, file=None, key=None, values=None, tai
         while len(out) > 12 and any(it.get('_w') == lvl for it in out):
             out.pop(max(i for i, it in enumerate(out) if it.get('_w') == lvl))
     return out[:12]
+def faq_link_sweep():
+    """after every page is written: an FAQ link whose target page was not built in this run (and is not a hand-written
+    page on disk) is removed, the answer stays (content/faqs/README.md rule)"""
+    exists = lambda u: u.split('#')[0] in SIZES or os.path.exists(os.path.join(HERE, u.split('#')[0].strip('/'), 'index.html')) or os.path.exists(os.path.join(HERE, u.split('#')[0].strip('/')))
+    dropped = 0
+    for path in list(SIZES):
+        fp = os.path.join(HERE, path.strip('/'), 'index.html') if path.endswith('/') else os.path.join(HERE, path.strip('/'))
+        if not fp.endswith('.html') or not os.path.exists(fp): continue
+        h = open(fp).read()
+        if '<div class="faq">' not in h: continue
+        def fix(m_):
+            nonlocal dropped
+            if exists(m_.group(1)): return m_.group(0)
+            dropped += 1; return ''
+        h2 = re.sub(r' <a href="(/[^"]*)">[^<]*</a>(?=</p></details>)', fix, h)
+        if h2 != h: open(fp, 'w').write(h2)
+    if dropped: print('faqs: links dropped (target not built):', dropped)
 def static_faqs(path):
     fq = page_faqs(None, [], 'Bangalore', [], 'static', path, {}) if (FAQ.get('static') or {}).get('pages', {}).get(path) else []
     return f'<section class="sec"><h2>Questions</h2>{faq_block(fq)}</section>' if fq else ''
