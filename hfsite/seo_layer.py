@@ -248,11 +248,11 @@ def question_pages():
         except Exception as e:
             print('questions: error on', sl, e); continue
         QUESTIONS.append((sl, q))
-        app = '/app/' + (L.get('app') or '')
+        app = '/app/' + (L.get('app') or '?'); app += ('&' if '?' in app and not app.endswith('?') else '') + f'from_q={sl}'   # attribution in the app (an.js)
         lst = (f'<section class="sec"><h2>{esc(L.get("heading") or "Places posted now")}</h2><div class="grid">{"".join(card(r) for r in rows)}</div>'
                f'<p><a class="more" href="{esc(app)}">See all {m.get("match_n") or len(rows)} {"place" if (m.get("match_n") or len(rows)) == 1 else "places"} →</a></p></section>') if rows else ''
         A = q.get('alert') or {}
-        alert_app = '/app/' + (A.get('app') or '?alert=1')
+        alert_app = '/app/' + (A.get('app') or '?alert=1') + f'&from_q={sl}'
         alert = (f'<section class="sec alertbox"><h2>Get new places by email</h2><p class="prose">{esc(A.get("text") or "We email you once a day when a new place matches. Free, and you can stop it with one click.")}</p>'
                  f'<a class="btn pri" href="/login/?next={qs(alert_app)}" data-alert="{esc(alert_app)}">🔔 Email me new places</a></section>')
         links = [x for x in (q.get('links') or []) if isinstance(x, dict) and str(x.get('href', '')).startswith('/')]

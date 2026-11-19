@@ -21,6 +21,16 @@
     return 'info';
   }
   var base = { page_type: pageType(location.pathname) };
+  // Question pages: every event carries question=<slug>. A visitor who came from a question page carries from_q=<slug>
+  // (URL param from_q, kept in sessionStorage) on every later event in this browser session: app_loaded, view_item, unlock_click, purchase.
+  try {
+    var qm0 = location.pathname.match(/^\/bangalore\/questions\/([a-z0-9-]+)\//);
+    if (qm0) { base.question = qm0[1]; sessionStorage.setItem('hf_from_q', qm0[1]); }
+    var fq0 = new URL(location.href).searchParams.get('from_q');
+    if (fq0 && /^[a-z0-9-]{1,80}$/.test(fq0)) sessionStorage.setItem('hf_from_q', fq0);
+    var sq0 = sessionStorage.getItem('hf_from_q');
+    if (sq0) base.from_q = sq0;
+  } catch (e) {}
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
   function run(x) {
