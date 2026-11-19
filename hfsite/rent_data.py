@@ -170,7 +170,7 @@ def write_files(D, base, url_base, citation):
     os.makedirs(base, exist_ok=True)
     files = {'bangalore-rent-by-area.csv': _csv_text(AREA_COLS, area_rows(D)), 'bangalore-rent-city.csv': _csv_text(CITY_COLS, city_rows(D)),
              'bangalore-rent-near.csv': _csv_text(NEAR_COLS, [{'as_of': D['as_of'], **{k: x[k] for k in NEAR_COLS[1:]}} for x in D['near']])}
-    js = {'as_of': D['as_of'], 'edition': D['edition'], 'license': LICENSE, 'citation': citation, 'method_url': SITE + REPORT + '#method',
+    js = {'as_of': D['as_of'], 'edition': D['edition'], 'license': LICENSE, 'citation': citation, 'source': 'Listings come from public flatmate posts in Bangalore online groups and from posts made on HiFlatmate, read and checked by HiFlatmate.', 'method_url': SITE + REPORT + '#method',
           'city': {k: D[k] for k in ('live_places', 'city_rooms', 'deposit', 'extras', 'setup', 'for', 'setup_rent', 'flats', 'move_in')},
           'areas': [{'area': r['area'], 'area_slug': r['area_slug'], 'kinds': r['kinds']} for r in D['areas']], 'near': D['near']}
     files['bangalore-rent-report.json'] = json.dumps(js, ensure_ascii=False, indent=1)
@@ -249,7 +249,7 @@ def render_report(D, eds, path, frozen=False):
              f'<p class="note">HTML: <code>{esc(f"""<a href="{cite_url}">HiFlatmate Bangalore Rent Report, {D["edition_human"]}</a> (CC BY 4.0)""")}</code></p>'
              f'<p class="prose">Download: <a href="{"/data/editions/" + D["edition"] + "/" if frozen else "/data/"}">CSV and JSON files</a>. The data files and the report tables are free to use under <a href="{LICENSE}" rel="license noopener">CC BY 4.0</a>; name HiFlatmate as the source. Post text and photos are not covered.</p></section>')
     S.append(f'''<section class="sec" id="method"><h2>How we count</h2><div class="prose">
-<p>We use every live place listed on HiFlatmate: rooms, whole flats and PGs posted in the last 30 days that are still open. A repost, or the same flat posted by two people, counts once. Posts that look like broker posts are left out.</p>
+<p>Listings come from public flatmate posts in Bangalore online groups and from posts made on HiFlatmate, read and checked by HiFlatmate. We use every live place listed on HiFlatmate: rooms, whole flats and PGs posted in the last 30 days that are still open. A repost, or the same flat posted by two people, counts once. Posts that look like broker posts are left out.</p>
 <p>All rents are asking rents in posts, not signed leases. The median is the middle value; the middle half runs from the 25th percentile (P25) to the 75th percentile (P75), so half of the rents fall inside it.</p>
 <p>Minimum samples: a median needs at least 5 posts, P25 and P75 need at least 10, and a share in percent needs a base of at least 10. Below that the report says "too few" and the data files leave the cell empty. The number in brackets is the number of posts behind each figure.</p>
 <p>Deposit in months of rent is the median of each post's deposit divided by its monthly rent, for posts that state both. Extra costs are the amounts that posts state above zero.</p>
@@ -293,7 +293,7 @@ def data_page(D, sizes):
     body = f'''{head('Bangalore Rent Data: CSV and JSON Downloads (CC BY 4.0) | HiFlatmate', f'Free Bangalore rent data by area: median asking rent, quartiles, deposit in months of rent and supply. CSV and JSON, updated with every listing update, CC BY 4.0.', path, 'index,follow', '/assets/og/bangalore.png', [ld, ld2])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Bangalore rent data</h1>
-<p class="answer">Free data files behind the <a href="{REPORT}">Bangalore rent report</a>: aggregates of live posts listed on HiFlatmate, per area and city-wide. Data as of {UPDATED}. No personal data: no names, posts or exact locations.</p>
+<p class="answer">Free data files behind the <a href="{REPORT}">Bangalore rent report</a>: aggregates of live posts listed on HiFlatmate, per area and city-wide. Listings come from public flatmate posts in Bangalore online groups and from posts made on HiFlatmate, read and checked by HiFlatmate. Data as of {UPDATED}. No personal data: no names, posts or exact locations.</p>
 <section class="sec"><h2>Files</h2><div class="tablew"><table class="rtable"><thead><tr><th scope="col">File</th><th scope="col">What it holds</th><th scope="col">Size</th></tr></thead><tbody>{rows}</tbody></table></div>
 <p class="note">Monthly frozen copies: <a href="/data/editions/{D["edition"]}/">/data/editions/{D["edition"]}/</a>. Every file has an <code>as_of</code> column.</p></section>
 <section class="sec" id="dictionary"><h2>Data dictionary</h2><div class="tablew"><table class="rtable"><thead><tr><th scope="col">Column</th><th scope="col">Meaning</th><th scope="col">Unit</th></tr></thead><tbody>{dic}</tbody></table></div></section>
