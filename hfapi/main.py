@@ -37,7 +37,60 @@ with closing(db()) as c:
     CREATE TABLE IF NOT EXISTS alert_sent(alert_id INTEGER, listing_id TEXT, PRIMARY KEY(alert_id, listing_id));
     CREATE TABLE IF NOT EXISTS geocache(q TEXT PRIMARY KEY, lat REAL, lng REAL, name TEXT, at INTEGER);
     CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, listing_id TEXT, reason TEXT, user_id INTEGER, ip TEXT, at INTEGER);
+    CREATE TABLE IF NOT EXISTS rescue_mail(order_id TEXT PRIMARY KEY, user_id INTEGER, at INTEGER);
     ''')
+    # ad source (sales plan, 20 Nov 2026): JSON {f: first touch, l: last touch} from the hf_src cookie (an.js) on new users and on each order
+    for _t in ('users', 'payments'):
+        if 'src' not in {r[1] for r in c.execute(f'PRAGMA table_info({_t})')}: c.execute(f'ALTER TABLE {_t} ADD COLUMN src TEXT')
+    c.commit()
+
+def src_of(req: Request):
+    """The hf_src cookie as compact JSON text, or None. Only known keys, short values."""
+    raw = req.cookies.get('hf_src') or ''
+    try: d = json.loads(urllib.parse.unquote(raw)) if raw else None
+    except Exception: return None
+    if not isinstance(d, dict): return None
+    keep = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'gbraid', 'wbraid', 'fbclid', 'rdt_cid', 'msclkid', 'ref', 'lp', 't')
+    out = {w: {k: str(v)[:160] for k, v in d[w].items() if k in keep} for w in ('f', 'l') if isinstance(d.get(w), dict)}
+    return json.dumps(out, separators=(',', ':')) if out else None
+
+def channel(t):
+    """One word for where a visit came from: the utm source, else the ad click id, else the referring site, else direct."""
+    if not t: return 'direct'
+    if t.get('utm_source'): return (t['utm_source'] + ('/' + t['utm_medium'] if t.get('utm_medium') else ''))[:60]
+    for k, v in (('gclid', 'google_ads'), ('gbraid', 'google_ads'), ('wbraid', 'google_ads'), ('fbclid', 'facebook'), ('rdt_cid', 'reddit_ads'), ('msclkid', 'bing_ads')):
+        if t.get(k): return v
+    return t.get('ref') or 'direct'
+
+def src_props(src):
+    """PostHog properties for a stored ad source: first and last channel, and the last campaign."""
+    try: d = json.loads(src) if src else {}
+    except Exception: d = {}
+    l, f = d.get('l') or {}, d.get('f') or {}
+    return {'src_last': channel(l), 'src_first': channel(f), 'src_campaign': l.get('utm_campaign'), 'src_term': l.get('utm_term')}
+
+def capi_purchase(uid, row, req: Request = None):
+    """Meta Conversions API: one Purchase per paid order, same event id as the browser pixel (the order id). Off until
+    META_PIXEL_ID and META_CAPI_TOKEN are in .env. Never raises, never blocks."""
+    pix, tok = E('META_PIXEL_ID'), E('META_CAPI_TOKEN')
+    if not pix or not tok: return
+    with closing(db()) as c: u = c.execute('SELECT email, phone FROM users WHERE id=?', (uid,)).fetchone()
+    h = lambda s: hashlib.sha256(s.strip().lower().encode()).hexdigest()
+    ud = {'external_id': [h(f'u_{uid}')]}
+    if u and u['email']: ud['em'] = [h(u['email'])]
+    if u and u['phone']: ud['ph'] = [h('91' + re.sub(r'\D', '', u['phone'])[-10:])]
+    try: last = (json.loads(row['src'] or '{}').get('l') or {})
+    except Exception: last = {}
+    if last.get('fbclid'): ud['fbc'] = f"fb.1.{int(last.get('t') or time.time()) * 1000}.{last['fbclid']}"
+    if req is not None:
+        ud['client_ip_address'] = ip(req); ud['client_user_agent'] = req.headers.get('user-agent', '')[:400]
+        if req.cookies.get('_fbp'): ud['fbp'] = req.cookies['_fbp']
+    ev = {'event_name': 'Purchase', 'event_time': int(time.time()), 'event_id': row['order_id'], 'action_source': 'website', 'event_source_url': SITE + '/',
+          'user_data': ud, 'custom_data': {'currency': 'INR', 'value': row['amount'] / 100, 'content_ids': [row['listing_id'] or 'all'], 'content_type': 'product'}}
+    def go():
+        try: httpx.post(f"https://graph.facebook.com/{E('META_GRAPH_VERSION', 'v25.0')}/{pix}/events", params={'access_token': tok}, json={'data': [ev]}, timeout=8)
+        except Exception: pass
+    import threading; threading.Thread(target=go, daemon=True).start()
 
 _locked = {'mtime': 0, 'data': {}}
 def locked():
@@ -144,9 +197,9 @@ async def otp_verify(req: Request):
             raise HTTPException(400, 'That code is not right. Check the SMS and try again.')
         c.execute('DELETE FROM otps WHERE phone=?', (phone,))
         u = c.execute('SELECT id FROM users WHERE phone=?', (phone,)).fetchone()
-        uid = u['id'] if u else c.execute('INSERT INTO users(phone, created_at) VALUES(?,?)', (phone, now)).lastrowid
+        uid = u['id'] if u else c.execute('INSERT INTO users(phone, created_at, src) VALUES(?,?,?)', (phone, now, src_of(req))).lastrowid
         c.commit()
-    if not u: ph('user_signed_up', uid, {'method': 'phone'}, set_once={'signup_method': 'phone', 'signed_up_at': now})
+    if not u: ph('user_signed_up', uid, {'method': 'phone', **src_props(src_of(req))}, set_once={'signup_method': 'phone', 'signed_up_at': now, 'src_first': src_props(src_of(req))['src_first']})
     ph('user_logged_in', uid, {'method': 'phone', 'new_user': not u}, set_={'last_login_method': 'phone'})
     resp = JSONResponse({'ok': True, 'new_user': not u, 'uid': uid}); start_session(resp, uid); return resp
 
@@ -172,9 +225,9 @@ async def google_cb(req: Request, code: str = '', state: str = ''):
     now = int(time.time())
     with closing(db()) as c:
         u = c.execute('SELECT id FROM users WHERE google_sub=?', (sub,)).fetchone()
-        uid = u['id'] if u else c.execute('INSERT INTO users(google_sub, email, name, created_at) VALUES(?,?,?,?)', (sub, email, name, now)).lastrowid
+        uid = u['id'] if u else c.execute('INSERT INTO users(google_sub, email, name, created_at, src) VALUES(?,?,?,?,?)', (sub, email, name, now, src_of(req))).lastrowid
         c.commit()
-    if not u: ph('user_signed_up', uid, {'method': 'google'}, set_once={'signup_method': 'google', 'signed_up_at': now})
+    if not u: ph('user_signed_up', uid, {'method': 'google', **src_props(src_of(req))}, set_once={'signup_method': 'google', 'signed_up_at': now, 'src_first': src_props(src_of(req))['src_first']})
     ph('user_logged_in', uid, {'method': 'google', 'new_user': not u}, set_={'last_login_method': 'google'})
     dest = nxt or '/app/'
     dest += ('&' if '?' in dest else '?') + 'login=google' + ('' if u else '&new=1')
@@ -249,9 +302,12 @@ async def pay_order(req: Request):
         r = await h.post('https://api.razorpay.com/v1/orders', auth=rz_auth(), json={'amount': amt, 'currency': 'INR', 'receipt': f'hf-{u["id"]}-{int(time.time())}', 'notes': {'user_id': str(u['id']), 'plan': plan, 'listing_id': lid, 'site': 'hiflatmate.com'}})
     if r.status_code != 200: raise HTTPException(502, 'Payment could not start. Please try again.')
     o = r.json(); now = int(time.time())
+    src = src_of(req)
+    if not src:   # no ad cookie in this browser (cleared, other device): fall back to the source saved when the user signed up
+        with closing(db()) as c: src = (c.execute('SELECT src FROM users WHERE id=?', (u['id'],)).fetchone() or [None])[0]
     with closing(db()) as c:
-        c.execute('INSERT INTO payments VALUES(?,?,?,?,?,?,?,?,?)', (o['id'], u['id'], plan, lid or None, amt, 'created', None, now, now)); c.commit()
-    ph('order_created', u['id'], {'order_id': o['id'], 'plan': plan, 'item_id': lid or None, 'value': amt / 100, 'currency': 'INR'})
+        c.execute('INSERT INTO payments(order_id, user_id, plan, listing_id, amount, status, payment_id, created_at, updated_at, src) VALUES(?,?,?,?,?,?,?,?,?,?)', (o['id'], u['id'], plan, lid or None, amt, 'created', None, now, now, src)); c.commit()
+    ph('order_created', u['id'], {'order_id': o['id'], 'plan': plan, 'item_id': lid or None, 'value': amt / 100, 'currency': 'INR', **src_props(src)})
     return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'prefill': {'contact': u.get('phone') or '', 'email': u.get('email') or '', 'name': u.get('name') or ''}}
 
 @app.post('/api/pay/verify')
@@ -272,7 +328,9 @@ async def pay_verify(req: Request):
         first = row['status'] != 'paid'
         c.execute('UPDATE payments SET status=?, payment_id=?, updated_at=? WHERE order_id=?', ('paid', pid, int(time.time()), oid))
         grant(c, u['id'], row['plan'], row['listing_id'], oid); c.commit()
-    if first: ph('payment_captured', u['id'], {'order_id': oid, 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'verify'}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
+    if first:
+        ph('payment_captured', u['id'], {'order_id': oid, 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'verify', **src_props(row['src'])}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
+        capi_purchase(u['id'], row, req)
     return {'ok': True}
 
 @app.post('/api/pay/webhook')
@@ -288,7 +346,9 @@ async def pay_webhook(req: Request):
                 first = row['status'] != 'paid'
                 c.execute('UPDATE payments SET status=?, payment_id=?, updated_at=? WHERE order_id=?', ('paid', p['id'], int(time.time()), row['order_id']))
                 grant(c, row['user_id'], row['plan'], row['listing_id'], row['order_id']); c.commit()
-                if first: ph('payment_captured', row['user_id'], {'order_id': row['order_id'], 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'webhook'}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
+                if first:
+                    ph('payment_captured', row['user_id'], {'order_id': row['order_id'], 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'webhook', **src_props(row['src'])}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
+                    capi_purchase(row['user_id'], row)
     return {'ok': True}
 
 # ---------- email (SES) and alerts ----------

@@ -467,6 +467,7 @@ def near_page(sl, x):
 <p class="answer">{esc(answer)}</p>{f'<p class="prose asof">As of {UPDATED}: {esc(as_of_near(rs, rad))} <a href="/bangalore/rent-report/">Bangalore rent report</a></p>' if rs else ''}<p class="updated">Updated {UPDATED}</p>
 {stat_boxes(s_) if rs else ''}
 {lst}
+{alert_box(f'near={qs(label if is_m else name)}&lat={pt[0]}&lng={pt[1]}', 'near ' + short) if rs else ''}
 {f'<section class="sec"><h2>{"Best areas near " + esc(short) if rs else "Nearest areas with places"}</h2><div class="tiles">{_area_tiles(best)}</div><p class="note">Straight-line distances. Travel time depends on traffic.</p></section>' if best else ''}
 {about}
 {f'<section class="sec"><h2>Questions about rooms near {esc(short)}</h2>{faq_block(page_faqs(x["type"], rs, short, _faqs_near(short, rs, s_, faq_x), "near", x["type"], {"name": name}))}</section>' if rs else ''}

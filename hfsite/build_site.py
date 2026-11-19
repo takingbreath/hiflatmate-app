@@ -51,6 +51,12 @@ def metro_txt(r):
     return f"{r['metroKm']} km to {r['metro']} metro"
 def qs(v): return urllib.parse.quote(str(v))
 def money(n): return '₹{:,}'.format(int(n)) if n else ''
+def alert_box(app_q, where):
+    """Free email alert sign-up on area and near pages (sales plan, 20 Nov 2026: catch the visitor before the paywall).
+    Logged out: login, then the app opens the alert sheet. Logged in: hf.js points the link straight at the alert sheet."""
+    app = '/app/?' + app_q + '&alert=1'
+    return (f'<section class="sec alertbox"><h2>Get new places {esc(where)} by email</h2><p class="prose">We email you once a day when a new place is posted here. It is free, and you can stop it with one click.</p>'
+            f'<a class="btn pri" href="/login/?next={qs(app)}" data-alert="{esc(app)}">🔔 Email me new places</a></section>')
 def kfmt(n): return ('₹%gk' % round(n / 1000, 1)).replace('.0k', 'k') if n else ''
 def ic(name, cls=''): return ICONS.get(name, '').replace('<svg ', f'<svg class="i {cls}" width="18" height="18" aria-hidden="true" ', 1)
 def posted(r):
@@ -426,6 +432,7 @@ def place_page(r):
 <p>Unlock to see these details. Then message the person who posted it.</p>{locked_preview(r)}
 <div class="plans"><button class="plan best" data-pay="month" type="button"><em>Best value</em><b>₹699</b><span>All {len(LIVE)} places for 3 months</span></button>
 <button class="plan" data-pay="one" type="button"><b>₹499</b><span>Only this place, 30 days</span></button></div>
+{f'<p class="note anchor">Brokers in Bangalore often charge one month’s rent: {money(r["rent"])} for this place. HiFlatmate charges ₹699 for all {len(LIVE)} places, for 3 months.</p>' if r.get('rent') else ''}
 <p class="note">One-time payment, taxes included, no auto-renewal. <a href="/refund/">Refund policy</a>. Never pay a deposit or token money before you see the place.</p>
 <p class="note">Questions before you pay? <a href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>Chat with us on WhatsApp</a></p>
 <div id="unlocked" hidden></div>
@@ -524,6 +531,7 @@ for a in sorted(AREA_PAGES):
 {stat_boxes(s)}
 <div class="chips" style="margin-top:10px">{sub}<a class="chip" href="/app/?area={qs(a)}">Filter these places</a></div>
 {area_listings(a, rs) or f'<section class="sec"><h2>Places in {esc(a)}, newest first</h2><div class="grid">' + ''.join(card(r, eager=i < 2) for i, r in enumerate(rs)) + '</div></section>'}
+{alert_box('area=' + qs(a), 'in ' + a)}
 {area_map(a)}
 {f'<section class="sec"><h2>Living in {esc(a)}</h2><div class="prose">{guide}</div></section>' if guide else ''}
 {f'<section class="sec"><h2>Getting to work from {esc(a)}</h2>{"<p class=prose>" + esc(commute) + "</p>" if commute else ""}<div class="tiles">{hub_line}</div><p class="note">Straight-line distances. Travel time depends on traffic.</p></section>' if hubs else ''}
@@ -593,7 +601,7 @@ for sl, (h, pt, near) in NEAR.items():
 <p class="answer">{len(rs)} rooms, flats and PGs are within 5 km of {esc(name)}, posted in the last 30 days.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
 <section class="sec"><h2>Best areas for {esc(name)}</h2><div class="tiles">{best_html}</div>{f'<p class="prose" style="margin-top:12px">{esc(tx["about"])}</p>' if tx.get('about') else ''}{hub_offices_here(sl)}</section>
 <section class="sec"><h2>Places nearest first</h2><div class="grid">{''.join(card(r, (name, d), eager=i < 2) for i, (d, r) in enumerate(near[:PER_PAGE]))}</div>{pager(path, extra_pages(path, f'Flatmates near {name}', f'Rooms, flats and PGs within 5 km of {name}, nearest first.', f'Flatmates near {name}', near, PER_PAGE, lambda x, e: card(x[1], (name, x[0]), eager=e), [('Home', '/'), ('Bangalore', '/bangalore/'), (f'Near {name}', path)]), 1)}
-<p><a class="more" href="/app/?near={qs(name)}">Change distance or filters →</a></p></section></div></main>{footer()}'''
+<p><a class="more" href="/app/?near={qs(name)}">Change distance or filters →</a></p></section>{alert_box('near=' + qs(name), 'near ' + name)}</div></main>{footer()}'''
     write(path, body); SITEMAP_PAGES.append((path, lastmod(rs)))
 
 seo_write()   # SEO layer 2 pages (metro, offices, colleges, near index, rent report, guides)

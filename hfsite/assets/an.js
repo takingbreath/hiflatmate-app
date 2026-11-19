@@ -21,6 +21,33 @@
     return 'info';
   }
   var base = { page_type: pageType(location.pathname) };
+  // Ad source (sales plan, 20 Nov 2026): the first and the last outside visit with campaign tags (utm_*, gclid, fbclid, rdt_cid, ...)
+  // or from another site. Kept 30 days in the first-party cookie hf_src. The API saves it on new users and on each order, so MONS per channel is exact.
+  // Direct visits and clicks inside the site do not change it. Our own emails use hf_m=..., never utm, so they do not hide the ad that brought the person.
+  try {
+    var SK = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'gbraid', 'wbraid', 'fbclid', 'rdt_cid', 'msclkid'];
+    var sp = new URL(location.href).searchParams, now = {}, got = false, rf = '';
+    SK.forEach(function (k) { var v = sp.get(k); if (v) { now[k] = v.slice(0, 160); got = true; } });
+    try { rf = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
+    if (!got && rf && rf !== location.hostname && !/(^|\.)hiflatmate\.com$/.test(rf) && !/(^|\.)razorpay\.com$/.test(rf) && rf !== 'accounts.google.com') { now.ref = rf.slice(0, 80); got = true; }
+    if (got) {
+      now.lp = location.pathname.slice(0, 120); now.t = Math.floor(Date.now() / 1000);
+      var old = {}; try { old = JSON.parse(decodeURIComponent((document.cookie.match(/(?:^|; )hf_src=([^;]*)/) || [])[1] || '')) || {}; } catch (e) {}
+      document.cookie = 'hf_src=' + encodeURIComponent(JSON.stringify({ f: old.f || now, l: now })) + '; Max-Age=2592000; Path=/; SameSite=Lax; Secure';
+    }
+  } catch (e) {}
+  // Ad pixels: empty id = off. Fill an id when its ad account exists. Meta purchases also go from the server (META_PIXEL_ID + META_CAPI_TOKEN
+  // link Google Ads to GA4 () and import the GA4 key event "purchase".
+  var META = '', RDT = '';
+  if (META) { !function (f, b, e, v, n) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments) }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = [] }(window, document); window.fbq('init', META); window.fbq('track', 'PageView'); }
+  if (RDT) { window.rdt = window.rdt || function () { window.rdt.sendEvent ? window.rdt.sendEvent.apply(window.rdt, arguments) : window.rdt.callQueue.push(arguments) }; window.rdt.callQueue = window.rdt.callQueue || []; window.rdt('init', RDT); window.rdt('track', 'PageVisit'); }
+  var ADMAP = { view_item: ['ViewContent', 'ViewContent'], begin_checkout: ['InitiateCheckout', 'AddToCart'], purchase: ['Purchase', 'Purchase'], sign_up: ['CompleteRegistration', 'SignUp'], alert_created: ['Lead', 'Lead'] };
+  function adEvent(name, p) {
+    var m = ADMAP[name]; if (!m) return;
+    var d = p.value != null ? { value: p.value, currency: p.currency || 'INR' } : {};
+    try { if (META) window.fbq('track', m[0], d, p.transaction_id ? { eventID: String(p.transaction_id) } : {}); } catch (e) {}
+    try { if (RDT) window.rdt('track', m[1], p.transaction_id ? { value: p.value, currency: 'INR', conversionId: String(p.transaction_id) } : {}); } catch (e) {}
+  }
   // Question pages: every event carries question=<slug>. A visitor who came from a question page carries from_q=<slug>
   // (URL param from_q, kept in sessionStorage) on every later event in this browser session: app_loaded, view_item, unlock_click, purchase.
   try {
@@ -50,6 +77,7 @@
     for (k in base) p[k] = base[k];
     for (k in params) if (params[k] !== undefined && params[k] !== null) p[k] = params[k];
     try { window.gtag('event', name, p); } catch (e) {}
+    adEvent(name, p);
     send(['capture', name, p]);
   };
   (window.__hfq || []).forEach(function (x) { window.hfTrack(x[0], x[1]); }); window.__hfq = [];
@@ -77,6 +105,8 @@
 
   function load() {
     var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA; document.head.appendChild(s);
+    if (META) { var fs = document.createElement('script'); fs.async = true; fs.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.appendChild(fs); }
+    if (RDT) { var rs = document.createElement('script'); rs.async = true; rs.src = 'https://www.redditstatic.com/ads/pixel.js'; document.head.appendChild(rs); }
     window.gtag('js', new Date()); window.gtag('config', GA, { page_type: base.page_type });
     !function (t, e) { var o, n, p, r; e.__SV || (window.posthog = e, e._i = [], e.init = function (i, s, a) { function g(t, e) { var o = e.split('.'); 2 == o.length && (t = t[o[0]], e = o[1]), t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))) } } (p = t.createElement('script')).type = 'text/javascript', p.crossOrigin = 'anonymous', p.async = !0, p.src = s.api_host.replace('.i.posthog.com', '-assets.i.posthog.com') + '/static/array.js', (r = t.getElementsByTagName('script')[0]).parentNode.insertBefore(p, r); var u = e; for (void 0 !== a ? u = e[a] = [] : a = 'posthog', u.people = u.people || [], u.toString = function (t) { var e = 'posthog'; return 'posthog' !== a && (e += '.' + a), t || (e += ' (stub)'), e }, u.people.toString = function () { return u.toString(1) + '.people (stub)' }, o = 'init capture register register_once unregister identify alias reset group set_config get_distinct_id people.set'.split(' '), n = 0; n < o.length; n++) g(u, o[n]); e._i.push([i, s, a]) }, e.__SV = 1) }(document, window.posthog || []);
     window.posthog.init(PH, { api_host: PHHOST, person_profiles: 'identified_only', disable_session_recording: true, disable_surveys: true, capture_pageview: 'history_change', capture_pageleave: true, autocapture: true });
