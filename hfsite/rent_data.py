@@ -119,10 +119,15 @@ def demand_data():
     """room-seekers: posts that look for a room (budget up to ₹35,000, the post names a room, flatmate or sharing), last 30 days"""
     rows = [r for r in ROWS if r['kind'] == 'Looking for flat/room' and not r.get('gone') and (NOW - posted(r)).days <= 30
             and r.get('rent') and r['rent'] <= 35000 and SEEK_RE.search(r.get('summary') or '')]
-    out = {'n': len(rows), 'gate': 20}
-    if len(rows) >= 20:
-        out['budget_median'] = int(round(st.median([r['rent'] for r in rows]), -2))
-        top = Counter(r['loc'] for r in rows if r.get('loc')).most_common()
+    # one person = one seeker (AEO session, 20 Nov: 30 rows came from 15 posters): the budget of the newest qualifying post,
+    # and each area once per person
+    by = {}
+    for r in rows: by.setdefault(r.get('poster') or r['id'], []).append(r)
+    newest = [max(v, key=lambda r: r['posted']) for v in by.values()]
+    out = {'n': len(newest), 'rows': len(rows), 'gate': 20}
+    if len(newest) >= 20:
+        out['budget_median'] = int(round(st.median([r['rent'] for r in newest]), -2))
+        top = Counter(a for v in by.values() for a in {r['loc'] for r in v if r.get('loc')}).most_common()
         out['areas'] = [{'area': a, 'n': n} for a, n in top if n >= 5][:5]
     return out
 def as_of_area(a, rs):
