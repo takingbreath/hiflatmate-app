@@ -259,6 +259,9 @@ def question_pages():
         G = q.get('guide') if isinstance(q.get('guide'), dict) and str((q.get('guide') or {}).get('href', '')).startswith('/') else None
         lk_html = ('<section class="sec"><h2>Read next</h2><ul class="qlinks">' + (f'<li><a href="{esc(G["href"])}">{esc(G.get("text") or G["href"])}</a></li>' if G else '')
                    + ''.join(f'<li><a href="{esc(x["href"])}">{esc(x.get("text") or x["href"])}</a></li>' for x in links) + '</ul></section>') if (links or G) else ''
+        rel = [x for x in (q.get('related') or []) if re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', str(x)) and x != sl][:5]
+        h1_of = {str(x.get('slug')): str(x.get('h1')) for x in qs_all}
+        rel_html = ('<section class="sec"><h2>Related questions</h2><ul class="qlinks">' + ''.join(f'<li><a href="/bangalore/questions/{x}/">{esc(h1_of.get(x, x))}</a></li>' for x in rel) + '</ul></section>') if rel else ''
         more = _faq_by_ids(q.get('faq_ids'))
         more_html = f'<section class="sec"><h2>More questions</h2>{faq_block(more)}</section>' if more else ''
         src = [u for u in (q.get('sources') or []) if str(u).startswith('http')]
@@ -269,19 +272,22 @@ def question_pages():
         Q_BUILT[sl] = {'h1': str(q['h1']), 'topic': q.get('topic') or 'More', 'order': q.get('order', 999), 'idx': idx}
         org_ = {'@type': 'Organization', 'name': 'HiFlatmate', 'url': SITE + '/'}
         cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), ('Questions', '/bangalore/questions/'), (str(q['h1']), path)])
+        au = str(q.get('author') or 'HiFlatmate')
+        au_ld = org_ if au.strip().lower() in ('hiflatmate', 'hiflatmate team') else {'@type': 'Person', 'name': au.split(',')[0].strip(), **({'jobTitle': au.split(',', 1)[1].strip().split(' of ')[0].strip().capitalize()} if ',' in au else {}), **({'worksFor': org_} if 'hiflatmate' in au.lower() else {})}
+        q_upd = min(str(q.get('updated') or TODAY.isoformat())[:10], TODAY.isoformat())
         art = {'@context': 'https://schema.org', '@type': 'Article', 'headline': str(q['h1'])[:110], 'description': q.get('description') or '',
-               'dateModified': TODAY.isoformat(), 'author': org_, 'publisher': org_, 'mainEntityOfPage': SITE + path, 'inLanguage': 'en-IN'}
+               'dateModified': q_upd, 'author': au_ld, 'publisher': org_, 'mainEntityOfPage': SITE + path, 'inLanguage': 'en-IN'}
         title = (q.get('title') or str(q['h1']))[:70] + ' | HiFlatmate'
         desc = q.get('description') or ans[:155]
         write(path, f"""{head(title, desc, path, 'index,follow' if idx else 'noindex,follow', '/assets/og/bangalore.png', [ld, art])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut" data-question="{sl}"><article class="wrap"><h1>{esc(q['h1'])}</h1>
-<p class="answer">{esc(ans)}</p><p class="updated">Updated {UPDATED}</p>
+<p class="answer">{esc(ans)}</p><p class="updated">By {esc(au.split(',')[0])} · Updated {UPDATED}</p>
 {''.join(secs)}
 {lst}
 {alert}
 {more_html}
-{lk_html}
+{rel_html}{lk_html}
 <div class="prose guide">{foot}</div>
 <p class="note"><a href="/bangalore/questions/">All questions</a> · <a href="/bangalore/">All places in Bangalore</a> · <a href="/bangalore/rent-report/">Rent report</a></p>
 </article></main>{footer()}""")
