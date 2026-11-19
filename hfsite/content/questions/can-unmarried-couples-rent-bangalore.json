@@ -1,0 +1,84 @@
+{
+  "slug": "can-unmarried-couples-rent-bangalore",
+  "status": "ready",
+  "order": 17,
+  "topic": "Choosing",
+  "title": "Can Unmarried Couples Rent a Flat in Bangalore?",
+  "h1": "Can unmarried couples rent a flat in Bangalore?",
+  "description": "Some owners and gated societies do not rent to unmarried couples, and others do not ask. How couples can search, what to ask first, and live flats.",
+  "answer": "Some owners and gated societies do not rent to unmarried couples, and others do not ask. Say it in your first message, and start with whole flats: {flats_n} are live in Bangalore now.",
+  "needs": {
+    "flats_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Start with whole flats",
+      "md": "A whole flat means one owner to ask and no flatmates who must agree. A 1BHK typically costs {flat1_median} a month and a 2BHK {flat2_median}. The deposit is often a few months of rent, so keep money for it on top of the first month. A flat in an independent building, where the owner is the only person to ask, can mean one conversation instead of two.",
+      "table": "flat_bhk",
+      "needs": {
+        "flat1_n": 5,
+        "flat2_n": 5
+      }
+    },
+    {
+      "h2": "Places that say they suit couples",
+      "md": "Our reader marked {couples_n} live places as suitable for couples. Most posts do not say either way, so a post that does not mention couples is not a no. Ask.",
+      "needs": {
+        "couples_n": 5
+      }
+    },
+    {
+      "h2": "How to ask without wasting a visit",
+      "md": "- Say you are a couple in the first message, before you plan a visit.\n- Ask whether both the owner and the society are fine with it. The society may have its own rules for tenants.\n- Get the answer in a message, so it is on record.\n- Ask whether both of you can sign the rent agreement.\n- For a room in a shared flat, the flatmates and the owner both need to agree.\n\nThis page describes what to ask. It is not legal advice."
+    },
+    {
+      "h2": "Before you pay the deposit",
+      "md": "Visit the flat and meet the owner or the person named on the lease. Get the rent, the deposit, the notice period and any lock-in in writing, with both your names. Pay by bank transfer, never token money before a visit, and keep every receipt. If the owner agrees in a call but will not put it in writing, keep looking. Between the two of you, also write down who pays which share of the rent and the deposit, and who gets the deposit back if one of you moves out early."
+    }
+  ],
+  "listing": {
+    "heading": "Whole flats for rent, newest first",
+    "spec": {
+      "kind": "flat"
+    },
+    "app": "?kind=flat"
+  },
+  "alert": {
+    "text": "Get an email when a new whole flat matches your area and budget.",
+    "app": "?kind=flat&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/whole-flats/",
+      "text": "Whole flats for rent in Bangalore"
+    },
+    {
+      "href": "/bangalore/questions/1bhk-2bhk-rent-bangalore/",
+      "text": "What a 1BHK or 2BHK costs"
+    },
+    {
+      "href": "/bangalore/questions/rent-agreement-flatmates-bangalore/",
+      "text": "Rent agreements and why they run 11 months"
+    },
+    {
+      "href": "/bangalore/questions/how-much-security-deposit-bangalore/",
+      "text": "How much deposit is normal?"
+    }
+  ],
+  "faq_ids": [
+    "unmarried-couple",
+    "flats-bachelors"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "1bhk-2bhk-rent-bangalore",
+    "rent-agreement-flatmates-bangalore",
+    "how-much-security-deposit-bangalore",
+    "pg-or-shared-flat-bangalore",
+    "which-area-to-live-in-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

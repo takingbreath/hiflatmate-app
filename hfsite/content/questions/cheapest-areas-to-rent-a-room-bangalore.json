@@ -1,0 +1,81 @@
+{
+  "slug": "cheapest-areas-to-rent-a-room-bangalore",
+  "status": "ready",
+  "order": 3,
+  "topic": "Rent",
+  "title": "Cheapest Areas to Rent a Room in Bangalore (Live)",
+  "h1": "Which are the cheapest areas to rent a room in Bangalore?",
+  "description": "The Bangalore areas with the lowest typical rent for a room in a shared flat, from live posts, and why the commute matters as much as the rent.",
+  "answer": "Right now the areas with the lowest typical rent for a single room in a shared flat are {cheap_areas}. Across Bangalore, a single room typically costs {room_median} a month.",
+  "needs": {
+    "ranked_areas_n": 6,
+    "rooms_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Every area, cheapest first",
+      "md": "The table ranks every area with at least 5 rooms that give a rent. At the other end, the dearest areas now are {dear_areas}. We rank only areas with at least 5 rooms that give a rent, by their typical (median) rent. An area with few rooms can move a lot when a few new posts come in, so check the count of rooms next to each figure.",
+      "table": "area_rooms"
+    },
+    {
+      "h2": "A cheap area can cost you time",
+      "md": "A low rent far from your office can cost you more in travel time and fares than you save. Traffic, not distance, decides how long the trip takes. Before you pick {cheap_list}, find your office on a map and check the route to your office on a map at your real office time, in both directions. If the trip is long, a room nearer the office at a slightly higher rent can be the better deal."
+    },
+    {
+      "h2": "Other ways to pay less",
+      "md": "- **Compare the areas next to your office.** Areas on the same road can differ a lot in typical rent; the table shows each one.\n- **Take a room with a shared bathroom.** These typically ask less than rooms with an attached bathroom.\n- **Compare the deposit too.** A cheap rent with a high deposit can still be hard on your savings at move-in.\n- **Ask what the rent includes.** A rent with maintenance inside it can cost less than a lower rent plus maintenance."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in the cheapest areas, cheapest first",
+    "spec": {
+      "kind": "room",
+      "areas": "$cheap_areas",
+      "sort": "rent"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/under-15000/",
+      "text": "Rooms under ₹15,000"
+    },
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report: every area"
+    },
+    {
+      "href": "/bangalore/questions/which-area-to-live-in-bangalore/",
+      "text": "Which area in Bangalore should I live in?"
+    },
+    {
+      "href": "/bangalore/questions/room-under-10000-bangalore/",
+      "text": "Can I find a room under ₹10,000 or ₹15,000?"
+    }
+  ],
+  "guide": {
+    "href": "/guides/best-areas-outer-ring-road-whitefield-electronic-city/",
+    "text": "Best areas near Outer Ring Road, Whitefield and Electronic City"
+  },
+  "faq_ids": [
+    "cheap-areas",
+    "cheap-under-10k",
+    "best-area"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "which-area-to-live-in-bangalore",
+    "room-under-10000-bangalore",
+    "how-much-does-a-room-cost-in-bangalore",
+    "is-this-rent-fair",
+    "1bhk-2bhk-rent-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

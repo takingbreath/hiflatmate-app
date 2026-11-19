@@ -1,0 +1,83 @@
+{
+  "slug": "how-to-split-rent-flatmates",
+  "status": "ready",
+  "order": 20,
+  "topic": "Finding",
+  "title": "How Should Flatmates Split Rent in a Shared Flat?",
+  "h1": "How should flatmates split rent in a shared flat?",
+  "description": "Split rent equally when rooms are alike, and charge more for a bigger or better room when they are not. Four methods, a points example and bill splits.",
+  "answer": "Split rent equally when the rooms are about the same, and charge more for the bigger or better room when they are not. In live posts, a room with an attached bathroom typically asks {bath_att_median} a month, against {bath_com_median} for a room with a shared bathroom.",
+  "needs": {
+    "bath_att_n": 20,
+    "bath_com_n": 10
+  },
+  "sections": [
+    {
+      "h2": "Four ways to split",
+      "md": "| Method | How it works | Best when |\n|---|---|---|\n| Equal | Total rent divided by the rooms | Rooms are about the same |\n| By room size | Part of the rent split equally for common areas, the rest by each room's size | Rooms differ clearly in size |\n| By features | Each room gets points for extras; rent split by points | One room has an attached bath, balcony or AC |\n| By income | Rent split by what each person earns | Couples sharing one budget |\n\nAgree the method before anyone picks a room. The shares must add up to the full rent."
+    },
+    {
+      "h2": "What better rooms ask in live posts",
+      "md": "These figures compare different flats in different areas, so they show what people expect to pay, not an exact price for a bathroom.",
+      "table": "room_features"
+    },
+    {
+      "h2": "A simple points example",
+      "md": "Give every room 100 points and add points for extras: for example +15 for an attached bath, +10 for a balcony and +5 for AC. Three rooms with 120, 100 and 100 points share a ₹64,000 rent as ₹24,000, ₹20,000 and ₹20,000. These weights are a starting point, not a market rate; change them until everyone agrees."
+    },
+    {
+      "h2": "Bills",
+      "md": "Split shared bills, such as Wi-Fi, maid and maintenance, equally. Split bills that depend on use, such as AC electricity or a cook who cooks for some people only, by who uses them. Ask whether the rent includes maintenance before you split it, because many posts add it on top. Write the whole split down in a short flatmate agreement, and use a shared expense app or one UPI group so nobody has to keep count.",
+      "table": "extras"
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats, newest first",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/rooms/",
+      "text": "All single rooms in shared flats"
+    },
+    {
+      "href": "/bangalore/questions/is-this-rent-fair/",
+      "text": "Is this room's rent fair?"
+    },
+    {
+      "href": "/bangalore/questions/monthly-cost-shared-flat-bangalore/",
+      "text": "Monthly cost of a shared flat"
+    },
+    {
+      "href": "/bangalore/questions/extra-costs-maintenance-bangalore/",
+      "text": "Maintenance and other extra costs"
+    }
+  ],
+  "guide": {
+    "href": "/guides/split-rent-shared-flat/",
+    "text": "How to split rent in a shared flat fairly"
+  },
+  "faq_ids": [
+    "split-rent",
+    "maintenance-who-pays"
+  ],
+  "method": "Rent figures use live single rooms in shared flats on HiFlatmate in Bangalore, posted in the last 30 days, that state a rent. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "is-this-rent-fair",
+    "monthly-cost-shared-flat-bangalore",
+    "extra-costs-maintenance-bangalore",
+    "how-to-find-flatmates-bangalore-without-broker",
+    "pre-occupied-flat-replacement-room"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

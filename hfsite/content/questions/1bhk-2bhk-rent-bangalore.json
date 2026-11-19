@@ -1,0 +1,87 @@
+{
+  "slug": "1bhk-2bhk-rent-bangalore",
+  "status": "ready",
+  "order": 6,
+  "topic": "Rent",
+  "title": "1BHK and 2BHK Rent in Bangalore: Typical Prices Now",
+  "h1": "How much is the rent for a 1BHK or 2BHK flat in Bangalore?",
+  "description": "Typical monthly rent and deposit for a whole 1BHK, 2BHK or 3BHK flat in Bangalore from live posts, and how it compares with a room in a shared flat.",
+  "answer": "A whole 1BHK flat in Bangalore typically rents for {flat1_median} a month, and a whole 2BHK for {flat2_median}. A single room in a shared flat typically costs {room_median}, but there you share the flat and the bills.",
+  "needs": {
+    "flat1_n": 5,
+    "flat2_n": 5,
+    "rooms_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Rent and deposit by flat size",
+      "md": "The table shows the typical rent for the whole flat, and the typical deposit in months of rent, for every live whole flat that gives a rent. Owners of whole flats ask a deposit in months of rent too, so plan for it together with the first month's rent.",
+      "table": "flat_bhk"
+    },
+    {
+      "h2": "3BHK flats",
+      "md": "A whole 3BHK typically rents for {flat3_median} a month. Friends or colleagues can rent a 3BHK together, split the rent, and then look for the last flatmate.",
+      "needs": {
+        "flat3_n": 5
+      }
+    },
+    {
+      "h2": "1RK, 1BHK or a room in a shared flat?",
+      "md": "- **1RK:** one room with a small kitchen area. It costs less but gives less space.\n- **1BHK:** one bedroom, a separate hall (living room) and a kitchen, all yours. You pay all the bills yourself.\n- **Room in a shared flat:** your own bedroom in a 2BHK or 3BHK. You share the hall, the kitchen and the bills.\n\nWhen you compare, add maintenance, electricity and Wi-Fi to a 1BHK rent, and your share of them to a room's rent."
+    },
+    {
+      "h2": "Before you rent a whole flat",
+      "md": "- Ask early whether the owner and the society accept bachelors or couples, so you do not lose time on a visit.\n- Read the lock-in period and the notice period before you sign.\n- Ask whether maintenance is inside the rent.\n- Contact the owner or the current tenant directly. HiFlatmate charges no brokerage."
+    }
+  ],
+  "listing": {
+    "heading": "Whole 1BHK and 2BHK flats posted now",
+    "spec": {
+      "kind": "flat",
+      "bhk": [
+        "1BHK",
+        "2BHK"
+      ]
+    },
+    "app": "?kind=flat"
+  },
+  "alert": {
+    "text": "Get an email when a new whole flat matches your area and budget.",
+    "app": "?kind=flat&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/whole-flats/",
+      "text": "All whole flats for rent"
+    },
+    {
+      "href": "/bangalore/questions/can-bachelors-rent-flat-bangalore/",
+      "text": "Can bachelors rent a flat in Bangalore?"
+    },
+    {
+      "href": "/bangalore/questions/how-much-does-a-room-cost-in-bangalore/",
+      "text": "How much does a single room cost?"
+    },
+    {
+      "href": "/bangalore/questions/notice-period-lock-in-flat-bangalore/",
+      "text": "Notice period and lock-in explained"
+    }
+  ],
+  "faq_ids": [
+    "rk-vs-bhk",
+    "flats-brokerage",
+    "flats-lock-in"
+  ],
+  "method": "Figures come from live whole flats on HiFlatmate that give a rent, posted in Bangalore in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "can-bachelors-rent-flat-bangalore",
+    "how-much-does-a-room-cost-in-bangalore",
+    "notice-period-lock-in-flat-bangalore",
+    "is-this-rent-fair",
+    "cheapest-areas-to-rent-a-room-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

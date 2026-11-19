@@ -1,0 +1,89 @@
+{
+  "slug": "pg-or-shared-flat-bangalore",
+  "status": "ready",
+  "order": 12,
+  "topic": "Choosing",
+  "title": "PG or Shared Flat in Bangalore: Which Is Better?",
+  "h1": "PG or shared flat in Bangalore: which is better?",
+  "description": "PG or a room in a shared flat in Bangalore? Compare deposit, food, rules, privacy and setup cost, with live figures for rooms in shared flats.",
+  "answer": "A PG suits your first months: the deposit is smaller, the room is furnished, and food and cleaning are often included. A room in a shared flat suits you once you know your area, with more space and privacy, but the typical deposit is {dep_months} months of rent ({dep_median}).",
+  "needs": {
+    "dep_n": 20,
+    "rooms_n": 20
+  },
+  "sections": [
+    {
+      "h2": "The short version",
+      "md": "- **Pick a PG** if you are new to the city, cannot pay a large deposit yet, want food and cleaning handled, or do not know how long you will stay.\n- **Pick a room in a shared flat** if you know where your office is, can pay the deposit, and want a private room, your own cooking and your own schedule.\n\nMany people start in a PG and move to a flat near work once they know the commute."
+    },
+    {
+      "h2": "Live places by type",
+      "md": "A single room in a shared flat typically costs {room_median} a month. Rooms often add maintenance, a cook and a maid, and {setup_n} room posts ask a one-time setup cost, typically {setup_median}. PGs are furnished, so you normally pay no setup cost.",
+      "table": "kinds",
+      "needs": {
+        "setup_n": 10
+      }
+    },
+    {
+      "h2": "PG prices on HiFlatmate",
+      "md": "PGs and co-living places on HiFlatmate typically ask {pg_median} a month ({pg_rent_n} posts with a price). The price changes a lot with sharing and meals, so ask what each price covers: food, electricity, Wi-Fi and laundry.",
+      "needs": {
+        "pg_rent_n": 5
+      }
+    },
+    {
+      "h2": "PG or co-living?",
+      "md": "Both work the same way: an owner or a company runs the building, you rent a bed or a room, and the operator handles cleaning and often food. HiFlatmate lists them together as PG / co-living. Read the house rules, the notice period and any lock-in before you pay, because some places keep the deposit if you leave early."
+    },
+    {
+      "h2": "Privacy and rules",
+      "md": "A flat usually gives more privacy and no entry times, but your flatmates set the house rules together, so meet them first. A PG gives less privacy, especially in a shared room, but fewer jobs: nobody asks you to manage the maid or split the bills."
+    }
+  ],
+  "listing": {
+    "heading": "Single rooms in shared flats posted now",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/pg/",
+      "text": "PGs and co-living in Bangalore"
+    },
+    {
+      "href": "/bangalore/rooms/",
+      "text": "All single rooms in shared flats"
+    },
+    {
+      "href": "/bangalore/questions/where-to-stay-first-job-bangalore/",
+      "text": "Where to stay for your first job"
+    }
+  ],
+  "guide": {
+    "href": "/guides/pg-or-shared-flat-bangalore/",
+    "text": "PG or shared flat: costs and trade-offs"
+  },
+  "faq_ids": [
+    "pg-included",
+    "pg-check-food",
+    "female-pg-or-flat"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "where-to-stay-first-job-bangalore",
+    "which-area-to-live-in-bangalore",
+    "room-with-flatmates-for-women-bangalore",
+    "can-bachelors-rent-flat-bangalore",
+    "can-unmarried-couples-rent-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

@@ -1,0 +1,80 @@
+{
+  "slug": "is-this-rent-fair",
+  "status": "ready",
+  "order": 2,
+  "topic": "Rent",
+  "title": "Is This Room Rent Fair in Bangalore? How to Check",
+  "h1": "How do I know if a room's rent in Bangalore is fair?",
+  "description": "Compare a room's rent with the typical rent for its area, then adjust for bathroom, furniture and extras. Live figures from Bangalore posts.",
+  "answer": "A single room in a shared flat in Bangalore typically costs {room_median} a month, and half of all rooms ask between {room_p25} and {room_p75}. A rent is fair when it sits near the typical rent for its own area and room type; compare like with like before you agree.",
+  "needs": {
+    "rooms_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Step 1: compare with the area",
+      "md": "Rent depends most on the area. Find the area in the table below and compare the asking rent with its typical rent. Every room page on HiFlatmate also shows how its rent compares with other rooms in the same area.",
+      "table": "area_rooms"
+    },
+    {
+      "h2": "Step 2: adjust for what the room has",
+      "md": "Rooms with an attached bathroom or full furniture usually ask more. The table shows the typical rent for each kind of room across Bangalore. These are different flats in different areas, so treat the gaps as a guide.",
+      "table": "room_features"
+    },
+    {
+      "h2": "Step 3: compare the total, not the rent alone",
+      "md": "Many posts add maintenance, a cook or a maid on top of the rent, and some ask a one-time setup cost. A ₹21,000 rent that includes maintenance can cost less than a lower rent plus maintenance. Ask for the full monthly figure in writing.",
+      "table": "extras"
+    },
+    {
+      "h2": "Step 4: check the deposit",
+      "md": "For a single room, the typical deposit is {dep_months} months of rent ({dep_median}), and {dep_le2_pct}% of posts ask for 2 months or less. A deposit far above that is worth questioning, even when the rent looks fair."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms posted now, cheapest first",
+    "spec": {
+      "kind": "room",
+      "sort": "rent"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report: every area"
+    },
+    {
+      "href": "/bangalore/rooms/",
+      "text": "All single rooms in shared flats"
+    },
+    {
+      "href": "/bangalore/questions/how-much-does-a-room-cost-in-bangalore/",
+      "text": "How much does a room cost in Bangalore?"
+    }
+  ],
+  "guide": {
+    "href": "/guides/split-rent-shared-flat/",
+    "text": "How to split rent in a shared flat fairly"
+  },
+  "faq_ids": [
+    "report-negotiate",
+    "maintenance-who-pays"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "how-much-does-a-room-cost-in-bangalore",
+    "cheapest-areas-to-rent-a-room-bangalore",
+    "room-under-10000-bangalore",
+    "1bhk-2bhk-rent-bangalore",
+    "extra-costs-maintenance-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

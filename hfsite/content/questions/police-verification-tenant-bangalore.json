@@ -1,0 +1,74 @@
+{
+  "slug": "police-verification-tenant-bangalore",
+  "status": "draft",
+  "order": 26,
+  "topic": "Agreement",
+  "title": "Police Verification for Tenants in Bangalore",
+  "h1": "Is police verification needed for tenants in Bangalore?",
+  "description": "What we could and could not confirm about police verification for tenants in Bangalore, and what to ask your owner or society before you move in.",
+  "answer": "We could not find a current official rule from Bengaluru City Police or Karnataka State Police that says tenants must get police verification. Many owners and gated societies still ask for it, so ask the owner or main tenant whether they need it.",
+  "needs": {
+    "rooms_n": 20
+  },
+  "sections": [
+    {
+      "h2": "What official sites show",
+      "md": "On 20 November 2026, the Karnataka government's Seva Sindhu list of police services showed police verification for domestic help, institutions and companies, marriage alliances and some jobs, but no service for tenants. The Karnataka State Police citizen portal listed complaints, lost items, senior citizen and locked home registration, also with no tenant service. Some news reports describe Bengaluru police asking owners or apartment associations for tenant details. We could not find those orders on an official police website, so we do not repeat their details here. We will update this page when we find an official rule."
+    },
+    {
+      "h2": "What owners and societies ask",
+      "md": "Many owners and gated societies in Bangalore ask tenants for police verification or a tenant form for the local police station, and some ask every flatmate. Ask the main tenant or the owner whether it is needed, and keep copies of what you submit.\n\nAsk these questions before you move in:\n\n- Who files the form: the owner, the society or you?\n- Which documents do they need, and for whom: only the person on the lease, or every flatmate?\n- Is there a fee, and who pays it?"
+    },
+    {
+      "h2": "Share your documents safely",
+      "md": "- Share a masked Aadhaar where you can.\n- Send copies only after you have seen the place and met the people.\n- Write on the copy what it is for and the date.\n- Keep a list of who you gave copies to, and ask for them back when you leave.\n\nThis is general information, not legal advice."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats, newest first",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/rent-agreement-flatmates-bangalore/",
+      "text": "Do flatmates need a rent agreement?"
+    },
+    {
+      "href": "/safety/",
+      "text": "Safety rules before you pay"
+    },
+    {
+      "href": "/bangalore/questions/where-to-stay-first-job-bangalore/",
+      "text": "Where to stay for your first job"
+    }
+  ],
+  "guide": {
+    "href": "/guides/moving-to-bangalore-first-job-30-days/",
+    "text": "Moving to Bangalore for your first job: the first 30 days"
+  },
+  "faq_ids": [
+    "safety-police-verification",
+    "rooms-documents"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [
+    "https://sevasindhu.karnataka.gov.in/Category/Police_Security_Services.html",
+    "https://policeseva.ksp.gov.in/",
+    "https://hiflatmate.com/safety/"
+  ],
+  "related": [
+    "rent-agreement-flatmates-bangalore",
+    "where-to-stay-first-job-bangalore",
+    "notice-period-lock-in-flat-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

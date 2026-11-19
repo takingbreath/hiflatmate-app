@@ -1,0 +1,79 @@
+{
+  "slug": "is-token-money-refundable",
+  "status": "ready",
+  "order": 11,
+  "topic": "Deposit",
+  "title": "What Is Token Money in Rent, and Is It Refundable?",
+  "h1": "What is token money in rent, and is it refundable?",
+  "description": "Token money holds a room before you move in. When it is refundable, why you should never pay it before a visit, and the token scams to watch for.",
+  "answer": "Token money is a small advance you pay to hold a room until you move in, and later it is adjusted against the deposit or rent, or refunded, as you both agree. It is refundable only if both sides agree that in writing, and you should never pay it before you have seen the room and met the people who live there.",
+  "sections": [
+    {
+      "h2": "Is token money refundable?",
+      "md": "No rule makes every token refundable or every token lost. It depends on what you and the poster agree. Before you pay, get a written note, even on WhatsApp, with:\n\n- the amount and the flat\n- your move-in date\n- whether the token is adjusted against the deposit or the rent\n- when it is refunded if either side backs out"
+    },
+    {
+      "h2": "Never pay before a visit",
+      "md": "- See the room in person and meet the flatmates or the owner first.\n- Pay only the person named on the lease or the agreement, never a third person.\n- Pay by UPI or bank transfer, not cash, and keep the receipt.\n- Do not pay a visit fee. Genuine flatmates do not charge for visits."
+    },
+    {
+      "h2": "Rooms you can visit now",
+      "md": "{match_n} single rooms in shared flats on HiFlatmate say they are free to move in now. There is no need to pay to hold a room you have not seen.",
+      "needs": {
+        "match_n": 20
+      }
+    },
+    {
+      "h2": "Token scams: the warning signs",
+      "md": "- Someone asks for a token or a visit fee before you see the place.\n- The poster says they are abroad or out of town.\n- You are pushed to decide fast.\n- You are asked to pay someone not named on the agreement.\n\nIf you already paid a fake owner or broker, call the national cyber crime helpline 1930 at once or report it at cybercrime.gov.in, and tell your bank or UPI app."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms free to move in now",
+    "spec": {
+      "kind": "room",
+      "ready_now": true
+    },
+    "app": "?kind=room&now=1"
+  },
+  "alert": {
+    "text": "Get an email when a new room that is free now matches your area and budget.",
+    "app": "?kind=room&now=1&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/rent-scams-bangalore-how-to-spot/",
+      "text": "How to spot rent scams in Bangalore"
+    },
+    {
+      "href": "/bangalore/questions/how-much-security-deposit-bangalore/",
+      "text": "How much security deposit is normal?"
+    },
+    {
+      "href": "/safety/",
+      "text": "Safety tips before you pay"
+    }
+  ],
+  "guide": {
+    "href": "/guides/rent-broker-scams-bangalore/",
+    "text": "Rent and broker scams in Bangalore"
+  },
+  "faq_ids": [
+    "token-refund",
+    "safety-scam-signs",
+    "safety-scammed"
+  ],
+  "method": "Counts come from live rooms on HiFlatmate in Bangalore posted in the last 30 days; 'free now' means the move-in date is today or within 3 days.",
+  "checked": "2026-11-20",
+  "sources": [
+    "https://hiflatmate.com/safety/"
+  ],
+  "related": [
+    "rent-scams-bangalore-how-to-spot",
+    "how-much-security-deposit-bangalore",
+    "is-there-a-legal-limit-on-rent-deposit-karnataka",
+    "deposit-not-returned-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

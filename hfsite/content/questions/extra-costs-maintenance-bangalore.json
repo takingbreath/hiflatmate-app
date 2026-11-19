@@ -1,0 +1,81 @@
+{
+  "slug": "extra-costs-maintenance-bangalore",
+  "status": "ready",
+  "order": 7,
+  "topic": "Rent",
+  "title": "Rent Extras in Bangalore: Maintenance, Cook, Maid, Setup",
+  "h1": "What do I pay on top of rent in Bangalore, and who pays maintenance?",
+  "description": "The costs Bangalore posts add to the rent: maintenance, cook, maid, Wi-Fi, electricity and a one-time setup cost, with typical amounts from live posts.",
+  "answer": "Many posts add maintenance (typically {maint_median} a month), a cook ({cook_median}) and a maid ({maid_median}) on top of the rent, and some rooms ask a one-time setup cost (typically {setup_median}). Who pays maintenance depends on the agreement, so ask whether the rent is all-inclusive and get the answer in writing.",
+  "needs": {
+    "maint_n": 20,
+    "cook_n": 10,
+    "maid_n": 10,
+    "setup_n": 10
+  },
+  "sections": [
+    {
+      "h2": "What posts add to the rent",
+      "md": "The table counts live posts that give an amount for each cost. A post may give your share or the bill for the whole flat, so always ask which one it is.",
+      "table": "extras"
+    },
+    {
+      "h2": "Who pays maintenance?",
+      "md": "There is no single rule: it depends on the agreement. {maint_n} live posts list maintenance as a separate amount, and others say the rent includes it. In a shared flat you usually pay your share to the flatmates, not to the owner. Society maintenance can go up, so write down who pays if it rises during your stay."
+    },
+    {
+      "h2": "What is a setup cost?",
+      "md": "A setup cost is a one-time payment to the person leaving, for furniture and appliances the flatmates bought together, such as a fridge or a washing machine. {setup_n} live room posts name one, typically {setup_median}. Some posts say it is refundable, which means the next person pays you back when you leave. Ask which kind it is before you pay."
+    },
+    {
+      "h2": "Questions to ask before you agree",
+      "md": "- What is the full monthly cost: rent, maintenance, cook, maid, Wi-Fi and electricity?\n- Is each amount my share, or the bill for the whole flat?\n- Is maintenance inside the rent, and who pays if it goes up?\n- Do I have to share the cook and the maid?\n- Is there a setup cost, and is it paid back when I leave?\n\nGet the answers in writing, even on WhatsApp or email."
+    }
+  ],
+  "listing": {
+    "heading": "Single rooms posted now, newest first",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/monthly-cost-shared-flat-bangalore/",
+      "text": "What a shared flat costs each month"
+    },
+    {
+      "href": "/bangalore/questions/how-to-split-rent-flatmates/",
+      "text": "How to split rent with flatmates"
+    },
+    {
+      "href": "/bangalore/questions/is-this-rent-fair/",
+      "text": "Is this room's rent fair?"
+    }
+  ],
+  "guide": {
+    "href": "/guides/split-rent-shared-flat/",
+    "text": "How to split rent in a shared flat fairly"
+  },
+  "faq_ids": [
+    "maintenance-who-pays",
+    "split-rent",
+    "rooms-preoccupied"
+  ],
+  "method": "Amounts are medians of live posts on HiFlatmate in Bangalore (last 30 days) that state a non-zero amount for that cost, so each figure comes from a different set of posts.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "monthly-cost-shared-flat-bangalore",
+    "how-to-split-rent-flatmates",
+    "is-this-rent-fair",
+    "how-much-does-a-room-cost-in-bangalore",
+    "cheapest-areas-to-rent-a-room-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

@@ -1,0 +1,80 @@
+{
+  "slug": "notice-period-lock-in-flat-bangalore",
+  "status": "ready",
+  "order": 25,
+  "topic": "Agreement",
+  "title": "Notice Period and Lock-in When You Leave a Flat",
+  "h1": "What notice period and lock-in apply when I leave a flat?",
+  "description": "Your agreement sets the notice period and any lock-in. How leaving works in a shared flat and a whole flat, and what to agree in writing before you pay.",
+  "answer": "Your agreement decides both: each flat sets its own notice period, often one month, and some leases add a lock-in. In a shared flat, leaving usually means finding a replacement who pays you your deposit share, and a room's deposit is typically {dep_median}, so get the rules in writing before you move in.",
+  "needs": {
+    "dep_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Notice period and lock-in",
+      "md": "- **Notice period:** how long before you leave you must tell the others in writing.\n- **Lock-in:** a time during which you cannot leave without a penalty, often part of the deposit or the rent for the months left.\n\nFew posts state either, so ask for both before you pay the deposit."
+    },
+    {
+      "h2": "Leaving a shared flat",
+      "md": "1. Tell your flatmates in writing, with your last date.\n2. Post the room, and let the flatmates who stay meet the people who want it.\n3. The new flatmate pays you your deposit share and any setup cost.\n4. The owner's deposit stays with the owner until the lease ends.\n\nAgree two things in advance: who pays your rent share during notice (often you, until the notice ends or a replacement moves in, whichever is earlier), and what happens if no one is found."
+    },
+    {
+      "h2": "Leaving a whole flat",
+      "md": "Read the lease: the notice period, the lock-in and any penalty for leaving early are set there. Give notice in writing with your handover date, do a walk-through with the owner, take photos, and ask for any deductions in writing with amounts."
+    },
+    {
+      "h2": "What to agree before you pay",
+      "md": "- How many days' notice, and in what form.\n- The lock-in, if any, and its penalty.\n- The replacement rule.\n- When and how the deposit comes back. A room's deposit is typically {dep_months} months of rent.\n- What the owner may deduct, such as painting or cleaning, as a fixed rupee amount.\n\nA message that everyone confirms is enough to start. A signed flatmate agreement is better, because it is clear evidence if there is a dispute later. Keep receipts and dated photos of your room from the day you move in."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms you can move into now",
+    "spec": {
+      "kind": "room",
+      "ready_now": true
+    },
+    "app": "?kind=room&now=1"
+  },
+  "alert": {
+    "text": "Get an email when a new room you can move into soon matches your area and budget.",
+    "app": "?kind=room&now=1&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/pre-occupied-flat-replacement-room/",
+      "text": "Moving into a pre-occupied flat"
+    },
+    {
+      "href": "/bangalore/questions/deposit-not-returned-bangalore/",
+      "text": "What to do when the deposit is not returned"
+    },
+    {
+      "href": "/bangalore/questions/rent-agreement-flatmates-bangalore/",
+      "text": "Rent agreements and why they run 11 months"
+    },
+    {
+      "href": "/bangalore/rooms/",
+      "text": "All single rooms in shared flats"
+    }
+  ],
+  "guide": {
+    "href": "/guides/replacement-flatmate-deposit-notice/",
+    "text": "Replacement flatmates: how deposits and notice work"
+  },
+  "faq_ids": [
+    "notice-period",
+    "flats-lock-in",
+    "deposit-refund"
+  ],
+  "method": "Deposit figures use live room posts on HiFlatmate in Bangalore, posted in the last 30 days, that give both rent and deposit. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "pre-occupied-flat-replacement-room",
+    "deposit-not-returned-bangalore",
+    "rent-agreement-flatmates-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

@@ -1,0 +1,74 @@
+{
+  "slug": "deposit-not-returned-bangalore",
+  "status": "ready",
+  "order": 10,
+  "topic": "Deposit",
+  "title": "Deposit Not Returned in Bangalore? What You Can Do",
+  "h1": "My deposit is not returned. What can I do in Bangalore?",
+  "description": "Steps to get your rent deposit back in Bangalore: written request, list of deductions, evidence and a legal notice, plus what an owner may deduct.",
+  "answer": "Ask for the deposit in writing, by email or WhatsApp, with your move-out date and the amount due, and ask for a written list of any deductions. If that does not work, a lawyer can send a formal legal notice; with room deposits typically at {dep_median} ({dep_months} months of rent), it is worth keeping every step in writing.",
+  "needs": {
+    "dep_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Step by step",
+      "md": "1. **Collect your evidence:** the agreement, deposit receipts or UPI records, move-in and move-out photos, final bills and your notice message.\n2. **Send a written request.** State the amount, the handover date and a date by which you expect the refund.\n3. **Ask for a list of deductions with amounts,** and for bills or photos behind them. Reply in writing to anything you disagree with.\n4. **Follow up once or twice,** calmly. Many disputes end here.\n5. **Send a legal notice through a lawyer.** It sets out your claim and a deadline.\n6. **Ask the lawyer which forum fits** your amount and your agreement. We could not confirm one specific forum for deposit refunds in Bangalore.\n\nThis is general information, not legal advice."
+    },
+    {
+      "h2": "What can be deducted?",
+      "md": "Only what your agreement allows, plus money you really owe:\n\n- **Painting:** only as the agreement says. Some agreements say one month's rent; ask for a fixed rupee amount before you sign.\n- **Cleaning:** an agreed amount, or nothing after a clean handover.\n- **Damage:** dated photos from move-in day are your best defence.\n- **Unpaid bills:** electricity, water, maintenance and Wi-Fi up to the handover date.\n- **Unpaid rent or notice:** give written notice as the agreement asks."
+    },
+    {
+      "h2": "In a shared flat",
+      "md": "Usually the owner holds the deposit for the whole flat until the lease ends. When one flatmate leaves, the person who moves in often pays their deposit share to the one leaving. If the flat is not handing back your share, settle it among the flatmates first, in writing, so one person can speak to the owner for the flat."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms that ask 2 months' deposit or less",
+    "spec": {
+      "kind": "room",
+      "dep_months_max": 2
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/is-there-a-legal-limit-on-rent-deposit-karnataka/",
+      "text": "Is there a legal limit on the deposit?"
+    },
+    {
+      "href": "/bangalore/questions/pre-occupied-flat-replacement-room/",
+      "text": "Replacement rooms in pre-occupied flats"
+    },
+    {
+      "href": "/bangalore/questions/rent-agreement-flatmates-bangalore/",
+      "text": "Rent agreements for flatmates"
+    }
+  ],
+  "guide": {
+    "href": "/guides/replacement-flatmate-deposit-notice/",
+    "text": "Replacement flatmates: how deposits and notice work"
+  },
+  "faq_ids": [
+    "deposit-not-returned",
+    "painting-deduction",
+    "deposit-refund"
+  ],
+  "method": "Deposit figures use live room posts on HiFlatmate that give both rent and deposit, posted in Bangalore in the last 30 days. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "is-there-a-legal-limit-on-rent-deposit-karnataka",
+    "pre-occupied-flat-replacement-room",
+    "rent-agreement-flatmates-bangalore",
+    "how-much-security-deposit-bangalore",
+    "is-token-money-refundable"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

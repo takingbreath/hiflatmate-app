@@ -1,0 +1,83 @@
+{
+  "slug": "how-to-find-flatmates-bangalore-without-broker",
+  "status": "ready",
+  "order": 18,
+  "topic": "Finding",
+  "title": "How to Find a Flatmate in Bangalore Without a Broker",
+  "h1": "How do I find a flatmate in Bangalore without a broker?",
+  "description": "Where flatmate rooms in Bangalore get posted, how to search near your office, what to check before a visit, and how to spot a broker posing as a flatmate.",
+  "answer": "Go where people who already live in a flat post their spare room: flat groups, office groups, Reddit and listing sites. Then visit and meet the flatmates before you pay. HiFlatmate has {rooms_n} live single rooms in shared flats, typically {room_median} a month.",
+  "needs": {
+    "rooms_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Where flatmate rooms get posted",
+      "md": "No single place has every post, so check three or four:\n\n- **Facebook groups** for flats and flatmates, many of them for one area.\n- **WhatsApp groups** of societies and areas, often through a friend or colleague.\n- **Office and alumni groups**, where you can ask a mutual contact about the poster.\n- **Reddit** rental communities for Bangalore.\n- **Flatmate apps and listing sites.** Each works differently; read their pricing page before you pay.\n- **HiFlatmate**, which collects recent public posts into one search. Browsing is free; the poster's contact costs ₹499 for one place for 30 days or ₹699 for all places for 3 months."
+    },
+    {
+      "h2": "Before you visit",
+      "md": "1. Ask for the full cost in one message: rent, deposit, maintenance, setup cost, cook, maid and Wi-Fi. A room's deposit is typically {dep_months} months of rent.\n2. Ask for the society name or a map pin, and check the commute at your office time.\n3. Run a reverse image search on the photos.\n4. Ask who holds the lease and whether your name will be on paper.",
+      "table": "extras"
+    },
+    {
+      "h2": "Signs it is a broker, not a flatmate",
+      "md": "- One person posts many rooms in different areas.\n- A \"service fee\", \"visit fee\" or one month's rent as charges appears later.\n- They will not share the society name until you pay or register.\n- They do not live in the flat and cannot say who your flatmates are.\n\nReal flatmates do not charge for a visit. Meet the people who live there, and pay nothing until you have seen the room."
+    },
+    {
+      "h2": "Post your own request",
+      "md": "If you cannot find a room, post what you want in two or three groups for your area: your work and hours, the area or office, your move-in date, a real budget and your habits (food, smoking, guests). Ask people to message you, and keep your phone number out of the public post."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats, newest first",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/rooms/",
+      "text": "All single rooms in shared flats"
+    },
+    {
+      "href": "/bangalore/near/",
+      "text": "Rooms near offices and metro stations"
+    },
+    {
+      "href": "/bangalore/questions/questions-to-ask-flatmate-before-moving-in/",
+      "text": "What to ask a flatmate before moving in"
+    },
+    {
+      "href": "/bangalore/questions/rent-scams-bangalore-how-to-spot/",
+      "text": "How to spot a rent scam"
+    }
+  ],
+  "guide": {
+    "href": "/guides/find-flatmates-bangalore-without-broker/",
+    "text": "How to find flatmates in Bangalore without a broker"
+  },
+  "faq_ids": [
+    "find-flatmate",
+    "which-sites",
+    "flats-brokerage"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [
+    "https://hiflatmate.com/pricing/"
+  ],
+  "related": [
+    "questions-to-ask-flatmate-before-moving-in",
+    "rent-scams-bangalore-how-to-spot",
+    "pre-occupied-flat-replacement-room",
+    "how-to-split-rent-flatmates"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

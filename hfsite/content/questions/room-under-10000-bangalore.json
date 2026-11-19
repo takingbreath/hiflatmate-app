@@ -1,0 +1,81 @@
+{
+  "slug": "room-under-10000-bangalore",
+  "status": "ready",
+  "order": 4,
+  "topic": "Rent",
+  "title": "Room in Bangalore Under ₹10,000 or ₹15,000: Is It Possible?",
+  "h1": "Can I find a room in Bangalore under ₹10,000 or ₹15,000?",
+  "description": "How many single rooms in Bangalore shared flats ask ₹15,000, ₹10,000 or ₹5,000 or less right now, where they are, and what a low rent usually means.",
+  "answer": "Yes, under ₹15,000 is possible: {under15_n} of the {rooms_n} live single rooms in shared flats ask ₹15,000 or less. {under10_n} ask ₹10,000 or less, and {under5_n} ask ₹5,000 or less.",
+  "needs": {
+    "rooms_n": 20,
+    "under15_n": 1
+  },
+  "sections": [
+    {
+      "h2": "How rooms are spread by rent",
+      "md": "The table counts every live single room with a rent. Across Bangalore, a single room typically costs {room_median} a month, so a room under ₹15,000 is below the typical rent.",
+      "table": "budget_bands"
+    },
+    {
+      "h2": "What a low rent usually means",
+      "md": "- **A different area.** Rent changes a lot by area. Right now the areas with the lowest typical room rent are {cheap_list}.\n- **A shared bathroom or less furniture.** These rooms typically ask less.\n- **Extra costs.** Check maintenance, cook, maid and a one-time setup cost, which can add a lot to a low rent."
+    },
+    {
+      "h2": "If your budget is ₹5,000 to ₹10,000",
+      "md": "The places on HiFlatmate are mostly private rooms in shared flats. Twin or triple sharing, which is common in PGs, costs less than a private room because you share it with others. At this budget, look at shared rooms in PGs, and count the travel cost to your office before you decide."
+    },
+    {
+      "h2": "Before you pay for a cheap room",
+      "md": "- Visit the room and meet the people who live there. Never pay token money before the visit.\n- Ask for the deposit, the notice period and every extra cost in writing.\n- Compare the rent with the typical rent for that area on the [rent report](/bangalore/rent-report/). A rent far below its area is worth a closer look at what is included."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms at ₹15,000 or less, cheapest first",
+    "spec": {
+      "kind": "room",
+      "max_rent": 15000,
+      "sort": "rent"
+    },
+    "app": "?kind=room&max=15000"
+  },
+  "alert": {
+    "text": "Get an email when a new room at ₹15,000 or less is posted.",
+    "app": "?kind=room&max=15000&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/under-15000/",
+      "text": "All rooms under ₹15,000"
+    },
+    {
+      "href": "/bangalore/pg/",
+      "text": "PGs and co-living in Bangalore"
+    },
+    {
+      "href": "/bangalore/questions/cheapest-areas-to-rent-a-room-bangalore/",
+      "text": "The cheapest areas to rent a room"
+    }
+  ],
+  "guide": {
+    "href": "/guides/pg-or-shared-flat-bangalore/",
+    "text": "PG or shared flat: costs and trade-offs"
+  },
+  "faq_ids": [
+    "cheap-under-10k",
+    "cheap-areas",
+    "rooms-private-vs-sharing"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "cheapest-areas-to-rent-a-room-bangalore",
+    "how-much-does-a-room-cost-in-bangalore",
+    "is-this-rent-fair",
+    "1bhk-2bhk-rent-bangalore",
+    "extra-costs-maintenance-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

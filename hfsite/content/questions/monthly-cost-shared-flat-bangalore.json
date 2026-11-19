@@ -1,0 +1,86 @@
+{
+  "slug": "monthly-cost-shared-flat-bangalore",
+  "status": "ready",
+  "order": 8,
+  "topic": "Rent",
+  "title": "Monthly Cost of Living in a Bangalore Shared Flat",
+  "h1": "How much does it cost to live in a shared flat in Bangalore each month?",
+  "description": "Rent and the usual monthly extras for one person in a Bangalore shared flat, from live posts, plus the one-time costs when you move in.",
+  "answer": "Rent for a single room in a shared flat is typically {room_median} a month, and many flats add maintenance ({maint_median}), a cook ({cook_median}) and a maid ({maid_median}). Food, travel and your phone are your own costs on top.",
+  "needs": {
+    "rooms_n": 20,
+    "maint_n": 20,
+    "cook_n": 10,
+    "maid_n": 10
+  },
+  "sections": [
+    {
+      "h2": "An example month for one person",
+      "md": "- **Rent:** {room_median}, the typical single room\n- **Maintenance:** {maint_median}, only if it is not inside the rent\n- **Cook:** {cook_median}, only if the flat has a cook and you eat the meals\n- **Maid:** {maid_median}\n- **Food, travel, phone and the rest:** your own figures\n\nEach line comes from a different set of posts, and a post may give your share or the whole flat's bill. So this is a guide, not a real bill. Ask each flat for its full monthly figure.",
+      "table": "extras"
+    },
+    {
+      "h2": "One-time costs when you move in",
+      "md": "- **Deposit:** typically {dep_months} months of rent for a room ({dep_median})\n- **First month's rent**\n- **Setup cost**, where the flat asks one: typically {setup_median}\n\nThe deposit is usually the largest single payment, so plan for it before you look.",
+      "needs": {
+        "dep_n": 20,
+        "setup_n": 10
+      }
+    },
+    {
+      "h2": "What salary is enough?",
+      "md": "We cannot tell you that. It depends on your food, travel, family and savings. Add your own costs to the lines above to see what a month costs you."
+    },
+    {
+      "h2": "Ways to spend less",
+      "md": "- Look at the areas with the lowest typical room rent right now: {cheap_list}. Check the commute first.\n- {under15_n} live single rooms ask ₹15,000 or less.\n- Ask whether maintenance is inside the rent, and whether you must share the cook.\n- A shared room in a PG costs less than a private room, if you can live with a roommate."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms posted now, cheapest first",
+    "spec": {
+      "kind": "room",
+      "sort": "rent"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/extra-costs-maintenance-bangalore/",
+      "text": "What you pay on top of rent"
+    },
+    {
+      "href": "/bangalore/questions/how-much-does-a-room-cost-in-bangalore/",
+      "text": "How much does a single room cost?"
+    },
+    {
+      "href": "/bangalore/under-15000/",
+      "text": "Rooms under ₹15,000"
+    }
+  ],
+  "guide": {
+    "href": "/guides/cost-of-living-shared-flat-bangalore/",
+    "text": "What a room in a shared flat really costs each month"
+  },
+  "faq_ids": [
+    "maintenance-who-pays",
+    "split-rent",
+    "first-job"
+  ],
+  "method": "Rent and deposit come from live room posts on HiFlatmate in Bangalore (last 30 days); each extra cost is the median of the posts that state an amount for it. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "extra-costs-maintenance-bangalore",
+    "how-much-does-a-room-cost-in-bangalore",
+    "is-this-rent-fair",
+    "cheapest-areas-to-rent-a-room-bangalore",
+    "room-under-10000-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

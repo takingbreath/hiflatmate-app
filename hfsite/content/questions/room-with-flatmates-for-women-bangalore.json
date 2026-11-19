@@ -1,0 +1,89 @@
+{
+  "slug": "room-with-flatmates-for-women-bangalore",
+  "status": "ready",
+  "order": 15,
+  "topic": "Choosing",
+  "title": "Safe Room or Flatmate for Women in Bangalore",
+  "h1": "How can a woman find a safe room or flatmate in Bangalore?",
+  "description": "How a woman can find a safe room or female flatmate in Bangalore: what to check on a visit, what to ask, numbers to save, and places posted for women.",
+  "answer": "See the flat yourself, meet the women you will live with, and pay nothing before that visit. Right now {women_n} live places in Bangalore are posted for women, and a single room for women typically costs {women_room_median} a month.",
+  "needs": {
+    "women_n": 20,
+    "women_room_n": 10
+  },
+  "metrics_on": "listing",
+  "sections": [
+    {
+      "h2": "Places posted for women",
+      "md": "Each post says who the place is for. Of the places for women, {women_room_n} are single rooms in shared flats with a stated rent, and {gated_pct}% are in gated societies, which often have a guard and a visitor log. \"Female flatmate wanted\" does not always mean an all-women flat: some are mixed flats looking for a woman, and some owners rent only to women. Ask who lives there now, and whether that will stay so when the next room comes free.",
+      "table": "who_for"
+    },
+    {
+      "h2": "What to check on the visit",
+      "md": "- **The gate.** Is there a guard, and do visitors sign in?\n- **The way home.** Walk from the main road or metro. Is the lane lit, with shops open after dark?\n- **Locks.** Check the main door and your own room door.\n- **Keys.** Ask who else has a key: the owner, a cook or a maid.\n- **Guest rules.** Can friends or partners visit or stay over?\n- **Your visit.** Go in daylight if you can, take a friend, and share your live location."
+    },
+    {
+      "h2": "We do not call any area safe",
+      "md": "We have no data that measures safety, so we do not rank areas. Judge an area yourself: go once in the evening, around the time you would come home from work, and ask the women in the flat how they feel walking back at night. Karnataka State Police say every police station in Karnataka has a Women Help Desk."
+    },
+    {
+      "h2": "Numbers to save before you move",
+      "md": "| Number | What it is for |\n|---|---|\n| 112 | Police, fire and ambulance |\n| 1091 | Women's helpline (Vanitha Sahayavani), 24/7 |\n| 1930 | Cyber crime helpline, for online fraud |\n\nHiFlatmate leaves out posts that look like broker posts, but we do not verify identities or visit flats. Do these checks yourself."
+    }
+  ],
+  "listing": {
+    "heading": "Places posted for women, newest first",
+    "spec": {
+      "for": "Female"
+    },
+    "app": "?for=Female"
+  },
+  "alert": {
+    "text": "Get an email when a new place for women matches your area and budget.",
+    "app": "?for=Female&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/female/",
+      "text": "All places for women in Bangalore"
+    },
+    {
+      "href": "/safety/",
+      "text": "Safety rules before you pay"
+    },
+    {
+      "href": "/bangalore/questions/questions-to-ask-flatmate-before-moving-in/",
+      "text": "What to ask a flatmate before moving in"
+    },
+    {
+      "href": "/bangalore/questions/pg-or-shared-flat-bangalore/",
+      "text": "PG or shared flat?"
+    }
+  ],
+  "guide": {
+    "href": "/guides/women-flatmate-safety-bangalore/",
+    "text": "Safety guide for women looking for flatmates"
+  },
+  "faq_ids": [
+    "women-safety",
+    "female-check",
+    "female-pg-or-flat",
+    "female-male-flatmate"
+  ],
+  "method": "Figures use live places on HiFlatmate that are posted for women: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. The table counts all live places. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [
+    "https://ksp.karnataka.gov.in/page/Women+and+Children/Women+Safety/en",
+    "https://hiflatmate.com/safety/",
+    "https://hiflatmate.com/how-it-works/"
+  ],
+  "related": [
+    "questions-to-ask-flatmate-before-moving-in",
+    "pg-or-shared-flat-bangalore",
+    "which-area-to-live-in-bangalore",
+    "where-to-stay-first-job-bangalore",
+    "can-bachelors-rent-flat-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

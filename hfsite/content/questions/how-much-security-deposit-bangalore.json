@@ -1,0 +1,81 @@
+{
+  "slug": "how-much-security-deposit-bangalore",
+  "status": "ready",
+  "order": 5,
+  "topic": "Deposit",
+  "title": "How Much Security Deposit Is Normal in Bangalore?",
+  "h1": "How much security deposit is normal for a room in Bangalore?",
+  "description": "What deposit Bangalore rooms and flats ask for, in months of rent, from live posts. What is normal, what is high, and how to protect it.",
+  "answer": "For a single room in a shared flat in Bangalore, the typical deposit is {dep_months} months of rent ({dep_median}). Only {dep_le2_pct}% of live room posts ask for 2 months or less.",
+  "needs": {
+    "dep_n": 20
+  },
+  "sections": [
+    {
+      "h2": "How deposits are spread",
+      "md": "The table counts live room posts that give both rent and deposit, by how many months of rent they ask.",
+      "table": "deposit_months"
+    },
+    {
+      "h2": "Deposits for whole flats",
+      "md": "Whole flats ask a deposit in months of rent too. Here is the typical rent and deposit by flat size.",
+      "table": "flat_bhk"
+    },
+    {
+      "h2": "Is there a legal limit?",
+      "md": "We found no Karnataka law that caps the deposit for a home at two months' rent (checked November 2026). The two-month figure comes from the central Model Tenancy Act 2021, a model law that Karnataka has not adopted, and the Karnataka Rent (Amendment) Act 2025 changed penalties, not deposit limits. So the deposit is what you agree in writing. This is general information, not legal advice."
+    },
+    {
+      "h2": "How to protect your deposit",
+      "md": "- Pay only after you have seen the flat and met the people who live there.\n- Get the amount, the refund date and what can be deducted in writing.\n- Ask for painting or cleaning charges as a fixed rupee amount.\n- Take dated photos of the room on the day you move in and the day you leave.\n- Keep every receipt."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms that ask 2 months' deposit or less",
+    "spec": {
+      "kind": "room",
+      "dep_months_max": 2
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/is-there-a-legal-limit-on-rent-deposit-karnataka/",
+      "text": "Is there a legal limit on the deposit in Karnataka?"
+    },
+    {
+      "href": "/bangalore/questions/deposit-not-returned-bangalore/",
+      "text": "What to do when the deposit is not returned"
+    },
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report"
+    }
+  ],
+  "guide": {
+    "href": "/guides/replacement-flatmate-deposit-notice/",
+    "text": "Replacement flatmates: how deposits and notice work"
+  },
+  "faq_ids": [
+    "deposit-refund",
+    "token-refund",
+    "painting-deduction"
+  ],
+  "method": "Deposit figures use live room posts on HiFlatmate that give both rent and deposit, posted in Bangalore in the last 30 days. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [
+    "https://prsindia.org/files/bills_acts/bills_states/karnataka/2025/Bill67of2025KA.pdf",
+    "https://livelaw.in/pdf_upload/model-tenancy-act-394449.pdf"
+  ],
+  "related": [
+    "is-there-a-legal-limit-on-rent-deposit-karnataka",
+    "deposit-not-returned-bangalore",
+    "is-token-money-refundable"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

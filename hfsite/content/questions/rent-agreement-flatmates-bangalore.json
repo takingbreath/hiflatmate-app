@@ -1,0 +1,86 @@
+{
+  "slug": "rent-agreement-flatmates-bangalore",
+  "status": "ready",
+  "order": 24,
+  "topic": "Agreement",
+  "title": "Rent Agreement for Flatmates: Why 11 Months?",
+  "h1": "Do flatmates need a rent agreement in Bangalore, and why 11 months?",
+  "description": "Flatmates need two papers: the lease with the owner and a flatmate agreement. Why many leases run 11 months, what to include and what to share.",
+  "answer": "Yes, get it in writing: the lease with the owner covers the flat, and a short flatmate agreement covers each person's share. Many leases run 11 months because the Registration Act, 1908 makes registration compulsory for leases from year to year or for more than one year.",
+  "needs": {
+    "dep_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Two papers, two jobs",
+      "md": "| | Lease (rent agreement) | Flatmate agreement |\n|---|---|---|\n| Between | Owner and tenants | Flatmates only |\n| Covers | Total rent, total deposit, lock-in, notice to the owner | Each share, bills, setup cost, house rules, replacement |\n\nOften one flatmate holds the lease, and the others agree their share with that person. A flatmate agreement cannot change what the lease says."
+    },
+    {
+      "h2": "Why so many leases are 11 months",
+      "md": "Section 17(1)(d) of the Registration Act, 1908 makes registration compulsory for \"leases of immovable property from year to year, or for any term exceeding one year, or reserving a yearly rent\". Registration happens at the sub-registrar's office and costs fees and stamp duty. An 11-month lease is under one year, so many owners use it and renew each year. A notarised agreement is not a registered one. This is general information, not legal advice."
+    },
+    {
+      "h2": "What to put in it",
+      "md": "- Names, and whose name is on the lease.\n- Rent share and due date.\n- Deposit, refund date and allowed deductions. Ask for painting or cleaning as a fixed rupee amount. A room's deposit is typically {dep_months} months of rent ({dep_median}).\n- Setup cost and the items it covers.\n- How bills are split.\n- Notice period, lock-in and the replacement rule.\n- The yearly rent increase, and when it applies."
+    },
+    {
+      "h2": "Documents people ask for",
+      "md": "Usually an ID with your photo and address, and an office ID or offer letter. Share a masked Aadhaar where you can: UIDAI's e-Aadhaar can hide the first 8 digits and show only the last 4. Send copies only after you have seen the place. UIDAI accepts a registered or unregistered rent agreement as proof of address for an Aadhaar update."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats, newest first",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/notice-period-lock-in-flat-bangalore/",
+      "text": "Notice period and lock-in when you leave"
+    },
+    {
+      "href": "/bangalore/questions/how-much-security-deposit-bangalore/",
+      "text": "How much deposit is normal?"
+    },
+    {
+      "href": "/bangalore/questions/is-there-a-legal-limit-on-rent-deposit-karnataka/",
+      "text": "Is there a legal limit on the deposit?"
+    },
+    {
+      "href": "/bangalore/questions/pre-occupied-flat-replacement-room/",
+      "text": "Moving into a pre-occupied flat"
+    }
+  ],
+  "guide": {
+    "href": "/guides/flatmate-agreement-template-india/",
+    "text": "Free flatmate agreement template for India"
+  },
+  "faq_ids": [
+    "rent-agreement",
+    "rent-hike",
+    "painting-deduction",
+    "rooms-documents"
+  ],
+  "method": "The deposit figure uses live room posts on HiFlatmate in Bangalore, posted in the last 30 days, that give both rent and deposit. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [
+    "https://www.advocatekhoj.com/library/bareacts/registration/17.php",
+    "https://www.businesstoday.in/personal-finance/investment/story/why-your-rent-agreement-is-always-11-months-and-how-it-quietly-costs-you-more-524820-2026-04-09",
+    "https://uidai.gov.in/en/283-english-uk/faqs/aadhaar-online-services/e-aadhaar/1887-what-is-masked-aadhaar.html",
+    "https://uidai.gov.in/images/commdoc/List_of_Supporting_Document_for_Aadhaar_Enrolment_and_Update.pdf"
+  ],
+  "related": [
+    "notice-period-lock-in-flat-bangalore",
+    "how-much-security-deposit-bangalore",
+    "is-there-a-legal-limit-on-rent-deposit-karnataka",
+    "pre-occupied-flat-replacement-room"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

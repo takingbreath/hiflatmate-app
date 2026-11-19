@@ -1,0 +1,87 @@
+{
+  "slug": "where-to-stay-first-job-bangalore",
+  "status": "ready",
+  "order": 14,
+  "topic": "Choosing",
+  "title": "Where to Stay in Bangalore for Your First Job",
+  "h1": "Where should I stay when I move to Bangalore for my first job?",
+  "description": "Moving to Bangalore for your first job: stay short near the office first, then pick a room in a shared flat. Money to keep ready and what to check.",
+  "answer": "Stay somewhere short near your office for the first weeks, such as a PG or a short stay, then pick a room in a shared flat once you know your commute. {match_n} single rooms in shared flats on HiFlatmate are free to move in now.",
+  "needs": {
+    "match_n": 5
+  },
+  "sections": [
+    {
+      "h2": "Money to keep ready",
+      "md": "For a room in a shared flat, plan for:\n\n- **First month's rent:** a single room typically costs {room_median}\n- **Deposit:** typically {dep_months} months of rent ({dep_median})\n- **Setup cost**, where the flat asks one: typically {setup_median}\n\nIf the deposit is too much right now, a PG is the easier start, because PGs usually ask a smaller deposit.",
+      "needs": {
+        "dep_n": 20,
+        "setup_n": 10
+      }
+    },
+    {
+      "h2": "When places are free",
+      "md": "{ready_n} live places say they are free to move in now, and {next_month_n} from {next_month_name}. Each post shows its move-in date when the poster gave one, so look for places free in the week after your first visits.",
+      "table": "move_in"
+    },
+    {
+      "h2": "Your first weeks",
+      "md": "1. **Before you land:** find out your office address and hours. Book a short stay or a PG near the office.\n2. **Week 1:** shortlist five to eight rooms near work, test the trip at office time and visit in person.\n3. **Week 2:** get the rent, deposit, notice period and setup cost in writing, then pay the deposit by bank transfer to the person named on the agreement.\n\nCarry an ID with your photo and address, and your offer letter or office ID. Share a masked Aadhaar where you can."
+    },
+    {
+      "h2": "Never pay before you see it",
+      "md": "Do not pay a token or a deposit for a room you have not seen. HiFlatmate does not visit flats or check identities, so meet the people and see the room yourself before you pay."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms free to move in now",
+    "spec": {
+      "kind": "room",
+      "ready_now": true
+    },
+    "app": "?kind=room&now=1"
+  },
+  "alert": {
+    "text": "Get an email when a new room that is free now matches your area and budget.",
+    "app": "?kind=room&now=1&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/questions/which-area-to-live-in-bangalore/",
+      "text": "Which area in Bangalore should I live in?"
+    },
+    {
+      "href": "/bangalore/questions/pg-or-shared-flat-bangalore/",
+      "text": "PG or shared flat: which is better?"
+    },
+    {
+      "href": "/bangalore/questions/police-verification-tenant-bangalore/",
+      "text": "Do tenants need police verification?"
+    },
+    {
+      "href": "/bangalore/near/",
+      "text": "Rooms near your office"
+    }
+  ],
+  "guide": {
+    "href": "/guides/moving-to-bangalore-first-job-30-days/",
+    "text": "Moving to Bangalore for your first job: the first 30 days"
+  },
+  "faq_ids": [
+    "first-job",
+    "rooms-documents",
+    "listing-before-pay"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median. 'Free now' means the move-in date is today or within 3 days.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "which-area-to-live-in-bangalore",
+    "pg-or-shared-flat-bangalore",
+    "room-with-flatmates-for-women-bangalore",
+    "can-bachelors-rent-flat-bangalore",
+    "can-unmarried-couples-rent-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

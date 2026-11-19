@@ -1,0 +1,104 @@
+{
+  "slug": "how-much-does-a-room-cost-in-bangalore",
+  "status": "ready",
+  "order": 1,
+  "topic": "Rent",
+  "title": "How Much Does a Room Cost in Bangalore? (Live Rents)",
+  "h1": "How much does a single room cost in Bangalore?",
+  "description": "Typical monthly rent for a single room in a Bangalore shared flat, by budget and by area, from live posts. Plus what to add on top of the rent.",
+  "answer": "A single room in a shared flat in Bangalore typically costs {room_median} a month, and half of all rooms ask between {room_p25} and {room_p75}. The area and what the room has decide where a room sits in that range.",
+  "needs": {
+    "rooms_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Room rent by budget",
+      "md": "This table sorts every live single room with a rent into budget bands. {under15_n} of the {rooms_n} rooms ask ₹15,000 or less, and {under10_n} ask ₹10,000 or less.",
+      "table": "budget_bands"
+    },
+    {
+      "h2": "Room rent by area",
+      "md": "Rent depends most on the area. Right now the areas with the lowest typical room rent are {cheap_areas}. The dearest are {dear_areas}. The table lists every area with at least 5 rooms that give a rent.",
+      "table": "area_rooms",
+      "needs": {
+        "ranked_areas_n": 6
+      }
+    },
+    {
+      "h2": "What changes the price",
+      "md": "- **The area.** The typical rent changes a lot from one area to the next (see the table above).\n- **The bathroom.** Rooms with an attached bathroom typically ask {bath_att_median}, rooms with a shared one {bath_com_median}.\n- **Furniture.** Fully furnished rooms typically ask {furn_median}, semi-furnished ones {semi_median}.\n\nThese are different flats in different areas, so treat the gaps as a guide, not a price list.",
+      "needs": {
+        "bath_att_n": 5,
+        "bath_com_n": 5,
+        "furn_n": 5,
+        "semi_n": 5
+      }
+    },
+    {
+      "h2": "A whole flat instead of a room",
+      "md": "If you want a flat to yourself, a whole 1BHK typically rents for {flat1_median} a month and a whole 2BHK for {flat2_median}. In a whole flat you also pay every bill yourself, while in a shared flat you split them with your flatmates.",
+      "needs": {
+        "flat1_n": 5,
+        "flat2_n": 5
+      }
+    },
+    {
+      "h2": "Rent is not the whole bill",
+      "md": "Many posts add maintenance (typically {maint_median} a month), a cook or a maid on top of the rent. Before you move in you also pay a deposit, typically {dep_months} months of rent for a room. Some rooms also ask a one-time setup cost for shared furniture. Ask for the full monthly figure in writing before you agree.",
+      "needs": {
+        "maint_n": 10,
+        "dep_n": 20
+      }
+    }
+  ],
+  "listing": {
+    "heading": "Single rooms posted now, newest first",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report: every area"
+    },
+    {
+      "href": "/bangalore/rooms/",
+      "text": "All single rooms in shared flats"
+    },
+    {
+      "href": "/bangalore/questions/is-this-rent-fair/",
+      "text": "Is this room's rent fair?"
+    },
+    {
+      "href": "/bangalore/questions/extra-costs-maintenance-bangalore/",
+      "text": "What you pay on top of rent"
+    }
+  ],
+  "guide": {
+    "href": "/guides/cost-of-living-shared-flat-bangalore/",
+    "text": "What a room in a shared flat really costs each month"
+  },
+  "faq_ids": [
+    "report-typical",
+    "report-negotiate",
+    "rooms-what-is"
+  ],
+  "method": "All figures come from live places on HiFlatmate: rooms, flats and PGs in Bangalore posted in the last 30 days, with reposts and broker posts left out. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "is-this-rent-fair",
+    "extra-costs-maintenance-bangalore",
+    "cheapest-areas-to-rent-a-room-bangalore",
+    "room-under-10000-bangalore",
+    "1bhk-2bhk-rent-bangalore"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

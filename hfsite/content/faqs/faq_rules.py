@@ -274,3 +274,207 @@ def select(code_items, rules, written, tail=(), F=None, limit=16):
         while len(out) > limit and any(it.get('rank') == lvl for it in out):
             out.pop(max(i for i, it in enumerate(out) if it.get('rank') == lvl))
     return out
+
+
+# ---------------------------------------------------------------- question pages (content/questions/*.json)
+# Format: content/questions/README.md. The build imports these the same way as the FAQ functions above.
+
+def load_questions(folder):
+    """All question pages, in file-name order. Pages with status other than 'ready' are left out."""
+    out = []
+    if not os.path.isdir(folder):
+        return out
+    for fn in sorted(os.listdir(folder)):
+        if fn.endswith('.json'):
+            q = json.load(open(os.path.join(folder, fn)))
+            if q.get('status', 'ready') == 'ready':
+                out.append(q)
+    return sorted(out, key=lambda q: (q.get('order', 999), q['slug']))
+
+
+def _cheap_areas(live, n=3):
+    by_area = {}
+    for r in live:
+        if r['kind'] == ROOM and r.get('rent') and r.get('loc'):
+            by_area.setdefault(r['loc'], []).append(r['rent'])
+    ranked = sorted((_med(v), a) for a, v in by_area.items() if len(v) >= 5)
+    return [a for _, a in ranked[:n]]
+
+
+def match(spec, live, today, limit=12):
+    """Places for a page's listing module, newest first unless spec sort says 'rent'.
+    spec keys (all optional): kind room|flat|pg, max_rent, min_rent, for Female|Male|anyone, areas [names] or "$cheap_areas",
+    dep_months_max, ready_now (bool), bhk "1BHK"|"2BHK"|..., ideal "Couples"|"Bachelors"."""
+    K = {'room': ROOM, 'flat': FLAT, 'pg': PG}
+    areas = spec.get('areas')
+    if areas == '$cheap_areas':
+        areas = _cheap_areas(live)
+    soon = today + dt.timedelta(days=3)
+    out = []
+    for r in live:
+        if spec.get('kind') and r['kind'] != K[spec['kind']]:
+            continue
+        if spec.get('max_rent') and not (r.get('rent') and r['rent'] <= spec['max_rent']):
+            continue
+        if spec.get('min_rent') and not (r.get('rent') and r['rent'] >= spec['min_rent']):
+            continue
+        f = spec.get('for')
+        if f in ('Female', 'Male') and r.get('for') != f:
+            continue
+        if f == 'anyone' and r.get('for') in ('Female', 'Male'):
+            continue
+        if f == 'not-female' and r.get('for') == 'Female':
+            continue
+        if areas and r.get('loc') not in areas:
+            continue
+        if spec.get('dep_months_max'):
+            if not (r.get('rent') and r.get('depositAmt') and r['depositAmt'] / r['rent'] <= spec['dep_months_max'] + 1e-9):
+                continue
+        if spec.get('ready_now'):
+            d = _date(r.get('avail'))
+            if not (d and d <= soon):
+                continue
+        if spec.get('bhk') and r.get('bhk') not in (spec['bhk'] if isinstance(spec['bhk'], list) else [spec['bhk']]):
+            continue
+        if spec.get('ideal') and spec['ideal'] not in (r.get('idealFor') or []):
+            continue
+        out.append(r)
+    if spec.get('sort') == 'rent':
+        out.sort(key=lambda r: r.get('rent') or 10 ** 9)
+    return out[:limit] if limit else out
+
+
+def page_metrics(q, live, today, updated):
+    """Metrics for one question page: on all LIVE places, or on the listing's places when q['metrics_on'] == 'listing'.
+    Adds page-level counts: under5_n, any_n, couples_n, match_n (places the listing spec matches, no limit), cheap_list."""
+    rs = live
+    spec = (q.get('listing') or {}).get('spec') or {}
+    matched = match(spec, live, today, limit=0)
+    if q.get('metrics_on') == 'listing':
+        rs = matched
+    m = metrics(rs, live, today, updated)
+    rv = [r['rent'] for r in rs if r['kind'] == ROOM and r.get('rent')]
+    m['under5_n'] = sum(1 for x in rv if x <= 5000)
+    m['any_n'] = sum(1 for r in rs if r.get('for') not in ('Female', 'Male'))
+    m['couples_n'] = sum(1 for r in rs if 'Couples' in (r.get('idealFor') or []))
+    m['flats_n'] = sum(1 for r in rs if r['kind'] == FLAT)
+    m['match_n'] = len(matched)
+    ca = _cheap_areas(live)
+    if ca:
+        m['cheap_list'] = ', '.join(ca[:-1]) + ' and ' + ca[-1] if len(ca) > 1 else ca[0]
+    return m
+
+
+def fill(text, m, money):
+    """Placeholders {metric} in a page's answer or section. Returns None when a placeholder has no value."""
+    out = _fill(text, m, money, {})
+    return None if re.search(r'\{\w+\}', out) else out
+
+
+def _row_med(v, r=100):
+    return _med(v, r) if len(v) >= 5 else None
+
+
+def table(name, live, today, money=lambda n: '₹{:,}'.format(int(n))):
+    """Named data tables for question pages. Each returns {caption, columns, rows, note} or None when too thin.
+    Cells are plain strings. A median shows only with 5+ posts; fewer shows 'too few'."""
+    TF = 'too few'
+    M = lambda v, r=100: money(_med(v, r)) if len(v) >= 5 else TF
+    rooms = [r for r in live if r['kind'] == ROOM and r.get('rent')]
+    if name == 'area_rooms':
+        by = {}
+        for r in rooms:
+            if r.get('loc'):
+                by.setdefault(r['loc'], []).append(r)
+        rows = []
+        for a, rr in by.items():
+            if len(rr) < 5:
+                continue
+            dm = [x['depositAmt'] / x['rent'] for x in rr if x.get('depositAmt')]
+            mo = round(st.median(dm) * 2) / 2 if len(dm) >= 5 else None
+            rows.append((_med([x['rent'] for x in rr]), [a, str(len(rr)), money(_med([x['rent'] for x in rr])),
+                                                          (f"{mo:g} months" if mo else TF)]))
+        rows.sort(key=lambda x: x[0])
+        if len(rows) < 3:
+            return None
+        return {'caption': 'Single rooms in shared flats by area, cheapest first (areas with 5+ priced rooms)',
+                'columns': ['Area', 'Rooms with a rent', 'Typical rent a month', 'Typical deposit'], 'rows': [r for _, r in rows],
+                'note': 'Typical = median. Deposit in months of rent.'}
+    if name == 'budget_bands':
+        bands = [(0, 10000, 'Up to ₹10,000'), (10001, 15000, '₹10,001 to ₹15,000'), (15001, 20000, '₹15,001 to ₹20,000'),
+                 (20001, 25000, '₹20,001 to ₹25,000'), (25001, 10 ** 9, 'Above ₹25,000')]
+        n = len(rooms)
+        if n < 20:
+            return None
+        rows = []
+        for lo, hi, lab in bands:
+            c = sum(1 for r in rooms if lo <= r['rent'] <= hi)
+            rows.append([lab, str(c), f'{round(100 * c / n)}%'])
+        return {'caption': 'Single rooms in shared flats by monthly rent', 'columns': ['Rent a month', 'Rooms', 'Share'], 'rows': rows,
+                'note': f'{n} live rooms with a rent.'}
+    if name == 'deposit_months':
+        rr = [r['depositAmt'] / r['rent'] for r in rooms if r.get('depositAmt')]
+        n = len(rr)
+        if n < 20:
+            return None
+        bands = [(0, 1.0, '1 month or less'), (1.01, 2.0, 'More than 1, up to 2 months'), (2.01, 3.0, 'More than 2, up to 3 months'),
+                 (3.01, 4.0, 'More than 3, up to 4 months'), (4.01, 99, 'More than 4 months')]
+        rows = []
+        for lo, hi, lab in bands:
+            c = sum(1 for x in rr if lo <= round(x, 2) <= hi)
+            rows.append([lab, str(c), f'{round(100 * c / n)}%'])
+        return {'caption': 'Deposit for a single room, in months of rent', 'columns': ['Deposit', 'Rooms', 'Share'], 'rows': rows,
+                'note': f'{n} live rooms that give both rent and deposit.'}
+    if name == 'extras':
+        rows = []
+        for key, lab in (('maintenance', 'Maintenance'), ('cook', 'Cook'), ('maid', 'Maid'), ('wifi', 'Wi-Fi'),
+                         ('electricity', 'Electricity'), ('setup_cost', 'Setup cost (one time)')):
+            v = [x for x in (_num((r.get('costs') or {}).get(key)) or (_num(r.get('maint')) if key == 'maintenance' else None) for r in live) if x]
+            rows.append([lab, str(len(v)), M(v)])
+        return {'caption': 'Costs that posts add to the rent', 'columns': ['Cost', 'Posts that give an amount', 'Typical amount'],
+                'rows': rows, 'note': 'Monthly unless marked. A post may give its own share or the whole flat\'s bill.'}
+    if name == 'room_features':
+        def two(lab, a, b, la, lb):
+            return [[f'{lab}: {la}', str(len(a)), M(a)], [f'{lab}: {lb}', str(len(b)), M(b)]]
+        rows = []
+        rows += two('Bathroom', [r['rent'] for r in rooms if r.get('bath') == 'Attached'], [r['rent'] for r in rooms if r.get('bath') == 'Common'], 'attached', 'shared')
+        rows += two('Furniture', [r['rent'] for r in rooms if r.get('furn') == 'Fully furnished'], [r['rent'] for r in rooms if r.get('furn') == 'Semi furnished'], 'fully furnished', 'semi-furnished')
+        rows += two('Flat size', [r['rent'] for r in rooms if r.get('bhk') == '2BHK'], [r['rent'] for r in rooms if r.get('bhk') == '3BHK'], 'room in a 2BHK', 'room in a 3BHK')
+        return {'caption': 'Typical single-room rent by what the room has', 'columns': ['Room', 'Rooms', 'Typical rent a month'], 'rows': rows,
+                'note': 'Different flats in different areas, so the gaps are a guide, not an exact price for a feature.'}
+    if name == 'flat_bhk':
+        rows = []
+        for b in ('1BHK', '2BHK', '3BHK'):
+            fl = [r for r in live if r['kind'] == FLAT and r.get('rent') and r.get('bhk') == b]
+            dm = [r['depositAmt'] / r['rent'] for r in fl if r.get('depositAmt')]
+            mo = round(st.median(dm) * 2) / 2 if len(dm) >= 5 else None
+            rows.append([b, str(len(fl)), M([r['rent'] for r in fl], 500), f'{mo:g} months' if mo else TF])
+        return {'caption': 'Whole flats for rent by size', 'columns': ['Flat', 'Flats with a rent', 'Typical rent a month', 'Typical deposit'],
+                'rows': rows, 'note': 'Typical = median.'}
+    if name == 'who_for':
+        rows = []
+        for lab, f in (('For women', lambda r: r.get('for') == 'Female'), ('For men', lambda r: r.get('for') == 'Male'),
+                       ('For anyone (or not stated)', lambda r: r.get('for') not in ('Female', 'Male'))):
+            pl = [r for r in live if f(r)]
+            rows.append([lab, str(len(pl)), M([r['rent'] for r in pl if r['kind'] == ROOM and r.get('rent')])])
+        return {'caption': 'Who the places are for', 'columns': ['Places', 'Count', 'Typical single-room rent'], 'rows': rows, 'note': ''}
+    if name == 'move_in':
+        soon = today + dt.timedelta(days=3)
+        nm = (today.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+        nm2 = (nm + dt.timedelta(days=32)).replace(day=1)
+        ds = [_date(r.get('avail')) for r in live]
+        rows = [['Available now', str(sum(1 for d in ds if d and d <= soon))],
+                [f"Later in {today.strftime('%B')}", str(sum(1 for d in ds if d and soon < d < nm))],
+                [f"In {nm.strftime('%B')}", str(sum(1 for d in ds if d and nm <= d < nm2))],
+                ['Date not given', str(sum(1 for d in ds if not d))]]
+        return {'caption': 'When places are free to move in', 'columns': ['Move-in', 'Places'], 'rows': rows, 'note': ''}
+    if name == 'kinds':
+        rows = []
+        for lab, k in (('Room in a shared flat', ROOM), ('Whole flat', FLAT), ('PG or co-living', PG)):
+            pl = [r for r in live if r['kind'] == k]
+            dm = [r['depositAmt'] / r['rent'] for r in pl if r.get('rent') and r.get('depositAmt')]
+            mo = round(st.median(dm) * 2) / 2 if len(dm) >= 5 else None
+            rows.append([lab, str(len(pl)), M([r['rent'] for r in pl if r.get('rent')]), f'{mo:g} months' if mo else TF])
+        return {'caption': 'Live places by type', 'columns': ['Type', 'Places', 'Typical rent a month', 'Typical deposit'], 'rows': rows,
+                'note': 'Whole-flat rent is for the whole flat.'}
+    raise KeyError(name)

@@ -1,0 +1,86 @@
+{
+  "slug": "rent-scams-bangalore-how-to-spot",
+  "status": "ready",
+  "order": 23,
+  "topic": "Trust",
+  "title": "How to Spot a Rent Scam in Bangalore",
+  "h1": "How do I spot a rent scam in Bangalore?",
+  "description": "Warning signs of rent and broker scams in Bangalore, quick checks before you pay, and what to do at once if you already paid: 1930 and cybercrime.gov.in.",
+  "answer": "The clearest sign is a request to pay a token, booking fee or deposit before you have seen the flat and met the owner or flatmates. If you never pay before a visit, and pay only the person named on the agreement, you avoid most rent scams.",
+  "needs": {
+    "rooms_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Warning signs",
+      "md": "- You must pay to \"hold\" the room before a visit.\n- The owner is abroad, in the army or out of station, so you cannot meet.\n- Pressure to decide now, because someone else is about to pay.\n- A visit, booking or registration fee. Real flatmates do not charge for a visit.\n- You are asked to pay someone not named on the agreement.\n- You are asked to scan a QR code or enter your UPI PIN to receive money. NPCI says the UPI PIN is only for sending money.\n- The rent is far below normal. A single room in Bangalore typically asks {room_median}, and half of rooms ask between {room_p25} and {room_p75}."
+    },
+    {
+      "h2": "Checks that take five minutes",
+      "md": "- Run a reverse image search on the photos. The same photos under other names are a bad sign.\n- Ask for a short live video call from inside the flat.\n- Check that the name on the agreement matches the owner, for example on the property tax receipt or electricity bill.\n- Pay by bank transfer or UPI to the named person, and keep the record."
+    },
+    {
+      "h2": "If you already paid",
+      "md": "1. Call 1930, the national cyber crime helpline, at once. Karnataka State Police say it is free and open 24x7.\n2. Report it on cybercrime.gov.in, the national cyber crime reporting portal.\n3. Call your bank or UPI app and ask them to hold the payment.\n4. Keep the chats, the phone number, the payment ID and the post.\n5. Report the post where you found it.\n\nIf you are in danger, call 112."
+    },
+    {
+      "h2": "What HiFlatmate does",
+      "md": "We leave out posts that look like broker posts, but we do not verify identities or visit flats. Report a post with the Report button; we review reports within 2 working days. If an unlocked listing is clearly fake, you can ask for a refund within 7 days."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats, newest first",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/safety/",
+      "text": "Safety rules before you pay"
+    },
+    {
+      "href": "/bangalore/questions/is-token-money-refundable/",
+      "text": "Is token money refundable?"
+    },
+    {
+      "href": "/bangalore/questions/is-this-rent-fair/",
+      "text": "Is this room's rent fair?"
+    },
+    {
+      "href": "/bangalore/questions/is-hiflatmate-safe-legit/",
+      "text": "Is HiFlatmate legit?"
+    }
+  ],
+  "guide": {
+    "href": "/guides/rent-broker-scams-bangalore/",
+    "text": "Rent and broker scams in Bangalore"
+  },
+  "faq_ids": [
+    "safety-scam-signs",
+    "safety-scammed",
+    "listing-real",
+    "token-refund"
+  ],
+  "method": "The rent figures use live single rooms in shared flats on HiFlatmate in Bangalore, posted in the last 30 days, that state a rent. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [
+    "https://ksp.karnataka.gov.in/page/Crime/Cyber+Crime/en",
+    "https://cybercrime.gov.in/",
+    "https://npci.org.in/what-we-do/upi/upi-safety-shield",
+    "https://hiflatmate.com/safety/",
+    "https://hiflatmate.com/refund/"
+  ],
+  "related": [
+    "is-token-money-refundable",
+    "is-this-rent-fair",
+    "is-hiflatmate-safe-legit"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

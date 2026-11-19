@@ -1,0 +1,84 @@
+{
+  "slug": "questions-to-ask-flatmate-before-moving-in",
+  "status": "ready",
+  "order": 21,
+  "topic": "Finding",
+  "title": "What to Ask a Flatmate Before Moving In: Checklist",
+  "h1": "What should I ask a flatmate before moving in?",
+  "description": "A checklist of questions for a potential flatmate in Bangalore: money, deposit and notice, daily life and house rules, and why the last person left.",
+  "answer": "Ask about money first (rent share, deposit, bills and notice), then daily life (work hours, guests, food and cleaning), and ask why the last person left. The post gives the rent, but a room's deposit is typically {dep_months} months of rent, so settle the terms before you pay.",
+  "needs": {
+    "dep_n": 20
+  },
+  "sections": [
+    {
+      "h2": "Money",
+      "md": "- What is my rent share, when is it due, and what does it include?\n- How much is the deposit? Do I pay it to the owner or to the person leaving, and when do I get it back?\n- Is there a setup cost? What does it cover, and is it refundable when I leave?\n- How are electricity, Wi-Fi, maintenance, cook and maid split?\n- What is the notice period? Is there a lock-in?\n- Whose name is on the lease, and will mine be added?"
+    },
+    {
+      "h2": "Daily life",
+      "md": "- Do you work from home or the office? What time do you sleep?\n- Can guests visit or stay overnight? Partners?\n- Smoking, drinking and parties: what is fine here?\n- Is the kitchen veg only, or is non-veg fine?\n- How is cleaning shared? When do the cook and maid come?\n- Any pets now, or planned?"
+    },
+    {
+      "h2": "The flat and the people",
+      "md": "- How long have you lived here, and why is the last person leaving?\n- Who else has a key: the owner, a cook or a maid?\n- How often does the owner visit, and do they call first?\n- What happens when something breaks?\n\nWatch how they answer. Small differences on these points cause most problems later."
+    },
+    {
+      "h2": "Put the answers in writing",
+      "md": "After the visit, send one message with the rent share, deposit, setup cost, bills and notice period, and ask them to confirm it. Better still, all flatmates sign a short flatmate agreement. In live posts, {setup_n} rooms ask a setup cost, typically {setup_median}, so make sure that amount is in the message too.",
+      "needs": {
+        "setup_n": 10
+      }
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats, newest first",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/rooms/",
+      "text": "All single rooms in shared flats"
+    },
+    {
+      "href": "/bangalore/questions/how-to-split-rent-flatmates/",
+      "text": "How flatmates split rent"
+    },
+    {
+      "href": "/bangalore/questions/room-with-flatmates-for-women-bangalore/",
+      "text": "Finding a safe room as a woman"
+    },
+    {
+      "href": "/bangalore/questions/rent-agreement-flatmates-bangalore/",
+      "text": "Do flatmates need a rent agreement?"
+    }
+  ],
+  "guide": {
+    "href": "/guides/flatmate-agreement-template-india/",
+    "text": "Free flatmate agreement template for India"
+  },
+  "faq_ids": [
+    "ask-flatmate",
+    "female-check",
+    "male-food-rules"
+  ],
+  "method": "The deposit figure uses live room posts on HiFlatmate in Bangalore, posted in the last 30 days, that give both rent and deposit. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "how-to-split-rent-flatmates",
+    "room-with-flatmates-for-women-bangalore",
+    "rent-agreement-flatmates-bangalore",
+    "how-to-find-flatmates-bangalore-without-broker",
+    "pre-occupied-flat-replacement-room"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}

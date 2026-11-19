@@ -1,0 +1,84 @@
+{
+  "slug": "pre-occupied-flat-replacement-room",
+  "status": "ready",
+  "order": 19,
+  "topic": "Finding",
+  "title": "Moving Into a Pre-Occupied Flat in Bangalore",
+  "h1": "How does moving into a pre-occupied flat work?",
+  "description": "A pre-occupied flat already has flatmates and one free room. How the deposit share, setup cost and lease usually work, and what to get in writing.",
+  "answer": "You take a free room in a flat where other people already live, usually from a flatmate who is leaving, and you pay that person their deposit share and often a setup cost. {setup_n} live room posts state a setup cost, typically {setup_median}.",
+  "needs": {
+    "setup_n": 10,
+    "dep_n": 20
+  },
+  "sections": [
+    {
+      "h2": "How it usually works",
+      "md": "1. The leaving flatmate gives notice and posts the room.\n2. You visit, and the flatmates who stay meet you and agree.\n3. You pay the leaving flatmate their share of the deposit, plus any setup cost.\n4. The deposit paid to the owner stays with the owner until the whole lease ends.\n5. Your name goes on the flatmate agreement, and on the lease if the owner asks.\n\nThis is common practice, not a rule of law. Your flat may do it differently."
+    },
+    {
+      "h2": "What you pay up front",
+      "md": "The typical deposit for a single room is {dep_months} months of rent ({dep_median}). Setup cost is a one-time amount for your share of things the flatmates already bought: fridge, washing machine, sofa, router, kitchen items. Ask for the list of items and whether the next person pays you back when you leave.",
+      "table": "extras"
+    },
+    {
+      "h2": "The weak point: you pay a person, not the owner",
+      "md": "Your deposit share goes to the leaving flatmate. If the owner later refuses you, or deducts for damage from before you arrived, you can lose money. Before you pay:\n\n- Ask who holds the lease, and whether the owner knows about the change.\n- Check the lease allows a new flatmate.\n- Write down who carries the risk of deductions.\n- Pay by bank transfer to the person named, and keep the record."
+    },
+    {
+      "h2": "What to get in writing",
+      "md": "- Your rent share, deposit share and who you paid.\n- The setup cost, the list of items and whether it comes back to you.\n- The notice period between flatmates.\n- The replacement rule for when you leave.\n- How the owner's deductions are shared at the end.\n\nA short flatmate agreement that everyone signs is best. A WhatsApp message that everyone confirms is better than nothing."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms you can move into now",
+    "spec": {
+      "kind": "room",
+      "ready_now": true
+    },
+    "app": "?kind=room&now=1"
+  },
+  "alert": {
+    "text": "Get an email when a new room you can move into soon matches your area and budget.",
+    "app": "?kind=room&now=1&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/rooms/",
+      "text": "All single rooms in shared flats"
+    },
+    {
+      "href": "/bangalore/questions/notice-period-lock-in-flat-bangalore/",
+      "text": "Notice period and lock-in when you leave"
+    },
+    {
+      "href": "/bangalore/questions/how-much-security-deposit-bangalore/",
+      "text": "How much deposit is normal?"
+    },
+    {
+      "href": "/bangalore/questions/rent-agreement-flatmates-bangalore/",
+      "text": "Do flatmates need a rent agreement?"
+    }
+  ],
+  "guide": {
+    "href": "/guides/replacement-flatmate-deposit-notice/",
+    "text": "Replacement flatmates: how deposits and notice work"
+  },
+  "faq_ids": [
+    "rooms-preoccupied",
+    "deposit-refund",
+    "notice-period"
+  ],
+  "method": "Figures use live room posts on HiFlatmate in Bangalore, posted in the last 30 days. Setup cost uses rooms that state an amount above zero; deposit uses rooms that give both rent and deposit. Typical means the median.",
+  "checked": "2026-11-20",
+  "sources": [],
+  "related": [
+    "notice-period-lock-in-flat-bangalore",
+    "how-much-security-deposit-bangalore",
+    "rent-agreement-flatmates-bangalore",
+    "how-to-find-flatmates-bangalore-without-broker",
+    "how-to-split-rent-flatmates"
+  ],
+  "updated": "2026-11-20",
+  "author": "Akhilesh Khajuria, founder of HiFlatmate"
+}
