@@ -240,9 +240,12 @@ def stat_boxes(s):
 
 def faq_block(faqs):
     if not faqs: return ''
-    return '<div class="faq">' + ''.join(f'<details><summary>{esc(f["q"])}</summary><p>{esc(f["a"])}</p></details>' for f in faqs) + '</div>'
+    return '<div class="faq">' + ''.join(f'<details><summary>{esc(f["q"])}</summary><p>{esc(f["a"])}'
+                                         + (f' <a href="{esc(f["link"]["href"])}">{esc(f["link"]["text"])}</a>' if isinstance(f.get('link'), dict) and f['link'].get('href', '').startswith('/') else '')
+                                         + '</p></details>' for f in faqs) + '</div>'
 
 def write(path, content):
+    content = PS.stamp(path, content)
     fp = os.path.join(HERE, path.strip('/'), 'index.html') if path.endswith('/') else os.path.join(HERE, path.strip('/'))
     os.makedirs(os.path.dirname(fp), exist_ok=True)
     open(fp, 'w').write(content)
@@ -251,12 +254,14 @@ def write(path, content):
 SIZES, SITEMAP_PAGES, SITEMAP_PLACES = {}, [], []
 # (the API then answers 301 or 410); deploy.sh syncs this folder with --delete
 shutil.rmtree(f'{HERE}/bangalore', ignore_errors=True)
-UPDATED = NOW.strftime('%-d %b %Y')
+from page_state import PageState, UPD   # honest dates + 7-day index hold (20 Nov 2026)
+PS = PageState(HERE, TODAY)
+UPDATED = UPD   # each page's own date replaces this marker in write()
 VER = hashlib.sha1(open(f'{HERE}/assets/hf.css', 'rb').read() + open(f'{HERE}/assets/hf.js', 'rb').read() + open(f'{HERE}/assets/an.js', 'rb').read()).hexdigest()[:8] if os.path.exists(f'{HERE}/assets/hf.js') else '1'
 def lastmod(rs): return max((posted(r) for r in rs), default=NOW).strftime('%Y-%m-%d')
 
 # which pages exist (needed by footer and links before pages are written)
-AREA_PAGES = {a for a, rs in BY_AREA.items() if len(rs) >= 3}
+AREA_PAGES = {a for a, rs in BY_AREA.items() if PS.hold(f'/bangalore/{AREA[a]}/', len(rs) >= 3)}
 def hub_pt(h): return PLACES.get(h[2]) if h[2] else h[3]
 NEAR = {}
 for h in HUBS:
@@ -264,7 +269,7 @@ for h in HUBS:
     if not pt: continue
     near = sorted(((km(pt, (r['lat'], r['lng'])), r) for r in LIVE if r.get('lat') is not None), key=lambda x: x[0])
     NEAR[h[1]] = (h, pt, [(d, r) for d, r in near if d <= NEAR_KM])
-NEAR_PAGES = {s for s, (_, _, rs) in NEAR.items() if len(rs) >= 5}
+NEAR_PAGES = {s for s, (_, _, rs) in NEAR.items() if PS.hold(f'/bangalore/near/{s}/', len(rs) >= 5)}
 HF_CSS = open(f'{HERE}/assets/hf.css').read().replace('\n', '')
 exec(open(f'{HERE}/seo_layer.py').read())   # SEO layer 2 (20 Nov 2026): metro, office, college pages, rent report, guides
 
@@ -426,6 +431,7 @@ def place_page(r):
 </aside>
 </div>
 <a class="stickycta" href="#lock">🔒 {contact_label(r)} · from ₹499</a>
+{(lambda fq: f'<section class="sec"><h2>Questions about this place</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('listing', [r], loc or 'Bangalore', [], 'listing', None, {'area': loc or 'Bangalore'}))}
 <section class="sec"><h2>Similar places nearby</h2><div class="grid">{''.join(card(x) for x in sim)}</div>
 <p>{f'<a class="more" href="/bangalore/{AREA[loc]}/">All places in {esc(loc)} →</a>' if loc in AREA_PAGES else '<a class="more" href="/bangalore/">All places in Bangalore →</a>'}</p></section>
 </div></main>
@@ -469,29 +475,30 @@ def area_faqs(a, rs, s_):
     flats = [r for r in rs if r['kind'] == 'Whole flat for rent']
     fr = sorted(r['rent'] for r in flats if r.get('rent'))
     if len(rooms) >= 2:
-        out.append({'q': f'How much is the rent for a single room in {a}?', 'a': f'Right now, single rooms in shared flats in {a} cost {money(min(rooms))} to {money(max(rooms))} a month. The typical rent is {money(s_["median"])}. This comes from {len(rooms)} live places on HiFlatmate, updated {UPDATED}.'})
+        out.append({'id': 'area-room-rent', 'q': f'How much is the rent for a single room in {a}?', 'a': f'Right now, single rooms in shared flats in {a} cost {money(min(rooms))} to {money(max(rooms))} a month. The typical rent is {money(s_["median"])}. This comes from {len(rooms)} live places on HiFlatmate, updated {UPDATED}.'})
     if len(deps) >= 2:
-        out.append({'q': f'How much deposit do flatmates ask for in {a}?', 'a': f'Deposits in the current posts in {a} go from {money(deps[0])} to {money(deps[-1])}. The typical deposit is {money(s_["dep"])}. Ask the poster if it is refundable and what they may deduct.'})
+        out.append({'id': 'area-deposit', 'q': f'How much deposit do flatmates ask for in {a}?', 'a': f'Deposits in the current posts in {a} go from {money(deps[0])} to {money(deps[-1])}. The typical deposit is {money(s_["dep"])}. Ask the poster if it is refundable and what they may deduct.'})
     w = s_['women']
-    out.append({'q': f'Are there rooms for women in {a}?', 'a': (f'Yes. {w} of the {len(rs)} places in {a} ask for a woman flatmate right now.' if w else f'Right now no place in {a} asks only for women. Many places welcome anyone, and nearby areas have rooms for women.')})
+    out.append({'id': 'area-women', 'q': f'Are there rooms for women in {a}?', 'a': (f'Yes. {w} of the {len(rs)} places in {a} ask for a woman flatmate right now.' if w else f'Right now no place in {a} asks only for women. Many places welcome anyone, and nearby areas have rooms for women.')})
     if flats:
-        out.append({'q': f'Can I rent a whole flat in {a}?', 'a': f'Yes. {len(flats)} whole {"flat is" if len(flats) == 1 else "flats are"} listed in {a} right now' + (f', from {money(fr[0])} a month' if fr else '') + '. Whole flats suit friends who move in together, couples and families.'})
+        out.append({'id': 'area-whole-flat', 'q': f'Can I rent a whole flat in {a}?', 'a': f'Yes. {len(flats)} whole {"flat is" if len(flats) == 1 else "flats are"} listed in {a} right now' + (f', from {money(fr[0])} a month' if fr else '') + '. Whole flats suit friends who move in together, couples and families.'})
     m = Counter(r['metro'] for r in rs if r.get('metro')).most_common(1)
     if m:
-        out.append({'q': f'Which metro station is near {a}?', 'a': f'For most places in {a}, the nearest metro station is {m[0][0]}. Each place shows its own distance to the nearest station.'})
+        out.append({'id': 'area-metro', 'q': f'Which metro station is near {a}?', 'a': f'For most places in {a}, the nearest metro station is {m[0][0]}. Each place shows its own distance to the nearest station.'})
     hubs = hub_dists(a, 2)
     if hubs:
-        out.append({'q': f'How far is {a} from {hubs[0][1]}' + (f' and {hubs[1][1]}?' if len(hubs) > 1 else '?'), 'a': ' '.join(f'{hn} is about {d:.0f} km away in a straight line.' if d >= 1 else f'{hn} is under 1 km away.' for d, hn, hs in hubs) + ' Travel time depends on traffic.'})
+        out.append({'id': 'area-hub-distance', 'q': f'How far is {a} from {hubs[0][1]}' + (f' and {hubs[1][1]}?' if len(hubs) > 1 else '?'), 'a': ' '.join(f'{hn} is about {d:.0f} km away in a straight line.' if d >= 1 else f'{hn} is under 1 km away.' for d, hn, hs in hubs) + ' Travel time depends on traffic.'})
     near = nearby_areas(a, 4)
     if near:
-        out.append({'q': f'Which areas near {a} also have flatmates?', 'a': 'Nearby areas with places right now: ' + ', '.join(f'{o} ({len(BY_AREA[o])})' for d, o in near) + '.'})
-    out.append({'q': f'How do I find a flatmate in {a} without a broker?', 'a': f'Browse the {len(rs)} places above for free. Shortlist the ones you like, unlock the contact and talk to the poster directly. HiFlatmate charges no brokerage and leaves out posts that look like broker posts.'})
+        out.append({'id': 'area-nearby', 'q': f'Which areas near {a} also have flatmates?', 'a': 'Nearby areas with places right now: ' + ', '.join(f'{o} ({len(BY_AREA[o])})' for d, o in near) + '.'})
+    out.append({'id': 'area-no-broker', 'q': f'How do I find a flatmate in {a} without a broker?', 'a': f'Browse the {len(rs)} places above for free. Shortlist the ones you like, unlock the contact and talk to the poster directly. HiFlatmate charges no brokerage and leaves out posts that look like broker posts.'})
     return out
 
 for a in sorted(AREA_PAGES):
     rs = BY_AREA[a]; s = stats_for(rs); sl = AREA[a]; path = f'/bangalore/{sl}/'
     tx = TX['areas'].get(a, {})
-    indexable = len(rs) >= 3 and bool(tx.get('guide'))
+    indexable = bool(tx.get('guide'))   # the page exists only while it meets its threshold (or is held 7 days)
+    fem_ok = PS.hold(f'{path}female/', sum(r.get('for') == 'Female' for r in rs) >= 5)
     rng = f' Single rooms in shared flats cost {money(s["min"])} to {money(s["max"])} a month (typical {money(s["median"])}).' if s['median'] and s['rooms'] >= 2 else ''
     answer = f'HiFlatmate has {s["n"]} rooms, flats and PGs in {a}{" (" + ALSO[a] + ")" if a in ALSO else ""}, posted in the last 30 days.{rng}'
     title = f'Flats and Flatmates in {a}, Bangalore: {s["n"]} rooms{" from " + money(s["min"]) if s["min"] else ""} | HiFlatmate'
@@ -503,7 +510,7 @@ for a in sorted(AREA_PAGES):
     hub_line = ''.join(f'<a class="tile" href="/bangalore/near/{hs}/">{esc(hn)}<span>{d:.1f} km</span></a>' if hs in NEAR_PAGES else f'<div class="tile">{esc(hn)}<span>{d:.1f} km</span></div>' for d, hn, hs in hubs)
     guide = ''.join(f'<p>{esc(p)}</p>' for p in (tx.get('guide') or '').split('\n\n') if p.strip())
     fem = [r for r in rs if r.get('for') == 'Female']
-    sub = f'<a class="chip" href="{path}female/">For women <span>{len(fem)}</span></a>' if len(fem) >= 5 else ''
+    sub = f'<a class="chip" href="{path}female/">For women <span>{len(fem)}</span></a>' if fem_ok else ''
     body = f'''{head(title, desc, path, 'index,follow' if indexable else 'noindex,follow', f'/assets/og/{sl}.png', [ld])}
 {header()}
 <div class="gut">{cr}</div>
@@ -516,14 +523,14 @@ for a in sorted(AREA_PAGES):
 {area_listings(a, rs) or f'<section class="sec"><h2>Places in {esc(a)}, newest first</h2><div class="grid">' + ''.join(card(r, eager=i < 2) for i, r in enumerate(rs)) + '</div></section>'}
 {f'<section class="sec"><h2>Living in {esc(a)}</h2><div class="prose">{guide}</div></section>' if guide else ''}
 {f'<section class="sec"><h2>Getting to work from {esc(a)}</h2>{"<p class=prose>" + esc(commute) + "</p>" if commute else ""}<div class="tiles">{hub_line}</div><p class="note">Straight-line distances. Travel time depends on traffic.</p></section>' if hubs else ''}
-<section class="sec"><h2>Questions about {esc(a)}</h2>{faq_block(area_faqs(a, rs, s) + (tx.get("faqs") or []))}</section>
+<section class="sec"><h2>Questions about {esc(a)}</h2>{faq_block(page_faqs('area', rs, a, area_faqs(a, rs, s), 'areas', a, {'area': a}, tail=tx.get('faqs') or []))}</section>
 {f'<section class="sec"><h2>Areas near {esc(a)}</h2><div class="tiles">' + ''.join(f'<a class="tile" href="/bangalore/{AREA[o]}/">{esc(o)}<span>{len(BY_AREA[o])} · {d:.1f} km</span></a>' for d, o in near) + '</div></section>' if near else ''}
 {area_links(a)}
 </div></main>
 {footer()}'''
     write(path, body)
     if indexable: SITEMAP_PAGES.append((path, lastmod(rs)))
-    if len(fem) >= 5:
+    if fem_ok:
         fp = f'{path}female/'
         crf, ldf = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), (a, path), ('For women', fp)])
         sf = stats_for(fem)
@@ -531,7 +538,8 @@ for a in sorted(AREA_PAGES):
 {header()}<div class="gut">{crf}</div>
 <main class="page gut"><div class="wrap"><h1>Female flatmates in {esc(a)}, Bangalore</h1>
 <p class="answer">{len(fem)} places in {esc(a)} are for women, posted in the last 30 days.{" Single rooms typically cost " + money(sf["median"]) + " a month." if sf["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
-<section class="sec"><div class="grid">{''.join(card(r) for r in fem)}</div><p><a class="more" href="{path}">All places in {esc(a)} →</a></p></section></div></main>{footer()}'''
+<section class="sec"><div class="grid">{''.join(card(r) for r in fem)}</div><p><a class="more" href="{path}">All places in {esc(a)} →</a></p></section>
+{(lambda fq: f'<section class="sec"><h2>Questions about rooms for women in {esc(a)}</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('area-female', fem, a, [], 'areas', None, {'area': a}))}</div></main>{footer()}'''
         write(fp, bodyf)
         if indexable: SITEMAP_PAGES.append((fp, lastmod(fem)))
 
@@ -547,7 +555,7 @@ NEEDS = [
 NEED_PAGES = {}
 for sl, h1, noun, f, q in NEEDS:
     rs = [r for r in LIVE if f(r)]
-    if len(rs) < 10: continue
+    if not PS.hold(f'/bangalore/{sl}/', len(rs) >= 10): continue
     path = f'/bangalore/{sl}/'; NEED_PAGES[sl] = (h1, len(rs))
     s = stats_for(rs)
     cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), (h1.replace(' in Bangalore', ''), path)])
@@ -561,7 +569,7 @@ for sl, h1, noun, f, q in NEEDS:
 <p class="prose" style="margin-top:14px">{esc(NEED_TEXT.get(sl, ('', []))[0])}</p>
 <section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(rs[:PER_PAGE]))}</div>
 {pager(path, npg, 1)}<p><a class="more" href="/app/?{q}">Filter all {len(rs)} →</a></p></section>
-{('<section class="sec"><h2>Questions</h2>' + faq_block([{'q': a, 'a': b} for a, b in NEED_TEXT[sl][1]]) + '</section>') if sl in NEED_TEXT else ''}
+{(lambda fq: '<section class="sec"><h2>Questions</h2>' + faq_block(fq) + '</section>' if fq else '')(page_faqs('filter', rs, 'Bangalore', [{'q': a, 'a': b} for a, b in (NEED_TEXT.get(sl) or ('', []))[1]], 'filters', sl, {}))}
 </div></main>{footer()}'''
     write(path, body); SITEMAP_PAGES.append((path, lastmod(rs)))
 
@@ -604,7 +612,7 @@ body = f'''{head(f'Flats and Flatmates in Bangalore: {s["n"]} rooms, no brokerag
 <section class="sec"><h2>By need</h2><div class="tiles">{need_tiles}</div></section>
 <section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(LIVE[:20]))}</div>{pager('/bangalore/', extra_pages('/bangalore/', 'Flats and flatmates in Bangalore', f'All {s["n"]} rooms, flats and PGs in Bangalore, newest first.', 'All places in Bangalore', LIVE, 20, lambda r, e: card(r, eager=e), [('Home', '/'), ('Bangalore', '/bangalore/')]), 1)}<p><a class="more" href="/app/">Filter all {s["n"]} places →</a></p></section>
 {f'<section class="sec"><h2>Finding a room in Bangalore</h2><div class="prose"><p>{esc(city_tx["about"])}</p></div></section>' if city_tx.get('about') else ''}
-{f'<section class="sec"><h2>Questions</h2>{faq_block(city_tx.get("faqs"))}</section>' if city_tx.get('faqs') else ''}
+{(lambda fq: f'<section class="sec"><h2>Questions</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('city', LIVE, 'Bangalore', [], 'city', None, {}, tail=[] if FAQ.get('city') else (city_tx.get('faqs') or [])))}
 </div></main>{footer()}'''
 write('/bangalore/', body); SITEMAP_PAGES.append(('/bangalore/', lastmod(LIVE)))
 
@@ -703,7 +711,7 @@ write('/', landing); SITEMAP_PAGES.insert(0, ('/', lastmod(LIVE)))
 def simple(path, h1, title, desc, inner):
     cr, ld = crumbs([('Home', '/'), (h1, path)])
     write(path, f'''{head(title, desc, path, 'index,follow', '/assets/og/bangalore.png', [ld])}{header()}<div class="gut">{cr}</div>
-<main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1><div class="prose">{inner}</div></div></main>{footer()}''')
+<main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1><div class="prose">{inner}</div>{static_faqs(path)}</div></main>{footer()}''')
     SITEMAP_PAGES.append((path, TODAY.isoformat()))
 simple('/how-it-works/', 'How HiFlatmate works', 'How HiFlatmate works | HiFlatmate', 'Search rooms and flatmates in Bangalore for free. See photos, rent and move-in date. Unlock the contact from ₹499.',
        '''<p><b>1. Search for free.</b> Type your office, college or area. You see every matching place with photos, rent, deposit, move-in date, who lives there and the nearest metro. No login needed.</p>
@@ -741,7 +749,8 @@ def urlset(items):
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'<url><loc>{SITE}{p}</loc><lastmod>{m}</lastmod></url>\n' for p, m in items) + '</urlset>\n'
 for tp in ('/about/', '/contact/', '/pricing/'):
     if os.path.exists(f'{HERE}{tp}index.html'): SITEMAP_PAGES.append((tp, dt.date.fromtimestamp(os.path.getmtime(f'{HERE}{tp}index.html')).isoformat()))
-open(f'{HERE}/sitemap-pages.xml', 'w').write(urlset(SITEMAP_PAGES))
+open(f'{HERE}/sitemap-pages.xml', 'w').write(urlset([(p_, PS.lastmod(p_, m_)) for p_, m_ in SITEMAP_PAGES]))
+PS.save()
 open(f'{HERE}/sitemap-listings-bangalore.xml', 'w').write(urlset(SITEMAP_PLACES))
 open(f'{HERE}/sitemap.xml', 'w').write(f'''<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

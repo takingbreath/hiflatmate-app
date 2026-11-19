@@ -32,7 +32,7 @@ for m in METRO_ALL:
     if not t or t.get('status') != 'open' or not t.get('text'): continue
     pt = (m['lat'], m['lng']); nl = near_list(pt, 1.5)
     NP[slug(m['name']) + '-metro'] = {'type': 'metro', 'name': m['name'], 'pt': pt, 'near': nl, 'rad': 1.5, 'tx': t,
-                                     'state': 'index' if len(nl) >= METRO_MIN else 'thin'}
+                                     'state': 'index' if PS.hold(nurl(slug(m['name']) + '-metro'), len(nl) >= METRO_MIN) else 'thin'}
 def nearest_metro(pt):
     m = min(METRO_ALL, key=lambda m: km(pt, (m['lat'], m['lng'])))
     sl = slug(m['name']) + '-metro'
@@ -77,12 +77,12 @@ for c in cands:
     c['near'] = near_list(c['pt'], c['rad'])
 for c in sorted(cands, key=lambda c: (not c['dem'], not c['park'], c['src'] != 'r', -len(c['near']), c['slug'])):
     ids = {r['id'] for _, r in c['near']}
-    if len(ids) < OFFICE_MIN: c['state'] = 'thin'; continue
+    if not PS.hold(nurl(c['slug']), len(ids) >= OFFICE_MIN): c['state'] = 'thin'; continue
     best = None
     for sl, pt, s2, g in INDEXED:
         if g != c['group']: continue
         d_ = km(c['pt'], pt)
-        if d_ <= MERGE_KM and len(ids & s2) / len(ids) >= OVERLAP and (best is None or d_ < best[0]): best = (d_, sl)
+        if d_ <= MERGE_KM and len(ids & s2) / max(1, len(ids)) >= OVERLAP and (best is None or d_ < best[0]): best = (d_, sl)
     if best:
         c['state'] = 'child'; c['parent'] = best[1]; CHILDREN[best[1]].append(OTX.get(c['slug'], {}).get('name') or clean_name(c['n']))
         continue
@@ -104,11 +104,7 @@ for sl, x in NP.items():
     if x['type'] != 'metro' and _wc[x['where'].lower()] > 1: x['where'] += f' ({sl})'   # last resort, keeps titles unique
 def is_idx(sl): return sl in NEAR_PAGES or NP.get(sl, {}).get('state') == 'index'
 def p_url(sl): return nurl(sl)
-# work list for the text writers: pages that pass every rule but still need their own paragraph
-json.dump([{'slug': c['slug'], 'name': c['n'], 'label': c['label'], 'lat': c['pt'][0], 'lng': c['pt'][1], 'kind': c['group'],
-            'park': c['park'], 'area': area_of(c['pt']), 'places': len(c['near']), 'demand': c['dem'],
-            'offices_here': CHILDREN.get(c['slug'], [])} for c in cands if c['state'] == 'notext'],
-          open(f'{SEO_DIR}/office_texts_todo.json', 'w'), indent=1, ensure_ascii=False)
+
 
 # ---------- links used by area pages, the hub, the footer and the landing search ----------
 def area_links(a):
@@ -179,19 +175,51 @@ def area_listings(a, rs):
     out.append(f'<p class="note">The {word.lower()} comes from the post. Places that do not name one are under “Other places”.</p></section>')
     return ''.join(out)
 
+# ---------- FAQ blocks (content/faqs/*.json from the questions session; format in its README.md) ----------
+sys.path.insert(0, f'{HERE}/content/faqs')
+try:
+    import faq_rules as _fq
+    FAQ = _fq.load_faqs(f'{HERE}/content/faqs')
+except Exception as _e:
+    print('faqs: not loaded:', _e); _fq, FAQ = None, {}
+def page_faqs(page, rs, place, code_items, file=None, key=None, values=None, tail=()):
+    """code questions (with ids) + live-data rules + written items, then the area texts' own faqs; at most 12;
+    when too many, the last written items go first"""
+    code_items = [dict(c) for c in code_items]
+    if not _fq or not FAQ: return (code_items + list(tail))[:12]
+    try:
+        rules = _fq.rule_items(FAQ, page, rs, LIVE, place, TODAY, UPDATED, money) if rs else []
+        written = _fq.written_items(FAQ, file, key, {**(values or {}), 'name': (values or {}).get('name', place), 'updated': UPDATED}) if file else []
+    except Exception as _e:
+        print('faqs: error on', page, place, _e); return (code_items + list(tail))[:12]
+    for w in written: w['_w'] = 2
+    for r_ in rules: r_['_w'] = 1
+    items = _fq.merge(code_items, rules + written, limit=99) + [dict(t) for t in tail]   # tail = owner-approved area texts' faqs
+    seen, out = set(), []
+    for it in items:
+        k = it['q'].strip().lower()
+        if k not in seen: seen.add(k); out.append(it)
+    for lvl in (2, 1):   # over 12: drop the last written items, then the last live-data rules; code and owner texts stay
+        while len(out) > 12 and any(it.get('_w') == lvl for it in out):
+            out.pop(max(i for i, it in enumerate(out) if it.get('_w') == lvl))
+    return out[:12]
+def static_faqs(path):
+    fq = page_faqs(None, [], 'Bangalore', [], 'static', path, {}) if (FAQ.get('static') or {}).get('pages', {}).get(path) else []
+    return f'<section class="sec"><h2>Questions</h2>{faq_block(fq)}</section>' if fq else ''
+
 # ---------- page writers (phase B) ----------
 def _dist_txt(d_):
     return 'under 1 km' if d_ < 1 else f'{d_:.1f} km'
 def _faqs_near(name, rs, s_, extra):
     out = []
     kinds = Counter(KSHORT[r['kind']] for r in rs)
-    out.append({'q': f'How many rooms and PGs are near {name}?', 'a': f'{len(rs)} places are listed now: ' + ', '.join(f'{n} {k.lower()}{"s" if n > 1 else ""}' for k, n in kinds.most_common()) + f'. All were posted in the last 30 days. Updated {UPDATED}.'})
+    out.append({'id': 'near-count', 'q': f'How many rooms and PGs are near {name}?', 'a': f'{len(rs)} places are listed now: ' + ', '.join(f'{n} {k.lower()}{"s" if n > 1 else ""}' for k, n in kinds.most_common()) + f'. All were posted in the last 30 days. Updated {UPDATED}.'})
     rooms = sorted(r['rent'] for r in rs if r['kind'] == 'Room in shared flat' and r.get('rent'))
-    if len(rooms) >= 2: out.append({'q': f'How much does a room near {name} cost?', 'a': f'Single rooms in shared flats near {name} cost {money(rooms[0])} to {money(rooms[-1])} a month now. The typical rent is {money(s_["median"])}.'})
+    if len(rooms) >= 2: out.append({'id': 'near-room-rent', 'q': f'How much does a room near {name} cost?', 'a': f'Single rooms in shared flats near {name} cost {money(rooms[0])} to {money(rooms[-1])} a month now. The typical rent is {money(s_["median"])}.'})
     deps = sorted(r['depositAmt'] for r in rs if r.get('depositAmt'))
-    if len(deps) >= 2: out.append({'q': f'How much deposit do I pay near {name}?', 'a': f'Deposits in these posts go from {money(deps[0])} to {money(deps[-1])}. The typical deposit is {money(s_["dep"])}.'})
+    if len(deps) >= 2: out.append({'id': 'near-deposit', 'q': f'How much deposit do I pay near {name}?', 'a': f'Deposits in these posts go from {money(deps[0])} to {money(deps[-1])}. The typical deposit is {money(s_["dep"])}.'})
     w = s_['women']
-    out.append({'q': f'Are there rooms for women near {name}?', 'a': f'Yes. {w} of the {len(rs)} places ask for a woman flatmate.' if w else 'No place here asks only for women right now. Many places welcome anyone.'})
+    out.append({'id': 'near-women', 'q': f'Are there rooms for women near {name}?', 'a': f'Yes. {w} of the {len(rs)} places ask for a woman flatmate.' if w else 'No place here asks only for women right now. Many places welcome anyone.'})
     return out + extra
 
 def _best_areas(pt, rs):
@@ -221,8 +249,8 @@ def near_page(sl, x):
         extra_sec = (f'<section class="sec"><h2>Offices and colleges near {esc(name)} metro</h2><div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(s2)}">{esc(y.get("where") or y["name"])}<span>{d:.1f} km</span></a>' for d, s2, y in offs) + '</div></section>') if offs else ''
         others = sorted((km(pt, y['pt']), s2, y) for s2, y in NP.items() if y['type'] == 'metro' and s2 != sl and y['state'] == 'index')[:4]
         extra_sec += (f'<section class="sec"><h2>Other metro stations nearby</h2><div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(s2)}">{esc(y["name"])}<span>{d:.1f} km</span></a>' for d, s2, y in others) + '</div></section>') if others else ''
-        faq_x = [{'q': f'Which areas are near {name} metro station?', 'a': 'Places listed near this station are in ' + ', '.join(f'{a} ({n})' for d, a, n in best) + '.'}] if best else []
-        if line: faq_x.append({'q': f'Which metro line is {name} on?', 'a': f'{name} is on the {line} of Namma Metro.' + (f' It is an interchange with {t["interchange"]}.' if t.get('interchange') else '')})
+        faq_x = [{'id': 'metro-areas', 'q': f'Which areas are near {name} metro station?', 'a': 'Places listed near this station are in ' + ', '.join(f'{a} ({n})' for d, a, n in best) + '.'}] if best else []
+        if line: faq_x.append({'id': 'metro-line', 'q': f'Which metro line is {name} on?', 'a': f'{name} is on the {line} of Namma Metro.' + (f' It is an interchange with {t["interchange"]}.' if t.get('interchange') else '')})
     else:
         t = OTX.get(sl) or {}
         where = x['where']
@@ -240,8 +268,8 @@ def near_page(sl, x):
         others = sorted((km(pt, y['pt']), s2, y) for s2, y in NP.items() if y['type'] != 'metro' and s2 != sl and y['state'] == 'index' and km(pt, y['pt']) <= 3)[:6]
         others += [(km(pt, NEAR[h][1]), h, {'name': NEAR[h][0][0]}) for h in NEAR_PAGES if km(pt, NEAR[h][1]) <= 3]
         extra_sec = (f'<section class="sec"><h2>Other offices and colleges nearby</h2><div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(s2)}">{esc(y.get("where") or y["name"])}<span>{d:.1f} km</span></a>' for d, s2, y in sorted(others)[:8]) + '</div></section>') if others else ''
-        faq_x = [{'q': f'Which metro station is nearest to {name}?', 'a': f'{mn} metro station{" (" + mline + ")" if mline else ""} is about {md:.1f} km away in a straight line.'}]
-        if best: faq_x.append({'q': f'Which areas are good to live in near {name}?', 'a': 'Areas with places now, closest first: ' + ', '.join(f'{a} ({d:.1f} km, {n} {"place" if n == 1 else "places"})' for d, a, n in sorted(best)) + '. Travel time depends on traffic.'})
+        faq_x = [{'id': 'office-metro', 'q': f'Which metro station is nearest to {name}?', 'a': f'{mn} metro station{" (" + mline + ")" if mline else ""} is about {md:.1f} km away in a straight line.'}]
+        if best: faq_x.append({'id': 'office-areas', 'q': f'Which areas are good to live in near {name}?', 'a': 'Areas with places now, closest first: ' + ', '.join(f'{a} ({d:.1f} km, {n} {"place" if n == 1 else "places"})' for d, a, n in sorted(best)) + '. Travel time depends on traffic.'})
     if rs:
         rng = f' A single room in a shared flat typically costs {money(s_["median"])} a month.' if s_['median'] else (f' Rents start at {money(s_["any"])} a month.' if s_['any'] else '')
         answer = f'{len(rs)} rooms, flats and PGs are within {rad:g} km of {label}, posted in the last 30 days.{rng}'
@@ -266,7 +294,7 @@ def near_page(sl, x):
 {lst}
 {f'<section class="sec"><h2>{"Best areas near " + esc(short) if rs else "Nearest areas with places"}</h2><div class="tiles">{_area_tiles(best)}</div><p class="note">Straight-line distances. Travel time depends on traffic.</p></section>' if best else ''}
 {about}
-{f'<section class="sec"><h2>Questions about rooms near {esc(short)}</h2>{faq_block(_faqs_near(short, rs, s_, faq_x))}</section>' if rs else ''}
+{f'<section class="sec"><h2>Questions about rooms near {esc(short)}</h2>{faq_block(page_faqs(x["type"], rs, short, _faqs_near(short, rs, s_, faq_x), "near", x["type"], {"name": name}))}</section>' if rs else ''}
 {extra_sec}
 <p class="note"><a href="/bangalore/near/">All offices, colleges and metro stations</a> · <a href="/bangalore/rent-report/">Bangalore rent report</a></p>
 </div></main>{footer()}'''
@@ -344,6 +372,7 @@ def rent_report():
 <p>The median is the middle value: half of the places cost less, half cost more. We show a median only when an area has at least 3 values. The number in brackets is the number of single-room rents behind the median.</p>
 <p>Rent is the monthly amount in the post. Maintenance, electricity and food are usually extra. Deposits are for single rooms only. Small areas and new areas change fast, so check the date above.</p>
 </div></section>
+{static_faqs(path)}
 <p class="note"><a href="/bangalore/">All places in Bangalore</a> · <a href="/bangalore/near/">Rooms near offices and metro</a></p>
 </div></main>{footer()}'''
     write(path, body); SITEMAP_PAGES.append((path, lastmod(LIVE)))
@@ -440,7 +469,7 @@ def write_guides():
     for sl, m_, md in GUIDES:
         path = f'/guides/{sl}/'
         cr, ld = crumbs([('Home', '/'), ('Guides', '/guides/'), (m_['title'], path)])
-        upd = str(m_.get('updated') or TODAY.isoformat())[:10]
+        upd = min(str(m_.get('updated') or TODAY.isoformat())[:10], TODAY.isoformat())   # never a future date
         au = m_.get('author') or 'HiFlatmate'
         art = {'@context': 'https://schema.org', '@type': 'Article', 'headline': m_['title'][:110], 'description': m_.get('description') or '', 'dateModified': upd,
                'datePublished': str(m_.get('published') or upd)[:10], 'author': ({'@type': 'Organization', 'name': 'HiFlatmate', 'url': SITE + '/'} if str(au).strip().lower() in ('hiflatmate', 'hiflatmate team', 'the hiflatmate team')
@@ -454,13 +483,15 @@ def write_guides():
 <main class="page gut"><article class="wrap"><h1>{esc(m_['title'])}</h1><p class="updated">By {esc(au)} · Updated {esc(upd_h)}</p>
 <div class="prose guide">{md_html(md)}{_guide_extras(sl, m_)}</div>
 <p class="note"><a href="/guides/">All guides</a> · <a href="/bangalore/">Rooms and flats in Bangalore</a> · <a href="/bangalore/rent-report/">Rent report</a></p></article></main>{footer()}''')
+        PS.date[path] = upd   # a guide's date is its own "updated" field (a person edits it when the text changes)
         SITEMAP_PAGES.append((path, upd))
     cr, ld = crumbs([('Home', '/'), ('Guides', '/guides/')])
     write('/guides/', f'''{head('Guides to Renting a Room in Bangalore | HiFlatmate', f'{len(GUIDES)} guides on finding a room, flat or flatmate in Bangalore: areas, rent, deposits and safety.', '/guides/', 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Guides to renting in Bangalore</h1>
-<ul class="glist">{''.join(f'<li><a href="/guides/{sl}/"><b>{esc(m_["title"])}</b></a><span>{esc(m_.get("description") or "")}</span></li>' for sl, m_, md in GUIDES)}</ul></div></main>{footer()}''')
-    SITEMAP_PAGES.append(('/guides/', max(str(m_.get('updated') or TODAY.isoformat())[:10] for _, m_, _ in GUIDES)))
+<ul class="glist">{''.join(f'<li><a href="/guides/{sl}/"><b>{esc(m_["title"])}</b></a><span>{esc(m_.get("description") or "")}</span></li>' for sl, m_, md in GUIDES)}</ul>{static_faqs('/guides/')}</div></main>{footer()}''')
+    PS.date['/guides/'] = max(min(str(m_.get('updated') or TODAY.isoformat())[:10], TODAY.isoformat()) for _, m_, _ in GUIDES)
+    SITEMAP_PAGES.append(('/guides/', PS.date['/guides/']))
 
 # ---------- brand links for the Organization JSON-LD ----------
 BRAND = _j(f'{HERE}/content/brand.json', {})
@@ -471,6 +502,27 @@ _kf = f'{SEO_DIR}/indexnow_key.txt'
 if not os.path.exists(_kf): open(_kf, 'w').write(_secrets.token_hex(16))
 INDEXNOW_KEY = open(_kf).read().strip()
 
+def write_text_queue():
+    """content/seo/text_queue.json: pages that pass their data rules but have no checked text yet, so they stay noindex.
+    The monthly Claude task drafts texts for these; a person approves; then the text goes into the file named in "put"."""
+    q = []
+    for c in cands:
+        if c['state'] == 'notext':
+            q.append({'type': c['group'], 'path': nurl(c['slug']), 'slug': c['slug'], 'name': c['n'], 'label': c['label'], 'lat': c['pt'][0], 'lng': c['pt'][1],
+                      'area': area_of(c['pt']), 'places': len(c['near']), 'demand': c['dem'], 'offices_here': CHILDREN.get(c['slug'], []),
+                      'put': 'content/seo/office_texts.json {slug: {name, text, sources}}'})
+    for m in METRO_ALL:
+        t = MTX.get(m['name'])
+        n = len(near_list((m['lat'], m['lng']), 1.5))
+        if n >= METRO_MIN and not (t and t.get('status') == 'open' and t.get('text')):
+            q.append({'type': 'metro', 'path': nurl(slug(m['name']) + '-metro'), 'name': m['name'], 'lat': m['lat'], 'lng': m['lng'], 'places': n,
+                      'put': 'content/seo/metro_texts.json {name: {line, lines, interchange, opened, status, road, nearby, text, sources}}'})
+    for a in sorted(AREA_PAGES):
+        if not (TX['areas'].get(a) or {}).get('guide'):
+            q.append({'type': 'area', 'path': f'/bangalore/{AREA[a]}/', 'name': a, 'places': len(BY_AREA[a]),
+                      'put': 'content/area_texts.json areas.{name}: {guide, commute, faqs}'})
+    json.dump({'built': NOW.strftime('%Y-%m-%d %H:%M IST'), 'rule': 'each page here passes its data rule but has no checked text, so it is noindex',
+               'items': q}, open(f'{SEO_DIR}/text_queue.json', 'w'), indent=1, ensure_ascii=False)
 def seo_write():
     for sl, x in NP.items(): near_page(sl, x)
     near_index(); rent_report(); write_guides()
@@ -480,5 +532,7 @@ def seo_write():
         if c['state'] == 'child':
             lines += [f'redir /bangalore/near/{c["slug"]}/ /bangalore/near/{c["parent"]}/ 301', f'redir /bangalore/near/{c["slug"]} /bangalore/near/{c["parent"]}/ 301']
     open(f'{HERE}/server/near_redirects.caddy', 'w').write('\n'.join(lines) + '\n')
+    write_text_queue()
+    json.dump(sorted({o['label'] for o in RESEARCH if o.get('label')}), open(f'{HERE}/server/seo_allow.json', 'w'), ensure_ascii=False)   # for hfapi/seo_check.py
     st_ = Counter((x['type'], x['state']) for x in NP.values())
     print('seo layer 2:', dict(st_), '| folded', sum(1 for c in cands if c['state'] == 'child'), '| guides', len(GUIDES), '| sameAs', len(SAME_AS))

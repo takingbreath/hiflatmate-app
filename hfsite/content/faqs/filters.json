@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "note": "Written questions for the city filter pages /bangalore/<slug>/. Added after the NEED_TEXT questions in build_site.py; items with 'replaces' take the place of the NEED_TEXT question with that id (NEED_TEXT ids: <slug>-1, <slug>-2, <slug>-3 in their current order). Live-data questions come from rules.json (pages: filter).",
+  "pages": {
+    "female": [
+      {
+        "id": "female-pg-or-flat",
+        "q": "Is a PG or a shared flat better for a woman new to Bangalore?",
+        "a": "A women's PG gives you food, cleaning, a warden and fixed entry times, which many women like for the first months. A room in a flat with other women gives more space and freedom, and you choose your flatmates. Visit both kinds in the same week and compare the rules, the deposit and the walk from the bus stop or metro at night.",
+        "link": {"href": "/guides/pg-or-shared-flat-bangalore/", "text": "PG or shared flat: costs and trade-offs"}
+      },
+      {
+        "id": "female-check",
+        "q": "What should I ask before I take a room in a flat with women?",
+        "a": "Ask who lives there now and what they do, who else has a key, what the rules are for guests and for coming home late, and how the bills are split. Ask to see the agreement and the deposit terms. Meet the flatmates in person before you pay.",
+        "link": {"href": "/guides/women-flatmate-safety-bangalore/", "text": "Safety guide for women looking for flatmates"}
+      },
+      {
+        "id": "female-male-flatmate",
+        "q": "Can I share a flat with a male flatmate in Bangalore?",
+        "a": "Yes, many shared flats are mixed, and posts marked for anyone welcome both. Some owners and gated societies do not allow mixed flats, so ask the poster whether the owner and the society agree before you move in."
+      }
+    ],
+    "male": [
+      {
+        "id": "male-bachelor",
+        "q": "Do owners in Bangalore rent to bachelors?",
+        "a": "Many do, but some owners and societies prefer families. A room in a shared flat avoids most of this, because the flat is already rented and the flatmates choose the next person. When you rent a whole flat, ask early whether the owner accepts bachelors so you do not lose time."
+      },
+      {
+        "id": "male-food-rules",
+        "q": "Can I cook non-veg or drink in a shared flat?",
+        "a": "It depends on the flat. Each place on this page lists the food and lifestyle rules the poster wrote, such as veg only, non-veg OK, no smoking or drinks OK. Ask about the rules before you visit so both sides save time."
+      }
+    ],
+    "rooms": [
+      {
+        "id": "rooms-what-is",
+        "q": "What is a room in a shared flat?",
+        "a": "You rent one bedroom in a flat where other people already live, and you share the kitchen and the living room. The flat is usually a 2BHK or 3BHK, and each flatmate pays a share of the rent and the bills. It is the most common way for single working people in Bangalore to rent."
+      },
+      {
+        "id": "rooms-private-vs-sharing",
+        "q": "Is a private room better than twin sharing?",
+        "a": "A private room gives you your own space and costs more. Twin or triple sharing, common in PGs, costs less but you share the room with others. The places on this page are mostly private rooms in shared flats; each place says what you get."
+      },
+      {
+        "id": "rooms-documents",
+        "q": "What documents do I need to rent a room?",
+        "a": "Usually an ID with your photo and address, such as an Aadhaar card, and often an office ID or offer letter. Some owners and societies ask for police verification. Do not send copies of your ID before you have seen the place and met the people."
+      }
+    ],
+    "whole-flats": [
+      {
+        "id": "flats-brokerage",
+        "q": "How do I rent a whole flat in Bangalore without paying brokerage?",
+        "a": "Contact the owner or the current tenant directly. On HiFlatmate you see each flat's rent, deposit and move-in date for free, and you talk to the person who posted it. Many flats in big societies also go through the society's own groups, so ask friends who live there.",
+        "link": {"href": "/guides/find-flatmates-bangalore-without-broker/", "text": "How to find flatmates in Bangalore without a broker"}
+      },
+      {
+        "id": "flats-lock-in",
+        "q": "What is a lock-in period in a rent agreement?",
+        "a": "It is the time during which you cannot leave without paying a penalty, often a part of the deposit or the rent for the remaining months. Many leases run for 11 months. Read the lock-in and the notice period before you sign, and ask for them to be shown clearly in the agreement."
+      }
+    ],
+    "under-15000": [
+      {
+        "id": "cheap-under-10k",
+        "q": "Can I find a room in Bangalore for under ₹10,000?",
+        "a": "It is possible but rare in shared flats near the big tech parks. Rooms under ₹10,000 are more often twin-sharing PG beds or rooms in areas further from the tech parks. Count the commute cost too, because a cheap room far away can cost more in travel time and fares."
+      },
+      {
+        "id": "cheap-areas",
+        "q": "Which areas in Bangalore have cheaper rooms?",
+        "a": "The area buttons on this page show where most rooms under ₹15,000 are right now. The rent report lists the typical single-room rent in every area, so you can compare areas side by side.",
+        "link": {"href": "/bangalore/rent-report/", "text": "Bangalore rent report"}
+      }
+    ],
+    "pg": [
+      {
+        "id": "pg-included",
+        "q": "What does a PG in Bangalore usually include?",
+        "a": "Most PGs include the bed, cleaning of the room and some meals, and many include Wi-Fi and laundry. Electricity, extra meals and AC are often charged extra. Ask for a list of what the monthly price covers before you pay.",
+        "link": {"href": "/guides/pg-or-shared-flat-bangalore/", "text": "PG or shared flat: costs and trade-offs"}
+      },
+      {
+        "id": "pg-check-food",
+        "q": "How do I check a PG before I join?",
+        "a": "Visit at meal time and ask to eat there once. Talk to a resident, not only the manager, about the food, the water and the notice period. Get the deposit refund terms in writing."
+      }
+    ]
+  }
+}

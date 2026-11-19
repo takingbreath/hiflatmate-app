@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "note": "Written questions for every place page. Keep them short: the place page's own facts come first. {area} = the place's area name.",
+  "faqs": [
+    {
+      "id": "listing-contact",
+      "q": "How do I contact the person who posted this place?",
+      "a": "Unlock the contact for ₹499 for this place for 30 days, or for ₹699 for all places for 3 months. You then get the original post and the poster's contact, and you talk to them directly. HiFlatmate charges no brokerage.",
+      "link": {
+        "href": "/pricing/",
+        "text": "Pricing"
+      }
+    },
+    {
+      "id": "listing-still-free",
+      "q": "Is this place still available?",
+      "a": "It was posted in the last 30 days and is not marked as taken. Ask the poster first whether it is still free, then plan the visit."
+    },
+    {
+      "id": "listing-before-pay",
+      "q": "What should I check before I pay for this place?",
+      "a": "Visit the place and meet the people who live there. Ask for the rent, the deposit, the notice period and the extra costs in writing. Never pay token money before the visit.",
+      "link": {
+        "href": "/safety/",
+        "text": "Safety tips"
+      }
+    }
+  ]
+}

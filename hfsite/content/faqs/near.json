@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "note": "Written questions for /bangalore/near/<slug>/ pages, by page type. {name} = station, office or college short name. Added after _faqs_near() and faq_x. Live-data questions come from rules.json (pages: metro, office, college).",
+  "pages": {
+    "metro": [
+      {
+        "id": "metro-walk",
+        "q": "How close to {name} metro should I live?",
+        "a": "Within about 1 km, most people walk to the station in 10 to 15 minutes. Further out, check the route to the station at office time, because an auto or bus ride in traffic can take longer than the distance suggests. Each place on this page shows its distance to the station."
+      },
+      {
+        "id": "metro-pg",
+        "q": "Is there a PG near {name} metro station?",
+        "a": "PGs and co-living places that are posted near this station show up in the list on this page together with rooms in shared flats. If none is listed today, open the areas near the station, or set a larger distance in the search."
+      }
+    ],
+    "office": [
+      {
+        "id": "office-commute",
+        "q": "How long is the commute to {name}?",
+        "a": "It depends more on traffic than on distance. A place 3 km away can take 30 minutes at peak hours on a busy road, while a place near a metro line can be faster. Check the route on a map at your real office time before you pay a deposit."
+      },
+      {
+        "id": "office-pg-or-flat",
+        "q": "Should I take a PG or a shared flat near {name}?",
+        "a": "A PG near the office is quick to move into and needs a small deposit, which helps in your first weeks. A room in a shared flat near the office usually gives more space and privacy, but needs a larger deposit. Many people start in a PG and move to a flat once they know the area.",
+        "link": {
+          "href": "/guides/pg-or-shared-flat-bangalore/",
+          "text": "PG or shared flat: costs and trade-offs"
+        }
+      },
+      {
+        "id": "office-colleagues",
+        "q": "Can I find colleagues to share a flat near {name}?",
+        "a": "Yes. Some posts near big offices come from people who work there and want a flatmate. You can also team up with a colleague to rent a whole 2BHK or 3BHK together, then look for the last flatmate."
+      }
+    ],
+    "college": [
+      {
+        "id": "college-pg-hostel",
+        "q": "Where do students of {name} usually stay?",
+        "a": "Many first-year students use the college hostel or a PG close to the campus. Senior students often move to a room in a shared flat nearby for more space and freedom. Check the college's own hostel rules and dates first."
+      },
+      {
+        "id": "college-parents",
+        "q": "What should students check before renting near {name}?",
+        "a": "Check the walk or ride to the campus, the deposit, the notice period and whether the owner accepts students. Ask whether a parent's or guardian's ID is needed for the agreement. Never pay before you see the place."
+      }
+    ]
+  }
+}
