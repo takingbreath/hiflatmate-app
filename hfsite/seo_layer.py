@@ -194,6 +194,130 @@ def page_faqs(page, rs, place, code_items, file=None, key=None, values=None, tai
         return _fq.select(code_items, rules, written, tail, FAQ, limit=limit)
     except Exception as _e:
         print('faqs: error on', page, place, _e); return (code_items + list(tail))[:16]
+# ---------- one page per question (content/questions/<slug>.md, written by the questions session; owner yes 20 Nov) ----------
+QDIR = os.environ.get('HF_QUESTIONS_DIR') or f'{HERE}/content/questions'   # the env var is for tests only
+KIND_Q = {'room': 'Room in shared flat', 'flat': 'Whole flat for rent', 'pg': 'PG / co-living'}
+def _num_(v):
+    try: return int(str(v).replace(',', '').replace('₹', '').strip())
+    except Exception: return None
+def question_list():
+    out = []
+    if not os.path.isdir(QDIR): return out
+    for fn in sorted(os.listdir(QDIR)):
+        if not fn.endswith('.md'): continue
+        sl = fn[:-3]
+        if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', sl): print('questions: bad file name', fn); continue
+        meta, md = _fm(open(os.path.join(QDIR, fn)).read())
+        if str(meta.get('status', '')).lower() != 'ready' or not meta.get('q'): continue
+        out.append((sl, meta, md))
+    return out
+QUESTIONS = []   # filled in question_pages(): the front-matter reader (_fm) is defined further down
+Q_BUILT = {}   # slug -> (q, indexable, updated)
+def q_places(m_):
+    """the question's listing filter: (places nearest/newest first as (km or None, row), place name, app query, near point)"""
+    pt = None; place = 'Bangalore'; qs_ = []
+    if m_.get('near') and (m_['near'] in NP or m_['near'] in NEAR):
+        x = NP.get(m_['near'])
+        if x: pt, items, place = x['pt'], list(x['near']), (x['name'] + ' metro' if x['type'] == 'metro' else x['name'])
+        else: h_, pt, near_ = NEAR[m_['near']]; items, place = list(near_), h_[0]
+        qs_.append(f'near={qs(place)}&lat={pt[0]}&lng={pt[1]}')
+    elif m_.get('area'):
+        items = [(None, r) for r in LIVE if r.get('loc') == m_['area']]; place = m_['area']; qs_.append(f'area={qs(place)}')
+    else:
+        items = [(None, r) for r in LIVE]
+    f_ = m_.get('for') if m_.get('for') in ('Female', 'Male') else None
+    k_ = KIND_Q.get(str(m_.get('kind') or '').lower())
+    mx, mn = _num_(m_.get('max_rent')), _num_(m_.get('min_rent'))
+    if f_: items = [x for x in items if x[1].get('for') == f_]; qs_.append(f'for={f_}')
+    if k_: items = [x for x in items if x[1]['kind'] == k_]; qs_.append('kind=' + str(m_['kind']).lower())
+    if mx: items = [x for x in items if x[1].get('rent') and x[1]['rent'] <= mx]; qs_.append(f'max={mx}')
+    if mn: items = [x for x in items if x[1].get('rent') and x[1]['rent'] >= mn]
+    return items, place, '&'.join(qs_), pt
+def _fill_blocks(md, m, extra):
+    """placeholders per block: a block with a placeholder that has no value is left out"""
+    out = []
+    for blk in re.split(r'\n\s*\n', md):
+        b2 = _fq._fill(blk, m, money, extra) if _fq else blk
+        if re.search(r'\{\w+\}', b2): continue
+        out.append(b2)
+    return '\n\n'.join(out)
+def question_pages():
+    QUESTIONS[:] = question_list()
+    org_ = {'@type': 'Organization', 'name': 'HiFlatmate', 'url': SITE + '/'}
+    for sl, m_, md in QUESTIONS:
+        path = f'/bangalore/questions/{sl}/'
+        items, place, appq, pt = q_places(m_)
+        rs = [r for _, r in items]
+        m = _fq.metrics(rs, LIVE, TODAY, UPDATED, None) if _fq and rs else {}
+        nearq = bool(m_.get('near'))
+        extra = {'place': place, 'updated': UPDATED, 'at_place': ('near ' if nearq else 'in ') + place, 'At_place': ('Near ' if nearq else 'In ') + place}
+        md2 = _fill_blocks(md, m, extra)
+        md2 = re.sub(r'^\s*#\s+' + re.escape(str(m_['q']).strip()) + r'\s*\n', '', md2, count=1, flags=re.I)
+        paras = [b for b in re.split(r'\n\s*\n', md2.strip()) if b.strip()]
+        lead = paras[0] if paras and not paras[0].lstrip().startswith(('#', '|', '-', '1.')) else ''
+        rest = '\n\n'.join(paras[1:] if lead else paras)
+        box = ''
+        rid = m_.get('rule')
+        rule = next((r for r in ((FAQ.get('rules') or {}).get('rules') or []) if r.get('id') == rid), None) if rid and _fq else None
+        if rule and m and _fq._ok(rule.get('needs'), m):
+            a = _fq._fill(rule['a'], m, money, extra)
+            for p_ in rule.get('parts', []):
+                if _fq._ok(p_.get('needs'), m): a += ' ' + _fq._fill(p_['a'], m, money, extra)
+            if not re.search(r'\{\w+\}', a):
+                box = f'<section class="sec numbers"><h2>In numbers, today</h2><p class="prose">{esc(a)}</p></section>'
+        words = len(re.sub(r'<[^>]+>', ' ', md_html(md2) + box).split())
+        filtered = bool(appq) or bool(m_.get('for') or m_.get('kind') or m_.get('max_rent') or m_.get('min_rent'))
+        idx = words >= 120 and (rs or not filtered)
+        upd = min(str(m_.get('updated') or TODAY.isoformat())[:10], TODAY.isoformat())
+        Q_BUILT[sl] = (str(m_['q']), idx, upd)
+        cards = ''.join(card(r, (place, d) if d is not None else None, eager=False) for d, r in items[:9])
+        app = '/app/?' + appq if appq else '/app/'
+        lst = (f'<section class="sec"><h2>Places that match, now</h2><div class="grid">{cards}</div>'
+               f'<p><a class="more" href="{esc(app)}">See all {len(rs)} {"place" if len(rs) == 1 else "places"} with this filter →</a></p></section>') if rs else \
+              f'<section class="sec"><h2>Places that match, now</h2><p class="prose">No live place matches this right now. New places come in every day.</p></section>'
+        alert_app = app + ('&' if '?' in app else '?') + 'alert=1'
+        alert = (f'<section class="sec alertbox"><h2>Get new places by email</h2><p class="prose">We email you once a day when a new place matches'
+                 f'{(" " + esc(place)) if place != "Bangalore" else ""}. Free, and you can stop it with one click.</p>'
+                 f'<a class="btn pri" href="/login/?next={qs(alert_app)}" data-alert="{esc(alert_app)}">🔔 Email me new places</a></section>')
+        built_q = {s2 for s2, _, _ in QUESTIONS}
+        rel = [x for x in (m_.get('related') if isinstance(m_.get('related'), list) else []) if x in built_q and x != sl][:5]
+        rel_html = ('<section class="sec"><h2>Related questions</h2><ul class="qlinks">' + ''.join(f'<li><a href="/bangalore/questions/{x}/">{esc(next((q2 for s2, mm, _ in QUESTIONS if s2 == x for q2 in [mm["q"]]), x))}</a></li>' for x in rel) + '</ul></section>') if rel else ''
+        lk = [x for x in (m_.get('links') if isinstance(m_.get('links'), list) else []) if str(x).startswith('/')]
+        lk_html = ('<section class="sec"><h2>Read next</h2><ul class="qlinks">' + ''.join(f'<li><a href="{esc(x)}">{esc(_link_name(x))}</a></li>' for x in lk) + '</ul></section>') if lk else ''
+        src = [u for u in (m_.get('sources') if isinstance(m_.get('sources'), list) else []) if str(u).startswith('http')]
+        src_html = ('<h2 id="sources">Sources</h2><ol class="srcs">' + ''.join(f'<li><a href="{esc(u)}" rel="noopener nofollow" target="_blank">{esc(urllib.parse.urlparse(u).netloc.replace("www.", ""))}</a></li>' for u in src) + '</ol>') if src else ''
+        au = m_.get('author') or 'HiFlatmate'
+        cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), ('Questions', '/bangalore/questions/'), (str(m_['q']), path)])
+        art = {'@context': 'https://schema.org', '@type': 'Article', 'headline': str(m_['q'])[:110], 'description': m_.get('description') or '', 'dateModified': upd,
+               'author': ({'@type': 'Organization', 'name': 'HiFlatmate', 'url': SITE + '/'} if str(au).strip().lower() in ('hiflatmate', 'hiflatmate team')
+                          else {'@type': 'Person', 'name': str(au).split(',')[0].strip(), **({'worksFor': org_} if 'hiflatmate' in str(au).lower() else {})}),
+               'publisher': org_, 'mainEntityOfPage': SITE + path, 'inLanguage': 'en-IN'}
+        title = (m_.get('title') or str(m_['q']))[:70] + ' | HiFlatmate'
+        desc = m_.get('description') or re.sub(r'\s+', ' ', re.sub(r'[*_`\[\]]|\(.*?\)', '', lead))[:155]
+        write(path, f'''{head(title, desc, path, 'index,follow' if idx else 'noindex,follow', '/assets/og/bangalore.png', [ld, art])}
+{header()}<div class="gut">{cr}</div>
+<main class="page gut" data-question="{sl}"><article class="wrap"><h1>{esc(m_['q'])}</h1>
+{('<div class="answer">' + md_html(lead) + '</div>') if lead else ''}<p class="updated">By {esc(str(au).split(',')[0])} · Updated {UPDATED}</p>
+{box}
+<div class="prose guide">{md_html(rest)}</div>
+{lst}
+{alert}
+{rel_html}{lk_html}
+<div class="prose guide">{src_html}</div>
+<p class="note"><a href="/bangalore/questions/">All questions</a> · <a href="/bangalore/">All places in Bangalore</a> · <a href="/bangalore/rent-report/">Rent report</a></p>
+</article></main>{footer()}''')
+        if idx: SITEMAP_PAGES.append((path, lastmod(rs) if rs else TODAY.isoformat()))
+def _link_name(u):
+    u0 = u.split('#')[0]
+    g = next((m_['title'] for sl, m_, _ in GUIDES if u0 == f'/guides/{sl}/'), None)
+    if g: return g
+    a = next((a for a, sl in AREA.items() if u0 == f'/bangalore/{sl}/'), None)
+    if a: return f'Flats and flatmates in {a}'
+    n = re.fullmatch(r'/bangalore/near/([^/]+)/', u0)
+    if n and n.group(1) in NP: return 'Rooms near ' + NP[n.group(1)].get('where', NP[n.group(1)]['name'])
+    if n and n.group(1) in NEAR: return 'Rooms near ' + NEAR[n.group(1)][0][0]
+    return {'/bangalore/rent-report/': 'Bangalore rent report', '/bangalore/': 'All places in Bangalore', '/pricing/': 'Pricing', '/safety/': 'Safety tips',
+            '/bangalore/questions/': 'All questions'}.get(u0, u0.strip('/').split('/')[-1].replace('-', ' ').capitalize())
 def questions_page():
     """/bangalore/questions/: every written city question and every city live-data rule, no 16 cap (questions session v2)"""
     if not FAQ.get('city'): return
@@ -205,7 +329,8 @@ def questions_page():
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Renting in Bangalore: questions and answers</h1>
 <p class="answer">Answers to the questions people ask most before they rent a room or a flat in Bangalore. Rent and deposit answers come from live posts on HiFlatmate.</p><p class="updated">Updated {UPDATED}</p>
-<section class="sec">{faq_block(fq)}</section>
+{('<section class="sec"><h2>Questions with their own page</h2><ul class="glist">' + ''.join(f'<li><a href="/bangalore/questions/{s2}/"><b>{esc(q2)}</b></a></li>' for s2, (q2, i2, u2) in sorted(Q_BUILT.items(), key=lambda y: (y[1][2], y[0]), reverse=True)) + '</ul></section>') if Q_BUILT else ''}
+<section class="sec">{('<h2>Quick answers</h2>' if Q_BUILT else '') + faq_block(fq)}</section>
 <p class="note"><a href="/bangalore/">All places in Bangalore</a> · <a href="/bangalore/rent-report/">Rent report</a> · <a href="/guides/">Guides</a></p>
 </div></main>{footer()}'''
     write(path, body); SITEMAP_PAGES.append((path, lastmod(LIVE)))
@@ -218,12 +343,14 @@ def faq_link_sweep():
         fp = os.path.join(HERE, path.strip('/'), 'index.html') if path.endswith('/') else os.path.join(HERE, path.strip('/'))
         if not fp.endswith('.html') or not os.path.exists(fp): continue
         h = open(fp).read()
-        if '<div class="faq">' not in h: continue
+        if '<div class="faq">' not in h and 'class="qlinks"' not in h: continue
         def fix(m_):
             nonlocal dropped
             if exists(m_.group(1)): return m_.group(0)
             dropped += 1; return ''
         h2 = re.sub(r' <a href="(/[^"]*)">[^<]*</a>(?=</p></details>)', fix, h)
+        h2 = re.sub(r'<li><a href="(/[^"]*)">[^<]*</a></li>', lambda m_: m_.group(0) if exists(m_.group(1)) else (fix(m_) and ''), h2) if 'class="qlinks"' in h2 else h2
+        h2 = re.sub(r'<section class="sec"><h2>[^<]*</h2><ul class="qlinks"></ul></section>', '', h2)   # a list that lost all its links
         if h2 != h: open(fp, 'w').write(h2)
     if dropped: print('faqs: links dropped (target not built):', dropped)
 def static_faqs(path):
@@ -548,7 +675,7 @@ def write_text_queue():
                'items': q}, open(f'{SEO_DIR}/text_queue.json', 'w'), indent=1, ensure_ascii=False)
 def seo_write():
     for sl, x in NP.items(): near_page(sl, x)
-    near_index(); rent_report(); write_guides(); questions_page()
+    near_index(); rent_report(); write_guides(); question_pages(); questions_page()
     open(f'{HERE}/{INDEXNOW_KEY}.txt', 'w').write(INDEXNOW_KEY)
     lines = ['# made by build_site.py (seo_layer.py): offices folded into a parent near page. Do not edit by hand.']
     for c in sorted(cands, key=lambda c: c['slug']):

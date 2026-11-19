@@ -28,6 +28,7 @@
     const a = $('#acct');
     if (ME && a) { a.textContent = 'Account'; a.href = '/app/?acct=1'; }
     $$('.ini[data-p]').forEach(el => { const p = el.dataset.p; if (!p) return; const im = new Image(); im.alt = ''; im.onload = () => { el.textContent = ''; el.appendChild(im); }; im.src = '/api/avatar/' + encodeURIComponent(p); });
+    if (ME) $$('a[data-alert]').forEach(x => { x.href = x.dataset.alert; });   // question pages: logged in = straight to the alert sheet
     document.dispatchEvent(new CustomEvent('hf:me'));
   }).catch(() => {});
 

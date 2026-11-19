@@ -10,6 +10,9 @@
     if (p.indexOf('/app/') === 0) return 'app';
     if (p.indexOf('/login/') === 0) return 'login';
     if (p.indexOf('/pricing/') === 0) return 'pricing';
+    if (/^\/bangalore\/questions\/[^/]+\//.test(p)) return 'question';
+    if (/^\/bangalore\/questions\/$/.test(p)) return 'question_hub';
+    if (/^\/guides\//.test(p)) return 'guide';
     if (/^\/bangalore\/[^/]+\/r\//.test(p)) return 'place';
     if (/^\/bangalore\/(page\/\d+\/)?$/.test(p)) return 'city';
     if (/^\/bangalore\//.test(p)) return 'area';
@@ -81,11 +84,16 @@
   function later() { setTimeout(function () { (window.requestIdleCallback || function (f) { setTimeout(f, 1); })(start, { timeout: 4000 }); }, 5000); }
   if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
 
+  // One page per question: say which question was read (page_type "question" rides on every event).
+  if (base.page_type === 'question') { var qm = location.pathname.match(/^\/bangalore\/questions\/([^/]+)\//); if (qm) window.hfTrack('question_view', { question: qm[1] }); }
+
   // Clicks that matter on every page.
   document.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target : null; if (!t) return;
     var a = t.closest('[data-wa]');
     if (a) { window.hfTrack('generate_lead', { method: 'whatsapp_help', page: location.pathname }); return; }
+    var al = t.closest('[data-alert]');
+    if (al) { window.hfTrack('alert_signup_click', { from: location.pathname }); return; }
     var c = t.closest('[data-contact]');
     if (c) { window.hfTrack('contact_click', { item_id: c.getAttribute('data-contact') }); return; }
     var l = t.closest('a[href]');

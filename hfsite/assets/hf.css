@@ -401,3 +401,10 @@ input[type=search]::-webkit-search-cancel-button{-webkit-appearance:none;display
 .guide h2{margin:28px 0 10px;font-size:22px}.guide h3,.guide h4{margin:20px 0 8px;font-size:18px}
 .guide blockquote{margin:16px 0;padding:4px 16px;border-left:3px solid var(--line);color:#4a5070}
 .guide hr{border:0;border-top:2px dashed var(--line);margin:28px 0}
+/* question pages (20 Nov 2026) */
+.numbers{background:var(--soft,#f6f7fb);border-radius:18px;padding:18px 20px;margin-top:18px}
+.numbers h2{margin-top:0;font-size:18px}
+.alertbox{border:2px solid var(--line);border-radius:18px;padding:18px 20px}
+.alertbox h2{margin-top:0;font-size:18px}
+.qlinks{padding-left:18px;line-height:1.8}
+.answer p{margin:0}
