@@ -15,7 +15,15 @@ E = lambda k, d='': ENV.get(k) or os.environ.get(k) or d
 SITE = os.environ.get('HF_SITE', 'https://hiflatmate.com')
 DB = f'{BASE}/data/hiflatmate.db'
 LOCKED = f'{BASE}/data/locked.json'
-PLANS = {'one': {'amount': 49900, 'days': 30, 'label': 'Unlock this place'}, 'month': {'amount': 69900, 'days': 90, 'label': 'All places for 3 months'}}
+PLANS = {'one': {'amount': 49900, 'days': 30, 'label': 'Unlock this place'}, 'month': {'amount': 69900, 'days': 90, 'label': 'All places for 3 months'},
+         # upsell ladder (sales plan, 20 Nov 2026): offers_for() decides who may buy each of these
+         'one_x': {'amount': 24900, 'days': 30, 'label': 'Unlock this place (24-hour price)'},
+         'month_x': {'amount': 44900, 'days': 90, 'label': 'All places for 3 months (24-hour price)'},
+         'up_all': {'amount': 20000, 'days': 90, 'label': 'Upgrade to all places for 3 months'},
+         'concierge': {'amount': 249900, 'days': 90, 'label': 'We find it for you, plus all places for 3 months'},
+         'up_concierge': {'amount': 179900, 'days': 90, 'label': 'We find it for you'}}
+SINGLE = {'one', 'one_x'}           # plans that unlock one place; every other plan unlocks all places
+CONCIERGE = {'concierge', 'up_concierge'}
 COOKIE = 'hf_s'
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -38,6 +46,10 @@ with closing(db()) as c:
     CREATE TABLE IF NOT EXISTS geocache(q TEXT PRIMARY KEY, lat REAL, lng REAL, name TEXT, at INTEGER);
     CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, listing_id TEXT, reason TEXT, user_id INTEGER, ip TEXT, at INTEGER);
     CREATE TABLE IF NOT EXISTS rescue_mail(order_id TEXT PRIMARY KEY, user_id INTEGER, at INTEGER);
+    CREATE TABLE IF NOT EXISTS taken(user_id INTEGER, listing_id TEXT, at INTEGER, PRIMARY KEY(user_id, listing_id));
+    CREATE TABLE IF NOT EXISTS concierge(order_id TEXT PRIMARY KEY, user_id INTEGER, status TEXT, brief TEXT, created_at INTEGER, updated_at INTEGER);
+    CREATE TABLE IF NOT EXISTS survey(order_id TEXT PRIMARY KEY, user_id INTEGER, answer TEXT, at INTEGER);
+    CREATE TABLE IF NOT EXISTS followup_mail(order_id TEXT PRIMARY KEY, user_id INTEGER, at INTEGER);
     ''')
     # ad source (sales plan, 20 Nov 2026): JSON {f: first touch, l: last touch} from the hf_src cookie (an.js) on new users and on each order
     for _t in ('users', 'payments'):
@@ -268,9 +280,10 @@ def stats():
     with closing(db()) as c:
         saves = {r['listing_id']: r['n'] for r in c.execute('SELECT listing_id, COUNT(*) n FROM saves GROUP BY listing_id')}
         views = {r['listing_id']: r['n'] for r in c.execute('SELECT listing_id, SUM(n) n FROM views WHERE day>=? GROUP BY listing_id', (week,))}
+        taken_n = {r['listing_id']: r['n'] for r in c.execute('SELECT listing_id, COUNT(*) n FROM taken GROUP BY listing_id')}
     L = locked()
-    saves = {k: v for k, v in saves.items() if k in L}; views = {k: v for k, v in views.items() if k in L}
-    return JSONResponse({'saves': saves, 'views7': views}, headers={'Cache-Control': 'public, max-age=60'})
+    saves = {k: v for k, v in saves.items() if k in L}; views = {k: v for k, v in views.items() if k in L}; taken_n = {k: v for k, v in taken_n.items() if k in L}
+    return JSONResponse({'saves': saves, 'views7': views, 'taken': taken_n}, headers={'Cache-Control': 'public, max-age=60'})
 
 # ---------- the locked part of a listing ----------
 @app.get('/api/listing/{lid}')
@@ -289,13 +302,41 @@ def rz_auth(): return (E('RAZORPAY_KEY_ID'), E('RAZORPAY_KEY_SECRET'))
 def grant(c, uid, plan, lid, order_id):
     if c.execute('SELECT 1 FROM entitlements WHERE order_id=?', (order_id,)).fetchone(): return
     exp = int(time.time()) + PLANS[plan]['days'] * 86400
-    c.execute('INSERT INTO entitlements(user_id, kind, listing_id, city, expires_at, order_id) VALUES(?,?,?,?,?,?)', (uid, 'all' if plan == 'month' else 'one', lid if plan == 'one' else None, 'Bangalore', exp, order_id))
+    one = plan in SINGLE
+    c.execute('INSERT INTO entitlements(user_id, kind, listing_id, city, expires_at, order_id) VALUES(?,?,?,?,?,?)', (uid, 'one' if one else 'all', lid if one else None, 'Bangalore', exp, order_id))
+    if plan in CONCIERGE:
+        now = int(time.time())
+        c.execute('INSERT OR IGNORE INTO concierge VALUES(?,?,?,?,?,?)', (order_id, uid, 'new', None, now, now))
+
+def offers_for(uid, lid=None):
+    """Which upsell plans this person may buy now. The client asks before it shows an offer; pay_order checks it again.
+    one_x/month_x: after an unpaid order in the last 24 hours, once per person. up_all: within 24 hours of a single-place
+    payment, without a live all-places pass. concierge/up_concierge: only while CONCIERGE_ON=1 (someone phones the owners)."""
+    now = int(time.time()); on = E('CONCIERGE_ON') == '1'
+    if not uid: return {'concierge': on}
+    with closing(db()) as c:
+        q = lambda sql, *a: c.execute(sql, a).fetchone() is not None
+        unpaid24 = q("SELECT 1 FROM payments WHERE user_id=? AND status='created' AND created_at>?", uid, now - 86400)
+        used_x = q("SELECT 1 FROM payments WHERE user_id=? AND status='paid' AND plan IN ('one_x','month_x')", uid)
+        single24 = q("SELECT 1 FROM payments WHERE user_id=? AND status='paid' AND plan IN ('one','one_x') AND updated_at>?", uid, now - 86400)
+        has_all = q("SELECT 1 FROM entitlements WHERE user_id=? AND kind='all' AND expires_at>?", uid, now)
+        has_conc = q('SELECT 1 FROM concierge WHERE user_id=?', uid)
+        has_lid = bool(lid) and q("SELECT 1 FROM entitlements WHERE user_id=? AND listing_id=? AND expires_at>?", uid, lid, now)
+    x = unpaid24 and not used_x and not has_all
+    return {'one_x': x and bool(lid) and lid in locked() and not has_lid, 'month_x': x, 'up_all': single24 and not has_all,
+            'concierge': on and not has_conc, 'up_concierge': on and has_all and not has_conc}
+
+@app.get('/api/offers')
+def offers(req: Request, listing_id: str = ''):
+    u = user(req)
+    return offers_for(u['id'] if u else None, listing_id or None)
 
 @app.post('/api/pay/order')
 async def pay_order(req: Request):
     u = user(req, need=True); b = await req.json(); plan = b.get('plan'); lid = str(b.get('listing_id') or '')
     if plan not in PLANS: raise HTTPException(400, 'Unknown plan.')
-    if plan == 'one' and lid not in locked(): raise HTTPException(400, 'Pick a place to unlock.')
+    if plan in SINGLE and lid not in locked(): raise HTTPException(400, 'Pick a place to unlock.')
+    if plan not in ('one', 'month') and not offers_for(u['id'], lid or None).get(plan): raise HTTPException(400, 'This offer is not open for you now. Please pick another plan.')
     if not E('RAZORPAY_KEY_ID'): raise HTTPException(503, 'Payments open very soon. Please check back in a little while.')
     amt = PLANS[plan]['amount']
     async with httpx.AsyncClient(timeout=15) as h:
@@ -331,7 +372,8 @@ async def pay_verify(req: Request):
     if first:
         ph('payment_captured', u['id'], {'order_id': oid, 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'verify', **src_props(row['src'])}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
         capi_purchase(u['id'], row, req)
-    return {'ok': True}
+        if row['plan'] in CONCIERGE: concierge_notify(u, row)
+    return {'ok': True, 'plan': row['plan'], 'brief': row['plan'] in CONCIERGE}
 
 @app.post('/api/pay/webhook')
 async def pay_webhook(req: Request):
@@ -349,6 +391,9 @@ async def pay_webhook(req: Request):
                 if first:
                     ph('payment_captured', row['user_id'], {'order_id': row['order_id'], 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'webhook', **src_props(row['src'])}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
                     capi_purchase(row['user_id'], row)
+                    if row['plan'] in CONCIERGE:
+                        with closing(db()) as c2: cu = c2.execute('SELECT * FROM users WHERE id=?', (row['user_id'],)).fetchone()
+                        if cu: concierge_notify(dict(cu), row)
     return {'ok': True}
 
 # ---------- email (SES) and alerts ----------
@@ -359,6 +404,71 @@ def send_mail(to, subject, html, text):
     ses.send_email(FromEmailAddress=E('MAIL_FROM', 'HiFlatmate <alerts@hiflatmate.com>'), Destination={'ToAddresses': [to]}, ReplyToAddresses=['support@hiflatmate.com'],
                    Content={'Simple': {'Subject': {'Data': subject}, 'Body': {'Html': {'Data': html}, 'Text': {'Data': text}}}})
     return True
+
+# ---------- upsell ladder: "We find it for you", "already taken" marks, "did you find a place?" (sales plan, 20 Nov 2026) ----------
+OPS_MAIL = 'support@hiflatmate.com'
+
+def _mail_bg(to, subject, text):
+    def go():
+        try: send_mail(to, subject, '<pre style="font:14px/1.5 Arial,sans-serif;white-space:pre-wrap">' + html_esc(text) + '</pre>', text)
+        except Exception as e: print('mail failed', type(e).__name__, e)
+    import threading; threading.Thread(target=go, daemon=True).start()
+
+def concierge_notify(u, row):
+    """A "We find it for you" payment: tell the team at once. The buyer's brief follows from the form (/api/concierge/brief)."""
+    ph('concierge_bought', u['id'], {'order_id': row['order_id'], 'plan': row['plan'], 'value': row['amount'] / 100})
+    _mail_bg(OPS_MAIL, f"We find it for you: new order {row['order_id']}",
+             f"Plan: {row['plan']} (Rs {row['amount'] // 100})\nUser: u_{u['id']} {u.get('name') or ''}\nEmail: {u.get('email') or '-'}\nPhone: {u.get('phone') or '-'}\n\n"
+             "Promise: a shortlist of up to 5 places that are still free, within 48 hours, and help to book visits.\nThe brief follows in a second email when the buyer fills the form.")
+
+@app.post('/api/concierge/brief')
+async def concierge_brief(req: Request):
+    u = user(req, need=True); b = await req.json()
+    keep = ('office', 'areas', 'budget', 'move_in', 'kind', 'for', 'food', 'phone', 'notes')
+    brief = {k: str(b.get(k) or '')[:400] for k in keep if b.get(k)}
+    if not brief: raise HTTPException(400, 'Please fill at least one field.')
+    now = int(time.time())
+    with closing(db()) as c:
+        r = c.execute('SELECT order_id FROM concierge WHERE user_id=? ORDER BY created_at DESC LIMIT 1', (u['id'],)).fetchone()
+        if not r: raise HTTPException(404, 'We could not find your order. Please write to support@hiflatmate.com.')
+        c.execute("UPDATE concierge SET brief=?, status='brief', updated_at=? WHERE order_id=?", (json.dumps(brief), now, r['order_id'])); c.commit()
+    ph('concierge_brief', u['id'], {'order_id': r['order_id'], 'fields': len(brief)})
+    _mail_bg(OPS_MAIL, f"We find it for you: brief for {r['order_id']}", f"User: u_{u['id']} {u.get('name') or ''} {u.get('email') or ''} {u.get('phone') or ''}\n\n" + '\n'.join(f'{k}: {v}' for k, v in brief.items()))
+    return {'ok': True}
+
+@app.post('/api/taken')
+async def mark_taken(req: Request):
+    """An unlocked place is already rented: the buyer tells us. Two marks from different people mean the place is gone."""
+    u = user(req, need=True); b = await req.json(); lid = str(b.get('id', ''))
+    if lid not in locked(): raise HTTPException(404, 'Unknown place.')
+    ok, _ = entitled(u['id'], lid)
+    if not ok: raise HTTPException(403, 'Unlock the place first.')
+    with closing(db()) as c:
+        c.execute('INSERT OR IGNORE INTO taken VALUES(?,?,?)', (u['id'], lid, int(time.time()))); c.commit()
+        n = c.execute('SELECT COUNT(*) FROM taken WHERE listing_id=?', (lid,)).fetchone()[0]
+        mine = c.execute('SELECT COUNT(*) FROM taken WHERE user_id=?', (u['id'],)).fetchone()[0]
+    ph('place_taken', u['id'], {'item_id': lid, 'marks': n, 'my_marks': mine})
+    return {'ok': True, 'count': n, 'mine': mine, 'offer': mine >= 2 and offers_for(u['id']).get('up_concierge', False)}
+
+def survey_token(order_id): return hmac.new(E('SESSION_SECRET').encode(), f'survey:{order_id}'.encode(), 'sha256').hexdigest()[:24]
+
+@app.get('/api/survey')
+def survey(o: str = '', a: str = '', t: str = ''):
+    """One click from the "Did you find a place?" email (rescue_send.py followup)."""
+    if a not in ('yes', 'no') or not o or not hmac.compare_digest(survey_token(o), t): return _page(400, 'This link does not work', '<p>Please write to support@hiflatmate.com.</p>')
+    with closing(db()) as c:
+        row = c.execute('SELECT user_id FROM payments WHERE order_id=?', (o,)).fetchone()
+        if not row: return _page(404, 'This link does not work', '<p>Please write to support@hiflatmate.com.</p>')
+        c.execute('INSERT INTO survey VALUES(?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET answer=excluded.answer, at=excluded.at', (o, row['user_id'], a, int(time.time()))); c.commit()
+    ph('survey_answer', row['user_id'], {'order_id': o, 'found': a == 'yes'})
+    if a == 'yes':
+        return _page(200, 'Great, congratulations!', '<p>Thank you for telling us. If a friend is looking for a room, send them this link: '
+                     '<a href="https://hiflatmate.com/?hf_m=referral">hiflatmate.com</a>.</p><p>Good luck in the new place.</p>')
+    conc = offers_for(row['user_id']).get('up_concierge')
+    return _page(200, 'Sorry, not yet', '<p>Thank you for telling us. New places come in every day, and your pass shows all of them.</p>'
+                 + ('<p><b>We can do the calling for you.</b> We check which places are still free, send you a shortlist of up to 5 and help you book visits. '
+                    'You already paid ₹699, so it costs ₹1,799. <a class="btn pri" href="/app/?concierge=1">Ask us to find it</a></p>' if conc else '')
+                 + '<p>Tell us what you need: reply to our email, or <a href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20have%20not%20found%20a%20place%20yet." data-wa>message us on WhatsApp</a>.</p>')
 
 def describe(f):
     """Short words for what an alert covers, for emails."""

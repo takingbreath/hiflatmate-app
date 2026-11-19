@@ -169,6 +169,7 @@ def footer():
 <p class="co">HiFlatmate is a service of Peereve Technologies Private Limited, 176F Sainik Colony, Jammu, Jammu and Kashmir 180011, India. Support: support@hiflatmate.com, [historical personal phone redacted].</p>
 </footer>
 <a class="help" href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>{ic('whatsapp-logo-fill', 'wa')}<span>Need help?</span></a>
+<script src="/assets/offers.js?v={VER}" defer></script>
 <script src="/assets/hf.js?v={VER}" defer></script>
 </body></html>'''
 
@@ -263,7 +264,7 @@ shutil.rmtree(f'{HERE}/bangalore', ignore_errors=True)
 from page_state import PageState, UPD   # honest dates + 7-day index hold (20 Nov 2026)
 PS = PageState(HERE, TODAY)
 UPDATED = UPD   # each page's own date replaces this marker in write()
-VER = hashlib.sha1(open(f'{HERE}/assets/hf.css', 'rb').read() + open(f'{HERE}/assets/hf.js', 'rb').read() + open(f'{HERE}/assets/an.js', 'rb').read()).hexdigest()[:8] if os.path.exists(f'{HERE}/assets/hf.js') else '1'
+VER = hashlib.sha1(open(f'{HERE}/assets/hf.css', 'rb').read() + open(f'{HERE}/assets/hf.js', 'rb').read() + open(f'{HERE}/assets/an.js', 'rb').read() + open(f'{HERE}/assets/offers.js', 'rb').read()).hexdigest()[:8] if os.path.exists(f'{HERE}/assets/hf.js') else '1'
 def lastmod(rs): return max((posted(r) for r in rs), default=NOW).strftime('%Y-%m-%d')
 
 # which pages exist (needed by footer and links before pages are written)
@@ -427,11 +428,12 @@ def place_page(r):
 <div class="who"><span class="ini"{av_attr(r)}>{esc(by[0])}</span><div><b>Posted by {esc(by)}</b><div class="note">{esc(poster_history(r))} · last name hidden for privacy</div></div></div>
 <div class="share"><label for="shl">Link to this place</label><div class="shrow"><input id="shl" readonly value="{SITE}/r/{r['id']}"><button class="btn" type="button" data-copy="{SITE}/r/{r['id']}">🔗 Copy</button><button class="btn" type="button" data-share="{SITE}/r/{r['id']}" hidden>Share</button></div></div>
 </div>
-<aside class="lock" id="lock">
+<aside class="lock" id="lock" data-n="{len(LIVE)}">
 <h2>🔒 {contact_label(r)}</h2>
 <p>Unlock to see these details. Then message the person who posted it.</p>{locked_preview(r)}
 <div class="plans"><button class="plan best" data-pay="month" type="button"><em>Best value</em><b>₹699</b><span>All {len(LIVE)} places for 3 months</span></button>
-<button class="plan" data-pay="one" type="button"><b>₹499</b><span>Only this place, 30 days</span></button></div>
+<button class="plan" data-pay="one" type="button"><b>₹499</b><span>Only this place, 30 days</span></button>
+<button class="plan conc" data-pay="concierge" type="button" hidden><b>₹2,499</b><span>We find it for you: a shortlist of free places in 48 hours, plus all places</span></button></div>
 {f'<p class="note anchor">Brokers in Bangalore often charge one month’s rent: {money(r["rent"])} for this place. HiFlatmate charges ₹699 for all {len(LIVE)} places, for 3 months.</p>' if r.get('rent') else ''}
 <p class="note">One-time payment, taxes included, no auto-renewal. <a href="/refund/">Refund policy</a>. Never pay a deposit or token money before you see the place.</p>
 <p class="note">Questions before you pay? <a href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>Chat with us on WhatsApp</a></p>

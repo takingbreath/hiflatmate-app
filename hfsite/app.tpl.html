@@ -237,6 +237,7 @@ details[open] summary .i{transform:rotate(90deg)}
 .pay h4{margin:0 0 6px;font-family:var(--display);font-weight:400;font-size:19px}
 .pay p{margin:0 0 12px}
 .plans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.plans .conc{grid-column:1/-1}
 .plan{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px;border:2px solid var(--edge);background:var(--white);text-align:left;cursor:pointer}
 .plan b{font-family:var(--display);font-weight:400;font-size:26px}
 .plan span{font-size:13px;color:var(--muted);font-weight:600}
@@ -407,6 +408,7 @@ details{border-top:1px solid var(--line)}
 .plan:active{translate:0 4px;box-shadow:0 0 0 0 var(--e);transition-duration:0s}
 .plan b{font-family:var(--body);font-weight:700;font-size:26px;letter-spacing:-.04em}
 .plan.best{--e:var(--blush-e);background:var(--blush);border-color:var(--blush-e)}
+.plan.conc{--e:#a2aae2;background:#eceefb;border-color:#a2aae2}
 .plan.best span{color:rgba(21,26,51,.78)}
 .plan em{border-radius:999px;padding:2px 9px;font-weight:700}
 .person{border:0;border-radius:14px;box-shadow:0 0 0 1px var(--line)}
@@ -786,20 +788,28 @@ function lockedPreview(r){ const k=r.lock||{}, ppl=k.people||[], rows=[];
 function mdLite(t){ return esc(t||'').replace(/^#{1,6}\s*(.+)$/gm,'<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^[ \t]*[*\-][ \t]+/gm,'• '); }
 function lockBlock(r){ const L=LOCK[r.id];
   if(!L) return `<div class="pay"><p class="note">Checking your access…</p></div>`;
-  if(L.link) return `<div class="sec unlocked"><h4>Contact and full post</h4><p>${ic('check-circle','s')} Unlocked. Message the person who posted it.</p>${peopleHTML(L,r.id)}${contactsHTML(Object.assign({},L,{phones:[],whatsapp:(L.people||[]).length?[]:L.whatsapp}),r.id)}<p><a class="btn pri" data-contact="${r.id}" href="${esc(L.link)}" target="_blank" rel="noopener">${(L.people||L.phones||[]).length?'Open the original post':contactLabel(r)} ${ic('arrow-square-out','s')}</a></p>${L.society?`<p><b>Society:</b> ${esc(L.society)}</p>`:''}<div class="posttext">${mdLite(L.text)}</div></div>`;
+  if(L.link) return `<div class="sec unlocked"><h4>Contact and full post</h4><p>${ic('check-circle','s')} Unlocked. Message the person who posted it.</p>${peopleHTML(L,r.id)}${contactsHTML(Object.assign({},L,{phones:[],whatsapp:(L.people||[]).length?[]:L.whatsapp}),r.id)}<p><a class="btn pri" data-contact="${r.id}" href="${esc(L.link)}" target="_blank" rel="noopener">${(L.people||L.phones||[]).length?'Open the original post':contactLabel(r)} ${ic('arrow-square-out','s')}</a></p>${L.society?`<p><b>Society:</b> ${esc(L.society)}</p>`:''}<div class="posttext">${mdLite(L.text)}</div><p class="note"><button class="linkbtn" data-act="taken" data-id="${r.id}">Already taken? Tell us</button></p></div>`;
   return `<div class="pay" id="paybox"><h4>🔒 Contact, full post and exact address</h4><p>Unlock to see these details${heat(r)>=HOT?'. This one is in demand, so it may go fast.':'.'}</p>${lockedPreview(r)}
-  <div class="plans"><button class="plan best" data-act="pay" data-v="month"><em>Best value</em><b>₹699</b><span>All ${DATA.filter(x=>OFFER.has(x.kind)&&!HIDE.has(x.id)).length} places for 3 months</span></button><button class="plan" data-act="pay" data-v="one" data-id="${r.id}"><b>₹499</b><span>Only this place, 30 days</span></button></div>
+  <div class="plans"><button class="plan best" data-act="pay" data-v="month"><em>Best value</em><b>₹699</b><span>All ${DATA.filter(x=>OFFER.has(x.kind)&&!HIDE.has(x.id)).length} places for 3 months</span></button><button class="plan" data-act="pay" data-v="one" data-id="${r.id}"><b>₹499</b><span>Only this place, 30 days</span></button>${CONC?`<button class="plan conc" data-act="pay" data-v="concierge" data-id="${r.id}"><b>₹2,499</b><span>We find it for you: a shortlist of free places in 48 hours, plus all places</span></button>`:''}</div>
   ${r.rent?`<p class="note anchor">Brokers in Bangalore often charge one month’s rent: ${inr(r.rent)} for this place. HiFlatmate: ₹699 for every place, for 3 months.</p>`:''}
   <p class="note">One-time payment, inclusive of taxes, no auto-renewal. <a href="/refund/" target="_blank">Refund policy</a></p><p class="note">Questions before you pay? <a href="https://wa.me/000000000000" target="_blank" rel="noopener" data-wa>Chat with us on WhatsApp</a></p></div>`; }
-async function fetchLock(id){ try{ const r=await fetch('/api/listing/'+encodeURIComponent(id)); if(r.status===401){ LOCK[id]={need:'login'}; if(S.open===id) update(); return; } LOCK[id]=r.ok?await r.json():{need:'pay'}; }catch(e){ LOCK[id]={need:'pay'}; } if(LOCK[id]&&LOCK[id].link&&S.open===id) once('cv:'+id,'contact_viewed',{item_id:id,page:'app'}); if(S.open===id) update(); }
+async function fetchLock(id){ try{ const r=await fetch('/api/listing/'+encodeURIComponent(id)); if(r.status===401){ LOCK[id]={need:'login'}; if(S.open===id) update(); return; } LOCK[id]=r.ok?await r.json():{need:'pay'}; }catch(e){ LOCK[id]={need:'pay'}; } if(LOCK[id]&&LOCK[id].link&&S.open===id){ once('cv:'+id,'contact_viewed',{item_id:id,page:'app'});
+    try{ const seen=new Set(JSON.parse(localStorage.getItem('hf_cv')||'[]')); seen.add(id); localStorage.setItem('hf_cv',JSON.stringify([...seen].slice(-50)));   // third different contact: offer "We find it for you" once
+      if(seen.size>=3&&!sessionStorage.getItem('hf_cc')&&window.hfOffers){ sessionStorage.setItem('hf_cc','1'); setTimeout(()=>hfOffers.concierge(p=>pay2(p,id),'third_contact'),1500); } }catch(e){} } if(S.open===id) update(); }
 function loadRzp(){ return window.Razorpay?Promise.resolve():new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://checkout.razorpay.com/v1/checkout.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
-async function pay(plan,id){ const item=id||S.open, P=x=>Object.assign({item_id:item,plan,value:plan==='one'?499:699,currency:'INR',page:'app'},x||{});
-  T('unlock_click',P({logged_in:!!ME})); if(!ME){ T('login_required',P({reason:'unlock'})); toLogin(item); return; }
+// upsell ladder (sales plan, 20 Nov 2026): assets/offers.js asks; the server decides (/api/offers, /api/pay/order)
+const PRICE=(window.hfOffers&&hfOffers.PRICE)||{one:499,month:699}; let CONC=false;
+const liveN=()=>DATA.filter(x=>OFFER.has(x.kind)&&!HIDE.has(x.id)).length;
+async function pay(plan,id){ const item=id||S.open;
+  T('unlock_click',{item_id:item,plan,value:PRICE[plan],currency:'INR',page:'app',logged_in:!!ME}); if(!ME){ T('login_required',{item_id:item,plan,reason:'unlock',page:'app'}); toLogin(item); return; }
+  if(window.hfOffers) plan=await hfOffers.bump(plan,liveN());
+  return pay2(plan,item); }
+async function pay2(plan,item){ const P=x=>Object.assign({item_id:item,plan,value:PRICE[plan],currency:'INR',page:'app'},x||{});
   let j; try{ const r=await fetch('/api/pay/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plan,listing_id:item})}); j=await r.json(); if(!r.ok){ T('payment_error',P({step:'order',reason:String(j.detail||r.status).slice(0,80)})); toast(j.detail||'Payment could not start. Please try again.'); return; } await loadRzp(); }catch(e){ T('payment_error',P({step:'order',reason:'network'})); toast('Payment could not start. Please check your connection.'); return; }
   T('begin_checkout',P({transaction_id:j.order_id}));
   const rz=new Razorpay({key:j.key_id,amount:j.amount,currency:'INR',name:'HiFlatmate',description:j.description,order_id:j.order_id,prefill:j.prefill,theme:{color:'#232946'},
-    modal:{ondismiss:()=>T('payment_dismissed',P({transaction_id:j.order_id}))},
-    handler:async resp=>{ const v=await fetch('/api/pay/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(resp)}); if(v.ok){ T('purchase',P({transaction_id:j.order_id,value:j.amount/100})); toast('Payment done. Contact unlocked.'); LOCK={}; await loadMe(); if(S.open) fetchLock(S.open); } else { T('payment_error',P({step:'verify',transaction_id:j.order_id})); toast('We could not confirm the payment. Write to support@hiflatmate.com with your order id.'); } }});
+    modal:{ondismiss:()=>{ T('payment_dismissed',P({transaction_id:j.order_id})); window.hfOffers&&hfOffers.dismissed(plan,item,p=>pay(p,item)); }},
+    handler:async resp=>{ const v=await fetch('/api/pay/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(resp)}); if(v.ok){ T('purchase',P({transaction_id:j.order_id,value:j.amount/100})); toast('Payment done. Contact unlocked.'); LOCK={}; await loadMe(); if(S.open) fetchLock(S.open); const vj=await v.json().catch(()=>({})); if(window.hfOffers){ if(vj.brief) hfOffers.brief(); else hfOffers.paid(plan,liveN(),p=>pay2(p,item)); } } else { T('payment_error',P({step:'verify',transaction_id:j.order_id})); toast('We could not confirm the payment. Write to support@hiflatmate.com with your order id.'); } }});
   rz.on('payment.failed',r=>{ const er=(r&&r.error)||{}; T('payment_failed',P({transaction_id:j.order_id,code:er.code,reason:er.reason,step:er.step,source:er.source})); });
   rz.open(); }
 function toast(msg){ let el=document.getElementById('toast'); if(!el){ el=document.createElement('div'); el.id='toast'; el.className='toast'; el.setAttribute('role','status'); document.body.appendChild(el); } el.textContent=msg; el.hidden=false; clearTimeout(el._t); el._t=setTimeout(()=>{ el.hidden=true; },4200); }
@@ -873,6 +883,7 @@ document.addEventListener('click',e=>{
   else if(a==='save'){ if(!ME){ T('login_required',{reason:'save',item_id:v}); toLogin(v); return; } const on=!S.saved.has(v); T('save_place',{item_id:v,on,page:'app'}); tog(S.saved,v); STATS.saves=STATS.saves||{}; STATS.saves[v]=Math.max(0,(STATS.saves[v]||0)+(on?1:-1)); fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v,on})}).catch(()=>{}); }
   else if(a==='pay'){ pay(v,t.dataset.id); return; }
   else if(a==='acct'){ if(!ME){ T('login_required',{reason:'account'}); toLogin(); return; } T('account_opened'); openSheet('acct',acctHTML()); return; }
+  else if(a==='taken'){ t.disabled=true; T('taken_click',{item_id:t.dataset.id,page:'app'}); (window.hfOffers?hfOffers.taken(t.dataset.id,p=>pay2(p,t.dataset.id)):Promise.resolve(null)).then(j=>toast(j?'Thank you. This helps the next person.':'Could not send. Please try again.')); return; }
   else if(a==='alert'){ if(!ME){ T('login_required',{reason:'alert'}); toLogin(); return; } T('alert_opened'); openSheet('alert',alertHTML()); return; }
   else if(a==='alertnarrow'){ closeSheet(); S.panel='where'; window.scrollTo(0,0); }
   else if(a==='alertoff'){ T('alert_deleted'); fetch('/api/alerts/'+v,{method:'DELETE'}).then(loadMe).then(()=>{ if(S.sheet==='acct') sheet.innerHTML=acctHTML(); }); return; }
@@ -934,5 +945,8 @@ async function boot(){ await loadMe();
   if(P.get('acct')&&ME){ openSheet('acct',acctHTML()); }
   if(P.get('alert')){ if(ME) openSheet('alert',alertHTML()); }
   update(); }
+  if(window.hfOffers){ hfOffers.eligible().then(e=>{ CONC=!!e.concierge; if(CONC) update(); });
+    if(ME&&P.get('concierge')==='1') hfOffers.concierge(p=>pay2(p,S.open),'link');
+    else if(ME&&P.get('offer')==='249'&&P.get('open')) hfOffers.dismissed('one',P.get('open'),p=>pay(p,P.get('open'))); }
 boot();
 </script>

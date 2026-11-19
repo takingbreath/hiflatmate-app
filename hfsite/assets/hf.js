@@ -141,7 +141,7 @@
     document.addEventListener('hf:me', () => { if (ME) check(); });
     function loadRzp() { return window.Razorpay ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
     async function pay(plan) {
-      const value = plan === 'one' ? 499 : 699, T = (n, x) => window.hfTrack && hfTrack(n, Object.assign({ item_id: id, plan, value, currency: 'INR', page: 'place' }, x || {}));
+      const T = (n, x) => window.hfTrack && hfTrack(n, Object.assign({ item_id: id, plan, value: PRICE[plan], currency: 'INR', page: 'place' }, x || {}));
       T('unlock_click', { logged_in: !!ME });
       if (!ME) { T('login_required', { reason: 'unlock' }); login(); return; }
       let j;
@@ -149,8 +149,8 @@
       catch (e) { T('payment_error', { step: 'order', reason: 'network' }); toast('Payment could not start. Please check your connection.'); return; }
       T('begin_checkout', { transaction_id: j.order_id });
       const rz = new Razorpay({ key: j.key_id, amount: j.amount, currency: 'INR', name: 'HiFlatmate', description: j.description, order_id: j.order_id, prefill: j.prefill, theme: { color: '#232946' },
-        modal: { ondismiss: () => T('payment_dismissed', { transaction_id: j.order_id }) },
-        handler: async resp => { const v = await fetch('/api/pay/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(resp) }); if (v.ok) { T('purchase', { transaction_id: j.order_id, value: j.amount / 100 }); toast('Payment done. Contact unlocked.'); check(); } else { T('payment_error', { step: 'verify', transaction_id: j.order_id }); toast('We could not confirm the payment. Write to support@hiflatmate.com with your order id.'); } } });
+        modal: { ondismiss: () => { T('payment_dismissed', { transaction_id: j.order_id }); window.hfOffers && hfOffers.dismissed(plan, id, p => pay(p)); } },
+        handler: async resp => { const v = await fetch('/api/pay/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(resp) }); if (v.ok) { T('purchase', { transaction_id: j.order_id, value: j.amount / 100 }); toast('Payment done. Contact unlocked.'); check(); const vj = await v.json().catch(() => ({})); if (window.hfOffers) { if (vj.brief) hfOffers.brief(); else hfOffers.paid(plan, N, p => pay2(p)); } } else { T('payment_error', { step: 'verify', transaction_id: j.order_id }); toast('We could not confirm the payment. Write to support@hiflatmate.com with your order id.'); } } });
       rz.on('payment.failed', r => { const er = (r && r.error) || {}; T('payment_failed', { transaction_id: j.order_id, code: er.code, reason: er.reason, step: er.step, source: er.source }); });
       rz.open();
     }
@@ -172,3 +172,27 @@
     cl && cl.addEventListener('click', () => report('claim-remove'));
   }
 })();
+        out.innerHTML += `<p class="note"><button class="linkbtn" data-taken type="button">Already taken? Tell us</button></p>`;
+        $('[data-taken]', out).addEventListener('click', async e => {
+          e.target.disabled = true; window.hfTrack && hfTrack('taken_click', { item_id: id, page: 'place' });
+          const j = window.hfOffers && await hfOffers.taken(id, p => pay(p));
+          toast(j ? 'Thank you. This helps the next person.' : 'Could not send. Please try again.');
+        });
+        // the third different contact opened in this browser: offer "We find it for you" once (only while the team takes such orders)
+        try {
+          const seen = new Set(JSON.parse(localStorage.getItem('hf_cv') || '[]')); seen.add(id); localStorage.setItem('hf_cv', JSON.stringify([...seen].slice(-50)));
+          if (seen.size >= 3 && !sessionStorage.getItem('hf_cc') && window.hfOffers) { sessionStorage.setItem('hf_cc', '1'); setTimeout(() => hfOffers.concierge(p => pay(p), 'third_contact'), 1500); }
+        } catch (e) {}
+    const N = +lock.dataset.n || 0, PRICE = (window.hfOffers && hfOffers.PRICE) || { one: 499, month: 699 };
+      if (window.hfOffers) { const p2 = await hfOffers.bump(plan, N); if (p2 !== plan) return pay2(p2, T); }
+      return pay2(plan, T);
+    }
+    async function pay2(plan, T0) {
+      const T = (n, x) => window.hfTrack && hfTrack(n, Object.assign({ item_id: id, plan, value: PRICE[plan], currency: 'INR', page: 'place' }, x || {}));
+    // "We find it for you" shows only while the team takes such orders. Links from our emails open an offer (?offer=249, ?concierge=1).
+    window.hfOffers && hfOffers.eligible().then(e => { if (e.concierge) $$('[data-pay="concierge"]').forEach(b => { b.hidden = false; }); });
+    document.addEventListener('hf:me', () => {
+      if (!ME || !window.hfOffers) return; const q = new URL(location.href).searchParams;
+      if (q.get('offer') === '249') hfOffers.dismissed('one', id, p => pay(p));
+      else if (q.get('concierge') === '1') hfOffers.concierge(p => pay2(p), 'link');
+    }, { once: true });

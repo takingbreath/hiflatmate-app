@@ -22,6 +22,8 @@ AN = json.load(open('content/analytics.json'))
 import hashlib
 AV = hashlib.sha1(open('assets/an.js', 'rb').read()).hexdigest()[:8]
 head = head + f'<script src="/assets/an.js?v={AV}" defer></script>'
+OV = hashlib.sha1(open('assets/offers.js', 'rb').read()).hexdigest()[:8]   # upsell ladder (sales plan, 20 Nov 2026)
+head = head + f'<script src="/assets/offers.js?v={OV}" defer></script>'
 if AN.get('clarity'):
     head = head + '<script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","' + AN['clarity'] + '");</script>'
 doc = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
