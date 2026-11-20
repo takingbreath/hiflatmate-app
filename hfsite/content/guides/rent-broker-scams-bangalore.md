@@ -2,7 +2,7 @@
 title: "Rent and Broker Scams in Bangalore: How to Spot Them"
 description: "Rental scams in Bangalore: token money, owner-away stories, fake listings and QR tricks, how to spot them, and how to report a rental scammer on 1930."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://newsable.asianetnews.com/karnataka-news/bengaluru-house-hunt-gone-wrong-rs-10k-99acres-scam-everyone-should-know-articleshow-gdfvxhe

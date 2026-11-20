@@ -74,5 +74,26 @@
  },
  "cred-100-feet-road-indiranagar": {
   "text": "CRED, the credit card bill payment app founded in 2018, has its office at Nos. 769 and 770 on 100 Feet Road, at 12th Main Road in HAL 2nd Stage, Indiranagar. Indiranagar station on the Purple Line is about 1 km to the north."
+ },
+ "ey-gds-bagmane-wtc-coral-orr": {
+  "name": "EY (GDS), Bagmane WTC Coral, ORR",
+  "sources": [
+   "https://www.ey.com/en_in/events/2024/02/techathon-4-finale",
+   "https://www.bagmanegroup.com/portfolio/world-technology-centre",
+   "https://www.bagmanereit.com/portfolio/office/bagmane-world-technology-centre/",
+   "https://mapcarta.com/W342869176"
+  ],
+  "reviewed": "2026-11-20",
+  "point_note": "HOLD without published text: employer and landlord confirm Coral at Bagmane World Technology Centre. The queued point 12.99654,77.69272 is about 1.3 km north of the OSM Coral building at 12.98501,77.69522. The landlord REIT embedded campus map centres on 12.983634687332872,77.6907419750767; that is a viewport centre, not a verified Coral entrance. Exact office/entrance verification and duplication review are required before correcting the pin and releasing noindex. Draft text retained for that review; existing point and quality gates unchanged.",
+  "draft_text": "Looking for a room or flatmate near EY GDS at Bagmane World Technology Centre? EY identifies its Bengaluru wavespace venue in the Coral building at this Mahadevapura campus, and Bagmane lists Ernst & Young as a Coral occupier. The campus is on the KR Puram–Marathahalli stretch at Garudachar Palya. Compare the nearby rooms below using your actual office entrance rather than the broader Mahadevapura label. A place within the search radius is not necessarily a walkable route: check road crossings, campus access and the last stretch to Coral. Confirm your work location with EY before choosing a room; this page concerns the WTC campus, not every EY office in Bangalore."
+ },
+ "qualcomm-epip-phase-ii-plot-131-sonnenahalli": {
+  "name": "Qualcomm, EPIP Phase II Plot 131 Sonnenahalli",
+  "sources": [
+   "https://environmentclearance.nic.in/writereaddata/FormB/EC/FORM_1/10052018JGEFVLT3form1A.pdf",
+   "https://www.justdial.com/Bangalore/Qualcomm-India-Pvt-Ltd-Whitefield/080PXX80-XX80-210430103330-V3X1_BZDET"
+  ],
+  "reviewed": "2026-11-20",
+  "research_note": "Hold without text: the queued point (12.99574, 77.75795) and Plot 131 label are not corroborated by an official current Qualcomm office source. A secondary directory lists Plot 131, but the primary Qualcomm environmental filing identifies plots 125–127 in EPIP Phase II at approximately 12.97544, 77.71841. Do not equate the points, target the F Building demand, or release noindex until the specific campus/address and entrance are verified. Existing point and all indexability gates are unchanged."
  }
 }

@@ -2,7 +2,7 @@
 title: "Best Areas to Live near Outer Ring Road, Whitefield and Electronic City"
 description: "Best areas to live near Outer Ring Road, Whitefield and Electronic City in Bangalore: room rents, deposits, metro and nearest tech parks for 15 areas."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://www.deccanherald.com/india/karnataka/bengaluru/metro-finally-comes-to-whitefield-take-a-ride-on-march-26-from-7-am-1203579.html

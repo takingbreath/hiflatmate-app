@@ -2,7 +2,7 @@
 title: "Security Deposit in Bangalore: How Much, Deductions and Getting It Back (2026)"
 description: "Bangalore rent deposits: what live posts ask, what Karnataka law says about a cap, fair deductions, and steps to get your deposit back."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: draft
 sources:
   - https://prsindia.org/files/bills_acts/bills_states/karnataka/2025/Bill67of2025KA.pdf

@@ -23,7 +23,33 @@
     if (/^\/(female|rooms|whole-flats|under-15000)\//.test(p)) return 'need';
     return 'info';
   }
-  var base = { page_type: pageType(location.pathname) };
+  // Reserved cohort fields describe this release and known internal traffic, never identity/contact values.
+  var MEASUREMENT_VERSION = 'acquisition-2026-11-20-v1', internalBrowser = false;
+  // Manual QA must opt in before its first event; this flag changes analytics only, never access.
+  try { internalBrowser = new URL(location.href).searchParams.get('hf_test') === '1'; } catch (e) {}
+  try { internalBrowser = internalBrowser || localStorage.getItem('hf_internal_browser') === '1'; if(internalBrowser)localStorage.setItem('hf_internal_browser','1'); } catch (e) {}
+  var base = { page_type: pageType(location.pathname), logged_in: false, identity_class: 'anonymous_unclassified' };
+  function measurement() {
+    try { internalBrowser=internalBrowser||localStorage.getItem('hf_internal_browser')==='1'; } catch (e) {}
+    var host = location.hostname.toLowerCase();
+    return {measurement_version:MEASUREMENT_VERSION, event_source:'browser', site_host:host,
+      environment:/^(www\.)?hiflatmate\.com$/.test(host)?'production':'nonproduction',
+      is_internal_traffic:internalBrowser, identity_class:base.identity_class};
+  }
+  // Also decorate SDK pageviews/autocapture without changing their $-prefixed internal fields.
+  window.hfMeasurementEvent = function(event) {
+    if(!event)return event;
+    var p=event.properties||{}, m=measurement();
+    event.properties=Object.assign({},m,p,{event_source:'browser',site_host:m.site_host,environment:m.environment,
+      measurement_version:p.measurement_version||m.measurement_version,
+      is_internal_traffic:p.is_internal_traffic===true||m.is_internal_traffic});
+    return event;
+  };
+  function registerContext() {
+    var context = Object.assign({}, base, measurement());
+    try { window.gtag('set', context); } catch (e) {}
+    send(['register', context]);
+  }
   // Ad source (sales plan, 20 Nov 2026): the first and the last outside visit with campaign tags (utm_*, gclid, fbclid, rdt_cid, ...)
   // or from another site. Kept 30 days in the first-party cookie hf_src. The API saves it on new users and on each order, so MONS per channel is exact.
   // Direct visits and clicks inside the site do not change it. Our own emails use hf_m=..., never utm, so they do not hide the ad that brought the person.
@@ -64,7 +90,7 @@
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
   // Queue configuration before any interaction event; the network script still loads later.
-  window.gtag('js', new Date()); window.gtag('config', GA, {page_type:base.page_type});
+  window.gtag('js', new Date()); window.gtag('config', GA, Object.assign({page_type:base.page_type},measurement()));
   function run(x) {
     var ph = window.posthog;
     if (x[0] === 'capture') { ph.capture(x[1], x[2]); }
@@ -76,27 +102,35 @@
   var CARRY = 'hf_carry';
   function carry() { try { sessionStorage.setItem(CARRY, JSON.stringify(q.filter(function (x) { return x[0] === 'capture'; }))); } catch (e) {} }
   function send(x) { if (ready) { try { run(x); } catch (e) {} } else { q.push(x); if (x[0] === 'capture') carry(); } }
-  try { (JSON.parse(sessionStorage.getItem(CARRY) || '[]') || []).forEach(function (x) { try { window.gtag('event', x[1], x[2]); } catch (e) {} q.push(x); }); } catch (e) {}
+  try { (JSON.parse(sessionStorage.getItem(CARRY) || '[]') || []).forEach(function (x) { if(!x[2].measurement_version)x[2].measurement_version='legacy-unversioned';try { window.gtag('event', x[1], x[2]); } catch (e) {} q.push(x); }); } catch (e) {}
   window.hfTrack = function (name, params) {
     var p = {}, k; params = params || {};
     for (k in base) p[k] = base[k];
     for (k in params) if (params[k] !== undefined && params[k] !== null) p[k] = params[k];
+    Object.assign(p, measurement()); // callers cannot override cohort or known-internal classification
     if(name==='purchase'&&p.transaction_id&&!p.items)p.items=[{item_id:p.plan||p.item_id||'access',item_name:p.plan||'HiFlatmate access',price:p.value,quantity:1}];
     try { window.gtag('event', name, p); } catch (e) {}
     adEvent(name, p);
     send(['capture', name, p]);
   };
+  window.hfTrack('hf_page_view'); // versioned entry event; keep existing SDK pageviews for historical dashboards
   (window.__hfq || []).forEach(function (x) { window.hfTrack(x[0], x[1]); }); window.__hfq = [];
   window.hfIdentify = function (user, props) {
-    if (!user || !user.id) { base.logged_in = false; send(['register', { logged_in: false }]); return; }
+    if (!user || !user.id) { base.logged_in = false; base.identity_class='anonymous_unclassified'; registerContext(); return; }
+    if (String(user.id)==='1') {
+      internalBrowser=true;
+      try { localStorage.setItem('hf_internal_browser','1'); } catch (e) {}
+      // Only unsent events in this page can be reclassified; sent prelogin history remains uncertain.
+      q.forEach(function(x){if(x[0]==='capture')x[2].is_internal_traffic=true;});carry();
+    }
     var id = 'u_' + user.id;
     if (window.hfIdentify._id === id) return;
-    window.hfIdentify._id = id; base.logged_in = true;
+    window.hfIdentify._id = id; base.logged_in = true; base.identity_class='authenticated';
     try { window.gtag('set', { user_id: id }); } catch (e) {}
-    send(['register', { logged_in: true }]);
-    send(['identify', id, props || {}]);
+    registerContext();
+    send(['identify', id, Object.assign({},props||{},{is_internal_user:String(user.id)==='1'})]);
   };
-  window.hfReset = function () { window.hfIdentify._id = null; base.logged_in = false; send(['reset']); };
+  window.hfReset = function () { window.hfIdentify._id = null; base.logged_in = false; base.identity_class='anonymous_unclassified';try{window.gtag('set',{user_id:null});}catch(e){}send(['reset']);registerContext(); };
 
   // Login that finished on another page (Google sign-in comes back with ?login=google&new=1).
   try {
@@ -114,10 +148,10 @@
     if (META) { var fs = document.createElement('script'); fs.async = true; fs.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.appendChild(fs); }
     if (RDT) { var rs = document.createElement('script'); rs.async = true; rs.src = 'https://www.redditstatic.com/ads/pixel.js'; document.head.appendChild(rs); }
     !function (t, e) { var o, n, p, r; e.__SV || (window.posthog = e, e._i = [], e.init = function (i, s, a) { function g(t, e) { var o = e.split('.'); 2 == o.length && (t = t[o[0]], e = o[1]), t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))) } } (p = t.createElement('script')).type = 'text/javascript', p.crossOrigin = 'anonymous', p.async = !0, p.src = s.api_host.replace('.i.posthog.com', '-assets.i.posthog.com') + '/static/array.js', (r = t.getElementsByTagName('script')[0]).parentNode.insertBefore(p, r); var u = e; for (void 0 !== a ? u = e[a] = [] : a = 'posthog', u.people = u.people || [], u.toString = function (t) { var e = 'posthog'; return 'posthog' !== a && (e += '.' + a), t || (e += ' (stub)'), e }, u.people.toString = function () { return u.toString(1) + '.people (stub)' }, o = 'init capture register register_once unregister identify alias reset group set_config get_distinct_id people.set'.split(' '), n = 0; n < o.length; n++) g(u, o[n]); e._i.push([i, s, a]) }, e.__SV = 1) }(document, window.posthog || []);
-    window.posthog.init(PH, { api_host: PHHOST, person_profiles: 'identified_only', disable_session_recording: true, disable_surveys: true, capture_pageview: 'history_change', capture_pageleave: true, autocapture: true });
+    window.posthog.init(PH, { api_host: PHHOST, person_profiles: 'identified_only', disable_session_recording: true, disable_surveys: true, capture_pageview: 'history_change', capture_pageleave: true, autocapture: true, before_send:window.hfMeasurementEvent });
     // Microsoft Clarity (pages that do not have it inline yet; the app page still loads it inline)
     if (!window.clarity) { (function (c, l, a, r, i, t, y) { c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments) }; t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i; y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y); })(window, document, 'clarity', 'script', CL); }
-    window.posthog.register(base);
+    window.posthog.register(Object.assign({},base,measurement()));
     ready = true;
     q.forEach(function (x) { try { run(x); } catch (e) {} }); q = [];
     try { sessionStorage.removeItem(CARRY); } catch (e) {}
@@ -136,7 +170,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target : null; if (!t) return;
     var a = t.closest('[data-wa]');
-    if (a) { window.hfTrack('generate_lead', { method: 'whatsapp_help', page: location.pathname }); return; }
+    if (a) { window.hfTrack('generate_lead', { method: 'email_support', page: location.pathname }); return; }
     var al = t.closest('[data-alert]');
     if (al) { window.hfTrack('alert_signup_click', { from: location.pathname }); return; }
     var c = t.closest('[data-contact]');

@@ -2,7 +2,7 @@
 title: "PG or Shared Flat in Bangalore: Costs and Trade-offs"
 description: "PG or shared flat in Bangalore? Compare rent, deposit, food, rules, notice and setup cost, using 203 room listings and PG operators' own advertised prices."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://www.stanzaliving.com/bangalore

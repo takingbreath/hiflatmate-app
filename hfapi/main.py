@@ -143,12 +143,18 @@ def start_session(resp: Response, uid: int):
         c.execute('INSERT INTO sessions VALUES(?,?,?,?)', (tok, uid, now, now + 30 * 86400)); c.commit()
     resp.set_cookie(COOKIE, tok, max_age=30 * 86400, httponly=True, secure=True, samesite='lax', path='/')
 
+MEASUREMENT_VERSION = 'acquisition-2026-11-20-v1'
 PH_KEY = E('POSTHOG_KEY', '')
 def ph(event, uid, props=None, set_=None, set_once=None):
     """Send one event to PostHog in the background. Never raises, never blocks the request."""
     if not PH_KEY or not uid: return
-    pr = dict(props or {}); pr['source'] = 'server'
-    if set_: pr['$set'] = set_
+    host=(urllib.parse.urlparse(SITE).hostname or '').lower()
+    pr = dict(props or {}); pr.update(source='server',event_source='server',measurement_version=MEASUREMENT_VERSION,
+        site_host=host,environment='production' if host in ('hiflatmate.com','www.hiflatmate.com') else 'nonproduction',
+        is_internal_traffic=str(uid)=='1',identity_class='authenticated' if isinstance(uid,int) else 'anonymous_unclassified')
+    person=dict(set_ or {})
+    if isinstance(uid,int):person['is_internal_user']=uid==1
+    if person: pr['$set'] = person
     if set_once: pr['$set_once'] = set_once
     body = {'api_key': PH_KEY, 'event': event, 'distinct_id': f'u_{uid}', 'properties': pr, 'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     def go():
@@ -636,7 +642,7 @@ def survey(o: str = '', a: str = '', t: str = ''):
     return _page(200, 'Sorry, not yet', '<p>Thank you for telling us. New places come in every day, and your pass shows all of them.</p>'
                  + ('<p><b>We can do the calling for you.</b> We check which places are still free, send you a shortlist of up to 5 and help you book visits. '
                     'Your eligible earlier payment is credited. Review the current upgrade price before paying. <a class="btn pri" href="/app/?concierge=1">Ask us to find it</a></p>' if conc else '')
-                 + '<p>Tell us what you need: reply to our email, or <a href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20have%20not%20found%20a%20place%20yet." data-wa>message us on WhatsApp</a>.</p>')
+                 + '<p>Tell us what you need: reply to our email, or <a href="mailto:support@hiflatmate.com?body=Hi%20HiFlatmate%2C%20I%20have%20not%20found%20a%20place%20yet." data-wa>email our support team</a>.</p>')
 
 def describe(f):
     """Short words for what an alert covers, for emails."""
@@ -790,22 +796,30 @@ def short_link(sid: str):
     if re.fullmatch(r'[a-z0-9]{6}', sid): return RedirectResponse(f'/app/?open={sid}', status_code=302)
     raise HTTPException(404)
 
+def _place_redirect_or_refresh(target, requested_path):
+    # Caddy reaches this fallback only when the static file is absent. Never redirect it to itself.
+    if urllib.parse.urlsplit(target).path.rstrip('/') == requested_path.rstrip('/'):
+        response = _page(503, 'This listing is being refreshed', '<p>Please try again shortly, or browse current places in Bangalore.</p><p><a class="btn pri" href="/bangalore/">See current places</a></p>')
+        response.headers['Retry-After'] = '60'
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+    return RedirectResponse(target, status_code=301)
+
 @app.get('/bangalore/{rest:path}')
 def old_place(rest: str):
     m = re.search(r'(?:^|/)r/([a-z0-9]{6})(?:-|/|$)', rest)
     live = _json_cached(f'{BASE}/data/places_live.json'); gone = _json_cached(f'{BASE}/data/gone.json')
     if m:
         sid = m.group(1)
-        if sid in live and live[sid].strip('/') != ('bangalore/' + rest).strip('/'): return RedirectResponse(live[sid], status_code=301)
-        if sid in live: return RedirectResponse(live[sid], status_code=301)
+        if sid in live: return _place_redirect_or_refresh(live[sid], '/bangalore/' + rest)
         g = gone.get(sid)
-        if g and g.get('moved'): return RedirectResponse(g['moved'], status_code=301)
+        if g and g.get('moved'): return _place_redirect_or_refresh(g['moved'], '/bangalore/' + rest)
         if g:
             back = f'/bangalore/{g["area"]}/' if g.get('area') else '/bangalore/'
             crumbs = '<a href="/">Home</a> › <a href="/bangalore/">Bangalore</a>' + (f' › <a href="{back}">{html_esc(g["areaName"])}</a>' if g.get('areaName') else '')
             sim = ''.join(f'<a class="card" href="{html_esc(x["u"])}"><div class="ph">' + (f'<img src="/p/{html_esc(x["ph"])}" alt="{html_esc(x["t"])}" width="640" height="480" loading="lazy">' if x.get('ph') else '') +
                           f'</div><div class="bd"><div class="rent">{html_esc(x.get("rent") or "")}</div><div class="t">{html_esc(x["t"])}</div></div></a>' for x in (g.get('similar') or []))
-            return _page(410, 'This place is no longer available', f'<nav class="crumbs">{crumbs}</nav><p class="answer">{html_esc(g.get("title", "This room"))} was filled or the post is older than 30 days. Here are similar places that are free now.</p>'
+            return _page(410, 'This listing is no longer active', f'<nav class="crumbs">{crumbs}</nav><p class="answer">{html_esc(g.get("title", "This listing"))} is no longer listed. Explore current listings below and confirm availability with the poster.</p>'
                          f'<div class="grid">{sim}</div><p style="margin-top:16px"><a class="btn pri" href="{back}">See all places{" in " + html_esc(g["areaName"]) if g.get("areaName") else ""}</a> <a class="btn" href="/app/?alert=1">Get an alert for new places</a></p>')
     return _page(404, 'Page not found', '<p class="answer">We could not find this page.</p><p><a class="btn pri" href="/bangalore/">See all places in Bangalore</a></p>')
 

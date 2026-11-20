@@ -2,7 +2,7 @@
 title: "Moving to Bangalore for Your First Job: the First 30 Days"
 description: "Moving to Bangalore for a job? A week-by-week plan for your first 30 days: cash you need, choosing an area by commute, deposit, agreement, metro card and bills."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://uidai.gov.in/images/commdoc/List_of_Supporting_Document_for_Aadhaar_Enrolment_and_Update.pdf

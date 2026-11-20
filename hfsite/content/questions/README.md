@@ -28,7 +28,7 @@ No page per area × question: area data stays on area pages.
 | `guide` | `{href, text}` the long article, when one exists |
 | `faq_ids` | ids of written items in content/faqs/*.json to show as "More questions" |
 | `method` | one sentence on where the numbers come from |
-| `updated`, `author` | date the text last changed; "Akhilesh Khajuria, founder of HiFlatmate" (Article JSON-LD Person) |
+| `updated`, `author` | date the text last changed; "HiFlatmate team" (Article JSON-LD Organization) |
 | `related` | up to 5 other question slugs |
 | `checked`, `sources` | date the facts were checked; URLs of outside sources used |
 

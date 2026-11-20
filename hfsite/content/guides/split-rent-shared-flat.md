@@ -2,7 +2,7 @@
 title: "How to Split Rent in a Shared Flat (Fairly)"
 description: "How to split rent in a shared flat: equal, by room size, by features like attached bath or balcony, or by income, with a worked 3BHK example and bill splits."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://www.splitwise.com/

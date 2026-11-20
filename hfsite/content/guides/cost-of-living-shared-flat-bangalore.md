@@ -2,7 +2,7 @@
 title: "What a Room in a Shared Flat in Bangalore Really Costs Each Month (2026)"
 description: "What a room in a Bangalore shared flat costs: rent by area, bills on top, deposit and setup cost, from 203 room listings (Nov 2026)."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: draft
 sources:
   - https://hiflatmate.com/bangalore/rent-report/

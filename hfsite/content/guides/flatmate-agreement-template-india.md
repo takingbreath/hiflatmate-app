@@ -2,7 +2,7 @@
 title: "Flatmate Agreement Template for India (Free, Editable)"
 description: "A flatmate agreement template for India: rent share, deposit, setup cost, bills, notice and replacement rules. Copy it or download the editable Word file."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://www.indiacode.nic.in/bitstream/123456789/2187/2/A187209.pdf

@@ -2,7 +2,7 @@
 title: "Replacement Flatmates: How Deposits and Notice Work"
 description: "Flatmate replacement in Bangalore: how the deposit share, setup cost and notice period usually work, what to put in writing, and how to get your deposit back."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://pib.gov.in/PressReleasePage.aspx?PRID=1723636

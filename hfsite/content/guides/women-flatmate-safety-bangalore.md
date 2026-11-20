@@ -2,7 +2,7 @@
 title: "Safety Guide for Women Looking for Flatmates in Bangalore"
 description: "A practical safety guide for women looking for a female flatmate in Bangalore: checking the flat and building, meeting flatmates, first night, and helplines."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://ksp.karnataka.gov.in/page/Women+and+Children/Women+Safety/en

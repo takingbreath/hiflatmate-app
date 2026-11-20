@@ -2,7 +2,7 @@
 title: "How to Find Flatmates in Bangalore Without a Broker (2026)"
 description: "How to find flatmates in Bangalore without a broker: where real posts are, what to check on a visit, and typical rent, deposit and setup costs from live posts."
 updated: 2026-11-20
-author: "Akhilesh Khajuria, founder of HiFlatmate"
+author: "HiFlatmate team"
 status: approved
 sources:
   - https://hiflatmate.com/bangalore/near/rmz-ecospace/

@@ -173,9 +173,9 @@ def footer():
 <div><p class="fh">HiFlatmate</p><ul><li><a href="/about/">About</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/safety/">Safety</a></li><li><a href="/pricing/">Pricing</a></li><li><a href="/contact/">Contact us</a></li></ul></div>
 <div><p class="fh">Legal</p><ul><li><a href="/terms/">Terms</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/refund/">Refunds and cancellations</a></li><li><a href="/shipping/">Delivery policy</a></li></ul></div>
 </div></div>
-<p class="co">HiFlatmate is a service of Peereve Technologies Private Limited, 176F Sainik Colony, Jammu, Jammu and Kashmir 180011, India. Support: support@hiflatmate.com, [historical personal phone redacted].</p>
+<p class="co">HiFlatmate is a service of Peereve Technologies Private Limited. <a href="/contact/">Contact us</a>.</p>
 </footer>
-<a class="help" href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>{ic('whatsapp-logo-fill', 'wa')}<span>Need help?</span></a>
+<a class="help" href="mailto:support@hiflatmate.com?body=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa><span aria-hidden="true">✉</span><span>Need help?</span></a>
 <script src="/assets/offers.js?v={VER}" defer></script>
 <script src="/assets/journey.js?v={VER}" defer></script>
 <script src="/assets/hf.js?v={VER}" defer></script>
@@ -481,6 +481,45 @@ def hub_dists(a, n=3):
     if not p: return []
     return sorted(((km(p, hub_pt(h)), h[0], h[1]) for h in HUBS if hub_pt(h)), key=lambda x: x[0])[:n]
 
+def area_source_notes(tx):
+    """Keep the local guide's checked sources beside its text, separate from live listing dates."""
+    try:
+        reviewed = dt.date.fromisoformat(tx.get('reviewed', ''))
+    except (ValueError, TypeError):
+        return ''
+    if reviewed > TODAY:
+        return ''
+    publishers = {
+        'www.embassyofficeparks.com': 'Embassy REIT',
+        'eopwebsvr.blob.core.windows.net': 'Embassy REIT availability brochure',
+        'hal-india.co.in': 'Hindustan Aeronautics Limited',
+        'site.bbmp.gov.in': 'BBMP road records',
+        'www.pib.gov.in': 'Press Information Bureau',
+        'kride.in': 'K-RIDE',
+        'sansad.in': 'Parliament of India',
+        'pms.bbmpgov.in': 'BBMP parks',
+        'data.opencity.in': 'Government records hosted by OpenCity',
+        'www.bagmanegroup.com': 'Bagmane Group',
+        'kla.kar.nic.in': 'Karnataka Legislative Council',
+    }
+    links = []
+    seen = set()
+    for url in tx.get('sources') or []:
+        if not isinstance(url, str) or url in seen:
+            continue
+        source = urllib.parse.urlparse(url)
+        if source.scheme not in ('https', 'http') or not source.hostname or source.username or source.password:
+            continue
+        seen.add(url)
+        host = source.hostname.lower()
+        label = publishers.get(host, host.removeprefix('www.'))
+        links.append(f'<li><a href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(label)}</a></li>')
+    if not links:
+        return ''
+    return (f'<details class="note"><summary>Guide sources · reviewed '
+            f'<time datetime="{reviewed.isoformat()}">{reviewed.strftime("%d %b %Y")}</time></summary>'
+            f'<ul>{"".join(links)}</ul></details>')
+
 ALSO = {'Sarjapur Road': 'Sarjapur', 'HAL / Old Airport Road': 'Old Airport Road', 'Electronic City': 'E-City', 'CV Raman Nagar': 'C V Raman Nagar', 'BTM Layout': 'BTM', 'HSR Layout': 'HSR', 'JP Nagar': 'J P Nagar'}
 def area_faqs(a, rs, s_):
     out = []
@@ -538,7 +577,7 @@ for a in sorted(AREA_PAGES):
 {area_listings(a, rs) or f'<section class="sec"><h2>Places in {esc(a)}, newest first</h2><div class="grid">' + ''.join(card(r, eager=i < 2) for i, r in enumerate(rs)) + '</div></section>'}
 {alert_box('area=' + qs(a), 'in ' + a)}
 {area_map(a)}
-{f'<section class="sec"><h2>Living in {esc(a)}</h2><div class="prose">{guide}</div></section>' if guide else ''}
+{f'<section class="sec"><h2>Living in {esc(a)}</h2><div class="prose">{guide}</div>{area_source_notes(tx)}</section>' if guide else ''}
 {f'<section class="sec"><h2>Getting to work from {esc(a)}</h2>{"<p class=prose>" + esc(commute) + "</p>" if commute else ""}<div class="tiles">{hub_line}</div><p class="note">Straight-line distances. Travel time depends on traffic.</p></section>' if hubs else ''}
 <section class="sec"><h2>Questions about {esc(a)}</h2>{faq_block(page_faqs('area', rs, a, area_faqs(a, rs, s), 'areas', a, {'area': a}, tail=tx.get('faqs') or []))}</section>
 {f'<section class="sec"><h2>Areas near {esc(a)}</h2><div class="tiles">' + ''.join(f'<a class="tile" href="/bangalore/{AREA[o]}/">{esc(o)}<span>{len(BY_AREA[o])} · {d:.1f} km</span></a>' for d, o in near) + '</div></section>' if near else ''}
@@ -639,9 +678,9 @@ new_today = LIVE[:10]
 top_areas = sorted(AREA_PAGES, key=lambda a: (-len(BY_AREA[a]), a))[:8]
 n_new = sum(1 for r in LIVE if (NOW - posted(r)).total_seconds() < 86400)
 org = {'@context': 'https://schema.org', '@type': 'Organization', 'name': 'HiFlatmate', 'legalName': 'Peereve Technologies Private Limited', 'url': SITE + '/', 'logo': SITE + '/assets/logo-512.png',
-       'email': 'support@hiflatmate.com', 'telephone': '[historical personal phone redacted]',
-       'address': {'@type': 'PostalAddress', 'streetAddress': '176F Sainik Colony', 'addressLocality': 'Jammu', 'addressRegion': 'Jammu and Kashmir', 'postalCode': '180011', 'addressCountry': 'IN'}}
-org.update({'founder': {'@type': 'Person', 'name': 'Akhilesh Khajuria', 'jobTitle': 'Founder'}, 'foundingDate': '2026-11', 'areaServed': {'@type': 'City', 'name': 'Bangalore'}})   # brand facts (same Person as the guide author)
+       'email': 'support@hiflatmate.com',
+       'address': {'@type': 'PostalAddress', 'streetAddress': 'Gali 1, Sector 21', 'addressLocality': 'Noida', 'addressRegion': 'Uttar Pradesh', 'postalCode': '201301', 'addressCountry': 'IN'}}
+org.update({'foundingDate': '2026-11', 'areaServed': {'@type': 'City', 'name': 'Bangalore'}})   # company facts; no personal founder details
 if SAME_AS: org['sameAs'] = SAME_AS   # content/brand.json (written by the brand session)
 web = {'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'HiFlatmate', 'alternateName': 'hiflatmate.com', 'url': SITE + '/'}
 SEARCH_SVG = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>'
@@ -826,7 +865,7 @@ json.dump({'s': sug, 'o': OFF}, open(f'{HERE}/assets/suggest.json', 'w'), ensure
 os.makedirs(f'{HERE}/server', exist_ok=True)
 json.dump({r['id']: r['_url'] for r in LIVE}, open(f'{HERE}/server/places_live.json', 'w'))
 def sim_of(r):
-    pool = [x for x in LIVE if x.get('loc') == r.get('loc')] or LIVE
+    pool = similar(r)   # preserve room/whole-flat intent and prefer nearer matches, as on live listing pages
     return [{'u': x['_url'], 't': title_of(x) + (', ' + x['loc'] if x.get('loc') else ''), 'rent': money(x.get('rent')), 'ph': (x.get('photos') or [None])[0]} for x in pool[:6]]
 gone = {r['id']: {'url': r['_url'], 'title': title_of(r) + (', ' + r['loc'] if r.get('loc') else ''), 'area': AREA.get(r.get('loc')) if r.get('loc') in AREA_PAGES else None,
                   'areaName': r.get('loc') if r.get('loc') in AREA_PAGES else None, 'similar': sim_of(r)} for r in GONE}

@@ -54,8 +54,8 @@
     });
   });
 
-  // ---------- WhatsApp help links carry the page address ----------
-  document.querySelectorAll('[data-wa]').forEach(a => { a.href = 'https://wa.me/000000000000?text=' + encodeURIComponent('Hi HiFlatmate, I need help.\nPage: ' + location.href); });
+  // ---------- Support email links carry the page address ----------
+  document.querySelectorAll('[data-wa]').forEach(a => { a.href = 'mailto:support@hiflatmate.com?body=' + encodeURIComponent('Hi HiFlatmate, I need help.\nPage: ' + location.href); });
   if (document.querySelector('.stickycta')) document.body.classList.add('has-cta');
 
   // ---------- login state and poster photos (photos for everyone since 19 Nov) ----------

@@ -55,7 +55,7 @@ test('Razorpay dismissal verifies unpaid status before showing offer',async()=>{
  }finally{h.close();}
 });
 test('pending checkout cannot show a discount or another payment',async()=>{
- const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();h.state.status='pending';h.state.checkout.modal.ondismiss();await flush();assert.match(h.heading(),/Checking your payment/);assert.equal(h.state.calls.filter(c=>c.path==='/api/offers/retain').length,0);assert.equal(h.state.orders.length,1);
+ const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();h.state.status='pending';h.state.checkout.modal.ondismiss();await flush();assert(h.state.events.some(e=>e.n==='payment_recovery_started'&&e.p.trigger==='after_checkout_exit'));assert(h.state.events.some(e=>e.n==='payment_recovery_status'&&e.p.status==='pending'&&e.p.access_ready===false));assert(!h.state.events.some(e=>e.n==='purchase'));assert.match(h.heading(),/Checking your payment/);assert.equal(h.state.calls.filter(c=>c.path==='/api/offers/retain').length,0);assert.equal(h.state.orders.length,1);
  }finally{h.close();}
 });
 test('dismissed offer closes freely, is capped, and stays available inline',async()=>{
