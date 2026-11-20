@@ -173,7 +173,8 @@
     if (a) { window.hfTrack('generate_lead', { method: 'email_support', page: location.pathname }); return; }
     var al = t.closest('[data-alert]');
     if (al) { window.hfTrack('alert_signup_click', { from: location.pathname }); return; }
-    var c = t.closest('[data-contact]');
+    // Page containers also carry data-contact as a display label; only actionable controls represent contact clicks.
+    var c = t.closest('a[data-contact], button[data-contact]');
     if (c) { window.hfTrack('contact_click', { item_id: c.getAttribute('data-contact'), method: c.getAttribute('data-hfj-method') || 'post' }); return; }
     var l = t.closest('a[href]');
     if (l && /^\/login\//.test(l.getAttribute('href') || '')) window.hfTrack('login_click', { from: location.pathname });
