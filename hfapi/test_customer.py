@@ -167,9 +167,9 @@ class JourneyTests(unittest.TestCase):
         body['method']='invalid';self.assertEqual(self.client.post('/api/contact/attempt',json=body).status_code,400)
     def test_conflicting_verified_identities_cannot_merge(self):
         self.user();self.user(2);self.client.cookies.set('hf_s','session-1')
-        self.client.cookies.set('hf_g','state|/app/|1');Provider.info['sub']='google-2'
+        self.client.cookies.set('hf_g','state|/app/?open=a&free=1|1');Provider.info['sub']='google-2'
         result=self.client.get('/api/auth/google/callback?code=fixture&state=state',follow_redirects=False)
-        self.assertIn('identity_conflict',result.headers['location']);self.assertEqual(len(self.sql('SELECT * FROM users')),2)
+        self.assertIn('identity_conflict',result.headers['location']);self.assertIn('verify=1',result.headers['location']);self.assertIn('open%3Da',result.headers['location']);self.assertEqual(len(self.sql('SELECT * FROM users')),2)
     def test_free_does_not_consume_credit_for_already_paid_place(self):
         self.user();self.access();self.client.get('/api/free/status')
         self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'a'}).status_code,409)

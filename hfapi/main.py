@@ -247,15 +247,20 @@ async def google_cb(req: Request, code: str = '', state: str = ''):
     parts = (req.cookies.get('hf_g') or '').split('|')
     st, nxt = (parts + ['', ''])[:2]
     link_uid = int(parts[2]) if len(parts)==3 and parts[2].isdigit() else 0
+    nxt = nxt if nxt.startswith('/') and not nxt.startswith('//') and '\\' not in nxt and not any(ord(c)<32 for c in nxt) else '/app/'
+    def failed(reason):
+        params={'error':reason,'next':nxt}
+        if link_uid: params['verify']='1'
+        return RedirectResponse('/login/?'+urllib.parse.urlencode(params))
     current = user(req)
-    if link_uid and (not current or current['id'] != link_uid): return RedirectResponse('/login/?error=link_session')
-    if not code or not st or not hmac.compare_digest(st, state): return RedirectResponse('/login/?error=google')
+    if link_uid and (not current or current['id'] != link_uid): return failed('link_session')
+    if not code or not st or not hmac.compare_digest(st, state): return failed('google')
     async with httpx.AsyncClient(timeout=10) as h:
         t = await h.post('https://oauth2.googleapis.com/token', data={'code': code, 'client_id': E('GOOGLE_CLIENT_ID'), 'client_secret': E('GOOGLE_CLIENT_SECRET'), 'redirect_uri': f'{SITE}/api/auth/google/callback', 'grant_type': 'authorization_code'})
-        if t.status_code != 200: return RedirectResponse('/login/?error=google')
+        if t.status_code != 200: return failed('google')
         info = (await h.get('https://openidconnect.googleapis.com/v1/userinfo', headers={'Authorization': 'Bearer ' + t.json()['access_token']})).json()
     sub, email, name = info.get('sub'), info.get('email'), info.get('name')
-    if not sub or not email or info.get('email_verified') is not True: return RedirectResponse('/login/?error=google_unverified')
+    if not sub or not email or info.get('email_verified') is not True: return failed('google_unverified')
     now = int(time.time())
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
@@ -263,11 +268,11 @@ async def google_cb(req: Request, code: str = '', state: str = ''):
         u = c.execute('SELECT id FROM users WHERE google_sub=?', (sub,)).fetchone()
         if link_uid:
             uid = link_uid
-            if current.get('google_sub') and current['google_sub'] != sub: return RedirectResponse('/login/?error=identity_conflict')
+            if current.get('google_sub') and current['google_sub'] != sub: return failed('identity_conflict')
             try:
                 if u and u['id'] != uid: merge_users(c,uid,u['id'])
                 c.execute('UPDATE users SET google_sub=?,email=?,name=COALESCE(name,?),google_verified=1 WHERE id=?', (sub,email,name,uid))
-            except ValueError: return RedirectResponse('/login/?error=identity_conflict')
+            except ValueError: return failed('identity_conflict')
         else:
             uid = u['id'] if u else c.execute('INSERT INTO users(google_sub,email,name,google_verified,created_at,src) VALUES(?,?,?,1,?,?)', (sub,email,name,now,src_of(req))).lastrowid
             c.execute('UPDATE users SET google_verified=1,email=? WHERE id=?', (email,uid))

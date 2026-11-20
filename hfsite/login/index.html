@@ -88,7 +88,7 @@ $('google').href='/api/auth/google/start?next='+encodeURIComponent(next);
 const e=params.get('error'); if(e) T('login_error',{method:'google',reason:e}); if(e==='google_not_ready') msg('Google login opens very soon. Please use your phone for now.',true); else if(e==='identity_conflict') msg('That identity belongs to another account. Use your original account or ask support to help.',true); else if(e==='link_session') msg('Your session changed. Please sign in again to finish verification.',true); else if(e) msg('Google verification did not finish. Please try again.',true);
 fetch('/api/me').then(r=>r.json()).then(j=>{
   if(!j.user)return;
-  if(params.get('verify')!=='1'){location.replace(next);return;}
+  if(params.get('verify')!=='1'){if(!e)location.replace(next);return;}
   linking=true;
   document.querySelector('h1').textContent='Verify your free unlock';
   document.querySelector('.sub').textContent='Verify a Google email and a mobile number to unlock one place free. One free unlock per person.';
@@ -97,6 +97,7 @@ fetch('/api/me').then(r=>r.json()).then(j=>{
   document.querySelector('.or').hidden=true;
   if(j.user.phone_verified)$('pf').hidden=true;
   if(j.user.google_verified)$('google').hidden=true;
+  if(e)return;
   if(j.user.phone_verified&&j.user.google_verified)location.replace(next);
   else if(j.user.phone_verified)msg('Your phone is verified. Continue with Google to finish.');
   else if(j.user.google_verified)msg('Your Google email is verified. Add your mobile number to finish.');
