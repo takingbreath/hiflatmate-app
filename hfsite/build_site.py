@@ -8,6 +8,10 @@ import datetime as dt, hashlib, html, json, math, os, re, shutil, statistics as 
 from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+try:
+    REPORTED_CLOSED = set(json.load(open(f'{HERE}/server/availability.json')).get('closed', []))
+except FileNotFoundError:
+    REPORTED_CLOSED = set()
 W = os.path.dirname(HERE)
 SITE = 'https://hiflatmate.com'
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -57,7 +61,7 @@ def alert_box(app_q, where):
     app = '/app/?' + app_q + '&alert=1'
     return (f'<section class="sec alertbox"><h2>Get new places {esc(where)} by email</h2><p class="prose">We email you once a day when a new place is posted here. It is free, and you can stop it with one click.</p>'
             f'<a class="btn pri" href="/login/?next={qs(app)}" data-alert="{esc(app)}">🔔 Email me new places</a>'
-            '<p class="note" style="margin-top:12px">Moving soon and no time to call around? With <a href="/pricing/#find">We find it for you</a> (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours.</p></section>')
+            '<p class="note" style="margin-top:12px">Moving soon and no time to call around? With <a href="/pricing/#find">Assisted</a> (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours.</p></section>')
 def kfmt(n): return ('₹%gk' % round(n / 1000, 1)).replace('.0k', 'k') if n else ''
 def ic(name, cls=''): return ICONS.get(name, '').replace('<svg ', f'<svg class="i {cls}" width="18" height="18" aria-hidden="true" ', 1)
 def posted(r):
@@ -96,7 +100,7 @@ def poster_history(r):
 def slug_of(r): return slug(title_of(r) + ('-' + FOR[r['for']] if r.get('for') in FOR else ''))[:40]
 
 def is_live(r):
-    if r.get('gone'): return False
+    if r.get('gone') or r['id'] in REPORTED_CLOSED: return False
     if (NOW - posted(r)).days > 30: return False
     a = r.get('avail')
     if a:
@@ -146,15 +150,16 @@ def head(title, desc, path, robots='index,follow', og_img='/assets/og/bangalore.
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 {FONTS}
 {('<style>' + HF_CSS + '</style><link rel="prefetch" href="/assets/hf.css?v=' + VER + '" as="style">') if inline_css else '<link rel="stylesheet" href="/assets/hf.css?v=' + VER + '">'}
+<link rel="stylesheet" href="/assets/journey.css?v={VER}">
 {lds}
 {ANALYTICS}
 <script src="/assets/an.js?v={VER}" defer></script>{extra}
 </head>
 <body id="top"{(' class="' + body_cls + '"') if body_cls else ''}>'''
 
-def header():
+def header(home=False):
     return f'''<header class="hdr gut"><div class="wrap"><a class="logo" href="/" aria-label="HiFlatmate home"><span class="hi">hi</span>flatmate</a>
-<nav><a class="hide-s" href="/bangalore/">Bangalore</a><a class="hide-s" href="/pricing/">Pricing</a><a class="btn-login" id="acct" href="/login/">Log in</a></nav></div></header>'''
+<nav><a class="hide-s" href="/bangalore/">Bangalore</a>{'' if home else '<a class="hide-s" href="/pricing/">Pricing</a>'}<a class="btn-login" id="acct" href="/login/">Log in</a></nav></div></header>'''
 
 def footer():
     top = sorted(BY_AREA, key=lambda a: (-len(BY_AREA[a]), a))[:8]
@@ -172,6 +177,7 @@ def footer():
 </footer>
 <a class="help" href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>{ic('whatsapp-logo-fill', 'wa')}<span>Need help?</span></a>
 <script src="/assets/offers.js?v={VER}" defer></script>
+<script src="/assets/journey.js?v={VER}" defer></script>
 <script src="/assets/hf.js?v={VER}" defer></script>
 </body></html>'''
 
@@ -266,7 +272,7 @@ shutil.rmtree(f'{HERE}/bangalore', ignore_errors=True)
 from page_state import PageState, UPD   # honest dates + 7-day index hold (20 Nov 2026)
 PS = PageState(HERE, TODAY)
 UPDATED = UPD   # each page's own date replaces this marker in write()
-VER = hashlib.sha1(open(f'{HERE}/assets/hf.css', 'rb').read() + open(f'{HERE}/assets/hf.js', 'rb').read() + open(f'{HERE}/assets/an.js', 'rb').read() + open(f'{HERE}/assets/offers.js', 'rb').read()).hexdigest()[:8] if os.path.exists(f'{HERE}/assets/hf.js') else '1'
+VER = hashlib.sha1(open(f'{HERE}/assets/hf.css', 'rb').read() + open(f'{HERE}/assets/hf.js', 'rb').read() + open(f'{HERE}/assets/an.js', 'rb').read() + open(f'{HERE}/assets/offers.js', 'rb').read() + open(f'{HERE}/assets/journey.js', 'rb').read() + open(f'{HERE}/assets/journey.css', 'rb').read()).hexdigest()[:8] if os.path.exists(f'{HERE}/assets/hf.js') else '1'
 def lastmod(rs): return max((posted(r) for r in rs), default=NOW).strftime('%Y-%m-%d')
 
 # which pages exist (needed by footer and links before pages are written)
@@ -431,21 +437,14 @@ def place_page(r):
 <div class="share"><label for="shl">Link to this place</label><div class="shrow"><input id="shl" readonly value="{SITE}/r/{r['id']}"><button class="btn" type="button" data-copy="{SITE}/r/{r['id']}">🔗 Copy</button><button class="btn" type="button" data-share="{SITE}/r/{r['id']}" hidden>Share</button></div></div>
 </div>
 <aside class="lock" id="lock" data-n="{len(LIVE)}">
-<h2>🔒 {contact_label(r)}</h2>
-<p>Unlock it and talk to the poster directly. No broker in between.</p>{locked_preview(r)}
-<div class="plans"><button class="plan best" data-pay="month" type="button"><em>Best value</em><b>₹699</b><span>Every place for 3 months, new ones included</span></button>
-<button class="plan" data-pay="one" type="button"><b>₹499</b><span>Only this place, 30 days</span></button>
-<button class="plan conc" data-pay="concierge" type="button" hidden><b>₹2,499</b><span>We find it for you: a shortlist of free places in 48 hours, plus all places</span></button></div>
-<p class="note stock">{len(LIVE)} places open now · {NEW7} new in the last 7 days. With the pass, every new place opens for you too.</p>
-{f'<p class="note anchor">Brokers in Bangalore often charge one month’s rent: {money(r["rent"])} for this place. HiFlatmate charges ₹699 for every place, for 3 months.</p>' if r.get('rent') else ''}
-<p class="note">✅ The contact does not work, or the post is fake? You get a full refund within 7 days.</p>
-<p class="note">One-time payment by UPI or card, taxes included, no auto-renewal. The contact opens within a minute. <a href="/refund/">Refund policy</a>. Never pay a deposit or token money before you see the place.</p>
-<p class="note">Questions before you pay? <a href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>Chat with us on WhatsApp</a></p>
-<div id="unlocked" hidden></div>
+<h2>{contact_label(r)}</h2>
+<p>Talk to the person who posted this place. No broker in between.</p>{locked_preview(r)}
+<div data-journey-id="{r['id']}" data-journey-title="{esc(h1)}" data-journey-label="{esc(contact_label(r))}"><a class="btn pri" href="/app/?open={r['id']}">See contact options</a></div>
+<p class="note">Never pay a deposit or token money before you see the place.</p>
 <p class="note" style="margin-top:12px"><button class="linkbtn" data-save="{r['id']}" type="button">Save this place</button> · <button class="linkbtn" data-report="{r['id']}" type="button">Report</button> · <button class="linkbtn" data-claim="{r['id']}" type="button">I posted this: remove it</button></p>
 </aside>
 </div>
-<a class="stickycta" href="#lock">🔒 {contact_label(r)} · from ₹499</a>
+<a class="stickycta" href="#lock">{contact_label(r)}</a>
 {(lambda fq: f'<section class="sec"><h2>Questions about this place</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('listing', BY_AREA.get(loc) or [], loc or 'Bangalore', [], 'listing', None, {'area': loc or 'Bangalore'}, this=r))}
 <section class="sec"><h2>Similar places nearby</h2><div class="grid">{''.join(card(x) for x in sim)}</div>
 <p>{f'<a class="more" href="/bangalore/{AREA[loc]}/">All places in {esc(loc)} →</a>' if loc in AREA_PAGES else '<a class="more" href="/bangalore/">All places in Bangalore →</a>'}</p></section>
@@ -652,7 +651,7 @@ HUB_LOOK = {'rmz-ecospace': ('🌿', 'mint'), 'embassy-tech-village': ('🏘️'
             'bagmane-tech-park': ('🌳', 'butter'), 'manyata-tech-park': ('🏙️', 'blush'), 'electronic-city': ('⚡', 'sky')}
 def hub_li(sl):
     e, c = HUB_LOOK.get(sl, ('💼', 'lav')); n = len(NEAR[sl][2])
-    return (f'<li><a href="/bangalore/near/{sl}/"><span class="emo" style="--c:var(--{c})" aria-hidden="true">{e}</span>'
+    return (f'<li><a href="/app/?near={esc(NEAR[sl][0][0])}&amp;lat={NEAR[sl][1][0]}&amp;lng={NEAR[sl][1][1]}"><span class="emo" style="--c:var(--{c})" aria-hidden="true">{e}</span>'
             f'<span><b>{esc(NEAR[sl][0][0])}</b><small>{n} {"place" if n == 1 else "places"}</small></span></a></li>')
 # three real room photos for the closing card: newest furnished places that have photos
 def end_src(name):
@@ -680,12 +679,12 @@ LANDING_TAIL = """<script>
 })();
 </script>"""
 landing = f'''{head('Flats and Flatmates in Bangalore: Rooms, PGs, No Brokerage | HiFlatmate', f'{len(LIVE)} rooms, flats and PGs in Bangalore from the last 30 days. Rent, deposit, move-in date and nearest metro. Contact the poster directly, no brokerage.', '/', 'index,follow', '/assets/og/bangalore.png', [org, web], 'home', LANDING_JS, inline_css=True)}
-{header()}
+{header(home=True)}
 <main>
 <section class="hero gut"><div class="in">
 <div class="cluster" aria-hidden="true"><span style="--c:var(--blush);--e:var(--blush-e)">🏠</span><span>🔑</span><span style="--c:var(--butter);--e:var(--butter-e)">🛋️</span><span style="--c:var(--lav);--e:var(--lav-e)">🚇</span><span style="--c:var(--mint);--e:var(--mint-e)">💼</span><span>🐶</span><span style="--c:var(--peach);--e:var(--peach-e)">☕</span></div>
-<h1>Rooms, flats and flatmates in Bangalore</h1>
-<p class="lede">{live_line} From flatmates and owners, with broker posts left out. Rent, photos and <span class="nowrap">move-in</span> dates are free.</p>
+<h1>Find your next flat and flatmate in Bangalore. <span class="nowrap">No brokerage.</span></h1>
+<p class="lede">{live_line} Compare rent, photos and move-in dates. Search near your office, college or favourite area.</p>
 <form class="sbox" id="sform" role="search" action="/app/" method="get" autocomplete="off">
 <label class="sr" for="sq">Where do you work, study or want to live?</label>
 <div class="fwrap"><div class="field">{SEARCH_SVG}<input id="sq" name="q" type="search" placeholder="Office, college or area" aria-autocomplete="list" aria-controls="sugg" enterkeyhint="search"><button class="clear" type="button" id="sclear" aria-label="Clear" hidden>×</button></div>
@@ -704,24 +703,24 @@ landing = f'''{head('Flats and Flatmates in Bangalore: Rooms, PGs, No Brokerage 
 
 <section class="band" aria-labelledby="h-new"><h2 id="h-new" class="gut">{'New today' if n_new >= 5 else 'Newest places'}</h2>
 <div class="strip">{''.join(card(r, eager=i < 2, sizes='264px') for i, r in enumerate(new_today))}</div>
-<div class="center gut"><a class="btn lg" href="/bangalore/">See all {len(LIVE)} places {ARROW}</a></div></section>
+<div class="center gut"><a class="btn lg" href="/app/">See all {len(LIVE)} places {ARROW}</a></div></section>
 
 <section class="band gut" id="offices" aria-labelledby="h-off"><h2 id="h-off">Start with your office</h2>
 <div class="night"><ul>{''.join(hub_li(sl) for sl in sorted(NEAR_PAGES, key=lambda x: (-len(NEAR[x][2]), x)))}</ul>
 <p>Another office or college? <a href="#top" data-focus-search>Type it in the search</a>.</p></div></section>
 
 <section class="band gut" aria-labelledby="h-areas"><h2 id="h-areas">Popular areas</h2>
-<ul class="areas">{''.join(f'<li><a class="tile" href="/bangalore/{AREA[a]}/">{esc(a)}<span>{len(BY_AREA[a])}</span></a></li>' for a in top_areas)}</ul></section>
+<ul class="areas">{''.join(f'<li><a class="tile" href="/app/?area={esc(a)}">{esc(a)}<span>{len(BY_AREA[a])}</span></a></li>' for a in top_areas)}</ul></section>
 
 <section class="band gut" aria-labelledby="h-picks"><h2 id="h-picks">Quick picks</h2>
-<ul class="picks" data-shelf>{''.join(f'<li style="--i:{i}"><a class="pick" href="/bangalore/{sl}/"><b>{n}</b><span>{esc(h1.replace(" in Bangalore", ""))}</span></a></li>' for i, (sl, (h1, n)) in enumerate(NEED_PAGES.items()))}</ul></section>
+<ul class="picks" data-shelf>{''.join(f'<li style="--i:{i}"><a class="pick" href="/app/?{dict((x[0],x[4]) for x in NEEDS)[sl]}"><b>{n}</b><span>{esc(h1.replace(" in Bangalore", ""))}</span></a></li>' for i, (sl, (h1, n)) in enumerate(NEED_PAGES.items()))}</ul></section>
 
 <section class="band gut" aria-labelledby="h-end"><div class="endcard">
 <div class="endart" aria-hidden="true">{end_art}</div>
 <div class="endbody"><h2 id="h-end">Your next room is one search away.</h2>
-<ol class="steps"><li><span>1</span>Search by office, college or area</li><li><span>2</span>Compare photos, rent and metro</li><li><span>3</span>Unlock and message the poster</li></ol>
-<p class="free"><b>Searching is free.</b> The poster's contact unlocks from ₹499. No time to call around? <a href="/pricing/#find">We find it for you</a>.</p>
-<a class="btn pri lg" href="#top" data-focus-search>Search {len(LIVE)} places {ARROW}</a></div>
+<ol class="steps"><li><span>1</span>Search by office, college or area</li><li><span>2</span>Compare photos, rent and metro</li><li><span>3</span>Find a match and get in touch</li></ol>
+<p class="free">Find a room in a shared flat, a whole flat, or your next flatmate. No brokerage.</p>
+<a class="btn pri lg" href="/app/">Search {len(LIVE)} places {ARROW}</a></div>
 </div></section>
 </main>
 {footer().replace('<script src="/assets/hf.js', LANDING_TAIL + '<script src="/assets/hf.js', 1)}'''
@@ -738,7 +737,7 @@ simple('/how-it-works/', 'How HiFlatmate works', 'How HiFlatmate works | HiFlatm
 <p><b>2. Shortlist.</b> Log in with your phone or Google to save places and get an email when a new place matches.</p>
 <p><b>3. Unlock and message.</b> Pay ₹499 for one place for 30 days, or ₹699 for every place for 3 months, including the new ones that come in. You get the poster's contact and the full post. You talk to the person directly. We charge no brokerage and take nothing from the rent.</p>
 <p><b>New places every day.</b> Owners, tenants and flatmates post new places every day. We show each one in the same format: rent, deposit, move-in date, area, photos and who lives there. Posts that look like broker posts are left out, and a place leaves the site 30 days after it was posted.</p>
-<p><b>Too busy to call?</b> With "We find it for you" (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours. <a href="/pricing/#find">See how it works</a>.</p>
+<p><b>Too busy to call?</b> With Assisted (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours. <a href="/pricing/#find">See how it works</a>.</p>
 <p><b>Is this your post?</b> Open it and choose "I posted this: remove it". We remove it within 2 working days.</p>''')
 simple('/safety/', 'Safety when you look for a room', 'Safety tips for finding flatmates in Bangalore | HiFlatmate', 'How to avoid rent and token-money scams when you look for a room or flatmates in Bangalore.',
        '''<p>Most people who post a room are real flatmates. A few are not. These rules keep you safe.</p>

@@ -82,9 +82,8 @@
     $$('.tg').forEach(b => b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); window.hfTrack && hfTrack('filter_applied', { filter: 'landing_toggle', filter_value: b.dataset.t, on }); }));
     function target(it) {
       const t = toggles();
-      if (!t.length) return it.u;
       const base = it.t === 'a' && !it.near ? 'area=' + encodeURIComponent(it.n) : (it.u.includes('lat=') ? it.u.split('?')[1] : 'near=' + encodeURIComponent(it.n) + (it.lat ? '&lat=' + it.lat + '&lng=' + it.lng : ''));
-      return '/app/?' + base + '&' + t.join('&');
+      return '/app/?' + base + (t.length ? '&' + t.join('&') : '');
     }
     function render(text) {
       const n = norm(text);
@@ -135,7 +134,7 @@
       const exact = SUG && raw && SUG.find(it => norm(it.n) === norm(raw));
       window.hfTrack && hfTrack('search', { search_term: raw.slice(0, 100), how: exact ? 'enter_exact' : 'enter_text', result_type: exact ? (KIND[exact.t] || exact.t) : (raw ? 'all_posts' : 'browse'), toggles: t.join(',') || undefined });
       if (exact) { location.href = target(exact); return; }
-      if (!raw) { location.href = t.length ? '/app/?' + t.join('&') : '/bangalore/'; return; }
+      if (!raw) { location.href = t.length ? '/app/?' + t.join('&') : '/app/'; return; }
       location.href = '/app/?q=' + encodeURIComponent(raw) + (t.length ? '&' + t.join('&') : '');
     });
   }
@@ -155,67 +154,12 @@
     const id = main.dataset.place, lock = $('#lock'), out = $('#unlocked');
     fetch('/api/view', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
     window.hfTrack && hfTrack('view_item', { item_id: id, page: 'place', area: main.dataset.area || undefined, kind: main.dataset.kind || undefined, price: main.dataset.rent ? +main.dataset.rent : undefined });
-    const md = t => esc(t || '').replace(/^#{1,6}\s*(.+)$/gm, '<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/^[ \t]*[*\-][ \t]+/gm, '• ');
-    async function check() {
-      let r; try { r = await fetch('/api/listing/' + encodeURIComponent(id)); } catch (e) { return; }
-      if (r.status === 200) {
-        const d = await r.json();
-        $('.plans', lock).hidden = true;
-        window.hfTrack && hfTrack('contact_viewed', { item_id: id, page: 'place' });
-        const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return 'link'; } }, ph = d.phones || [], b = [];
-        const ROLE = {owner: 'Owner', flatmate: 'Flatmate', poster: 'Posted it', caretaker: 'Caretaker'}, waSvg = ($('.person .wa svg') || {}).outerHTML || '';
-        const people = (d.people || ph.map(p => ({phone: p}))).map(p => `<div class="person"><div class="pn"><b>${esc(p.name || 'Phone')}</b>${ROLE[p.role] ? `<span>${ROLE[p.role]}</span>` : ''}</div><div class="pc"><a class="call" data-contact="${esc(id)}" href="tel:+91${p.phone}">📞 ${p.phone.slice(0, 5)} ${p.phone.slice(5)}</a><a class="wa" data-contact="${esc(id)}" href="https://wa.me/91${p.phone}" target="_blank" rel="noopener">${waSvg}<span>WhatsApp</span></a></div></div>`).join('');
-        $$('.preview', lock).forEach(x => x.hidden = true);
-        (d.people && d.people.length ? [] : d.whatsapp || []).filter(u => !ph.some(p => u.includes(p))).forEach(u => b.push(`<a class="btn" data-contact="${esc(id)}" href="${esc(u)}" target="_blank" rel="noopener">💬 WhatsApp</a>`));
-        (d.emails || []).forEach(e => b.push(`<a class="btn" data-contact="${esc(id)}" href="mailto:${esc(e)}">✉️ ${esc(e)}</a>`));
-        (d.maps || []).forEach((u, i) => b.push(`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">📍 Exact location${d.maps.length > 1 ? ' ' + (i + 1) : ''}</a>`));
-        (d.forms || []).forEach(u => b.push(`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">📝 Poster’s form</a>`));
-        (d.links || []).forEach(u => b.push(`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener nofollow">🔗 ${esc(host(u))}</a>`));
-        out.innerHTML = `<p>✅ Unlocked. Message the person who posted it.</p>${people}${b.length ? `<div class="contacts">${b.join('')}</div>` : ''}<p><a class="btn pri" data-contact="${esc(id)}" href="${esc(d.link)}" target="_blank" rel="noopener nofollow">${esc(ph.length ? 'Open the full post' : (main.dataset.contact || 'Contact the poster'))}</a></p>${d.society ? `<p><b>Society:</b> ${esc(d.society)}</p>` : ''}${d.text ? `<h3>Full post</h3><div class="posttext">${md(d.text)}</div>` : ''}`;
-        out.innerHTML += `<p class="note"><button class="linkbtn" data-taken type="button">Already taken? Tell us</button></p>`;
-        out.hidden = false;
-        $('[data-taken]', out).addEventListener('click', async e => {
-          e.target.disabled = true; window.hfTrack && hfTrack('taken_click', { item_id: id, page: 'place' });
-          const j = window.hfOffers && await hfOffers.taken(id, p => pay(p));
-          toast(j ? 'Thank you. This helps the next person.' : 'Could not send. Please try again.');
-        });
-        // the third different contact opened in this browser: offer "We find it for you" once (only while the team takes such orders)
-        try {
-          const seen = new Set(JSON.parse(localStorage.getItem('hf_cv') || '[]')); seen.add(id); localStorage.setItem('hf_cv', JSON.stringify([...seen].slice(-50)));
-          if (seen.size >= 3 && !sessionStorage.getItem('hf_cc') && window.hfOffers) { sessionStorage.setItem('hf_cc', '1'); setTimeout(() => hfOffers.concierge(p => pay(p), 'third_contact'), 1500); }
-        } catch (e) {}
-      }
-    }
-    document.addEventListener('hf:me', () => { if (ME) check(); });
-    function loadRzp() { return window.Razorpay ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://checkout.razorpay.com/v1/checkout.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
-    const N = +lock.dataset.n || 0, PRICE = (window.hfOffers && hfOffers.PRICE) || { one: 499, month: 699 };
-    async function pay(plan) {
-      const T = (n, x) => window.hfTrack && hfTrack(n, Object.assign({ item_id: id, plan, value: PRICE[plan], currency: 'INR', page: 'place' }, x || {}));
-      T('unlock_click', { logged_in: !!ME });
-      if (!ME) { T('login_required', { reason: 'unlock' }); login(); return; }
-      if (window.hfOffers) { const p2 = await hfOffers.bump(plan, N); if (p2 !== plan) return pay2(p2, T); }
-      return pay2(plan, T);
-    }
-    async function pay2(plan, T0) {
-      const T = (n, x) => window.hfTrack && hfTrack(n, Object.assign({ item_id: id, plan, value: PRICE[plan], currency: 'INR', page: 'place' }, x || {}));
-      let j;
-      try { const r = await fetch('/api/pay/order', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ plan, listing_id: id }) }); j = await r.json(); if (r.status === 401) { T('login_required', { reason: 'unlock' }); login(); return; } if (!r.ok) { T('payment_error', { step: 'order', reason: String(j.detail || r.status).slice(0, 80) }); toast(j.detail || 'Payment could not start. Please try again.'); return; } await loadRzp(); }
-      catch (e) { T('payment_error', { step: 'order', reason: 'network' }); toast('Payment could not start. Please check your connection.'); return; }
-      T('begin_checkout', { transaction_id: j.order_id });
-      const rz = new Razorpay({ key: j.key_id, amount: j.amount, currency: 'INR', name: 'HiFlatmate', description: j.description, order_id: j.order_id, prefill: j.prefill, theme: { color: '#232946' },
-        modal: { ondismiss: () => { T('payment_dismissed', { transaction_id: j.order_id }); window.hfOffers && hfOffers.dismissed(plan, id, p => pay(p)); } },
-        handler: async resp => { const v = await fetch('/api/pay/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(resp) }); if (v.ok) { T('purchase', { transaction_id: j.order_id, value: j.amount / 100 }); toast('Payment done. Contact unlocked.'); check(); const vj = await v.json().catch(() => ({})); if (window.hfOffers) { if (vj.brief) hfOffers.brief(); else hfOffers.paid(plan, N, p => pay2(p)); } } else { T('payment_error', { step: 'verify', transaction_id: j.order_id }); toast('We could not confirm the payment. Write to support@hiflatmate.com with your order id.'); } } });
-      rz.on('payment.failed', r => { const er = (r && r.error) || {}; T('payment_failed', { transaction_id: j.order_id, code: er.code, reason: er.reason, step: er.step, source: er.source }); });
-      rz.open();
-    }
-    $$('[data-pay]').forEach(b => b.addEventListener('click', () => pay(b.dataset.pay)));
-    // "We find it for you" shows only while the team takes such orders. Links from our emails open an offer (?offer=249, ?concierge=1).
-    window.hfOffers && hfOffers.eligible().then(e => { if (e.concierge) $$('[data-pay="concierge"]').forEach(b => { b.hidden = false; }); });
+    const pay = p => window.hfJourney.begin(p, {id, title:document.querySelector('h1').textContent, label:main.dataset.contact});
     document.addEventListener('hf:me', () => {
       if (!ME || !window.hfOffers) return; const q = new URL(location.href).searchParams;
-      if (q.get('offer') === '249') hfOffers.dismissed('one', id, p => pay(p));
-      else if (q.get('concierge') === '1') hfOffers.concierge(p => pay2(p), 'link');
-    }, { once: true });
+      if (q.get('offer') === '249') hfOffers.dismissed('one', id, pay);
+      else if (q.get('concierge') === '1') hfOffers.concierge(pay, 'link');
+    }, {once:true});
     const saveB = $('[data-save]');
     saveB && saveB.addEventListener('click', async () => {
       if (!ME) { window.hfTrack && hfTrack('login_required', { reason: 'save', item_id: id }); login(); return; }

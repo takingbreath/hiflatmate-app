@@ -556,7 +556,7 @@ function matesLong(r){ const g=r.mg==='Female'?(r.mc===1?'woman':'women'):r.mg==
 const has=(r,m)=>m==='Attached bath'?r.bath==='Attached':m==='Furnished'?r.furn==='Fully furnished':m==='Pets at home'?(r.tags||[]).some(t=>t==='Pets at home'||t==='Pet friendly'):(r.tags||[]).includes(m);
 
 function match(r,skip){
-  if(HIDE.has(r.id)) return false;
+  if(HIDE.has(r.id)||(window.hfClosed||new Set()).has(r.id)) return false;
   if((r.city||'Bangalore')!==S.city) return false;
   const offer=OFFER.has(r.kind);
   if(S.tab==='places'?!offer:offer) return false;
@@ -734,7 +734,7 @@ function renderDetail(){
     <p class="note">Check these details with the poster before you pay any deposit.</p>
     ${offer?`<button class="linkbtn" data-act="hide" data-v="${r.id}">Hide this place from my results</button>`:''}
   </div>
-  <div class="sh-foot">${open?`<a class="btn pri" data-contact="${r.id}" href="${esc(L.link)}" target="_blank" rel="noopener">${contactLabel(r)} ${ic('arrow-square-out','s')}</a>`:offer?`<button class="btn pri" data-act="pay" data-v="month">🔓 Unlock contact</button>`:''}<button class="btn" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}">${ic('bookmark-simple')}${S.saved.has(r.id)?'Saved':'Save'}</button></div>`;
+  <div class="sh-foot"><span data-hfj-sticky="${r.id}">${offer?`<button class="btn pri" data-act="contact-options">${contactLabel(r)}</button>`:''}</span><button class="btn" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}">${ic('bookmark-simple')}${S.saved.has(r.id)?'Saved':'Save'}</button></div>`;
   bindTracks(sheet);
 }
 function history_(r){ const n=r.byPosts||1,p=r.byPlaces||1,since=r.bySince?new Date(r.bySince+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'';
@@ -787,44 +787,22 @@ function lockedPreview(r){ const k=r.lock||{}, ppl=k.people||[], rows=[];
   if(k.words) li.push(`📝 The full post (${k.words} words)`);
   return `<div class="preview">${rows.join('')}${li.length?`<ul class="hl">${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`; }
 function mdLite(t){ return esc(t||'').replace(/^#{1,6}\s*(.+)$/gm,'<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^[ \t]*[*\-][ \t]+/gm,'• '); }
-function lockBlock(r){ const L=LOCK[r.id];
-  if(!L) return `<div class="pay"><p class="note">Checking your access…</p></div>`;
-  if(L.link) return `<div class="sec unlocked"><h4>Contact and full post</h4><p>${ic('check-circle','s')} Unlocked. Message the person who posted it.</p>${peopleHTML(L,r.id)}${contactsHTML(Object.assign({},L,{phones:[],whatsapp:(L.people||[]).length?[]:L.whatsapp}),r.id)}<p><a class="btn pri" data-contact="${r.id}" href="${esc(L.link)}" target="_blank" rel="noopener">${(L.people||L.phones||[]).length?'Open the full post':contactLabel(r)} ${ic('arrow-square-out','s')}</a></p>${L.society?`<p><b>Society:</b> ${esc(L.society)}</p>`:''}<div class="posttext">${mdLite(L.text)}</div><p class="note"><button class="linkbtn" data-act="taken" data-id="${r.id}">Already taken? Tell us</button></p></div>`;
-  const live=DATA.filter(x=>OFFER.has(x.kind)&&!HIDE.has(x.id)), new7=live.filter(x=>NOW-Date.parse(x.posted+':00+05:30')<7*864e5).length;
-  return `<div class="pay" id="paybox"><h4>🔒 Contact, full post and exact address</h4><p>Unlock it and talk to the poster directly. No broker in between.${heat(r)>=HOT?' This one is in demand, so it may go fast.':''}</p>${lockedPreview(r)}
-  <div class="plans"><button class="plan best" data-act="pay" data-v="month"><em>Best value</em><b>₹699</b><span>Every place for 3 months, new ones included</span></button><button class="plan" data-act="pay" data-v="one" data-id="${r.id}"><b>₹499</b><span>Only this place, 30 days</span></button>${CONC?`<button class="plan conc" data-act="pay" data-v="concierge" data-id="${r.id}"><b>₹2,499</b><span>We find it for you: a shortlist of free places in 48 hours, plus all places</span></button>`:''}</div>
-  <p class="note stock">${live.length} places open now · ${new7} new in the last 7 days. With the pass, every new place opens for you too.</p>
-  ${r.rent?`<p class="note anchor">Brokers in Bangalore often charge one month’s rent: ${inr(r.rent)} for this place. HiFlatmate: ₹699 for every place, for 3 months.</p>`:''}
-  <p class="note">✅ The contact does not work, or the post is fake? You get a full refund within 7 days.</p>
-  <p class="note">One-time payment by UPI or card, taxes included, no auto-renewal. The contact opens within a minute. <a href="/refund/" target="_blank">Refund policy</a></p><p class="note">Questions before you pay? <a href="https://wa.me/000000000000" target="_blank" rel="noopener" data-wa>Chat with us on WhatsApp</a></p></div>`; }
-async function fetchLock(id){ try{ const r=await fetch('/api/listing/'+encodeURIComponent(id)); if(r.status===401){ LOCK[id]={need:'login'}; if(S.open===id) update(); return; } LOCK[id]=r.ok?await r.json():{need:'pay'}; }catch(e){ LOCK[id]={need:'pay'}; } if(LOCK[id]&&LOCK[id].link&&S.open===id){ once('cv:'+id,'contact_viewed',{item_id:id,page:'app'});
-    try{ const seen=new Set(JSON.parse(localStorage.getItem('hf_cv')||'[]')); seen.add(id); localStorage.setItem('hf_cv',JSON.stringify([...seen].slice(-50)));   // third different contact: offer "We find it for you" once
-      if(seen.size>=3&&!sessionStorage.getItem('hf_cc')&&window.hfOffers){ sessionStorage.setItem('hf_cc','1'); setTimeout(()=>hfOffers.concierge(p=>pay2(p,id),'third_contact'),1500); } }catch(e){} } if(S.open===id) update(); }
-function loadRzp(){ return window.Razorpay?Promise.resolve():new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://checkout.razorpay.com/v1/checkout.js'; s.onload=res; s.onerror=rej; document.head.appendChild(s); }); }
-// upsell ladder (sales plan, 20 Nov 2026): assets/offers.js asks; the server decides (/api/offers, /api/pay/order)
+function lockBlock(r){return `<div class="pay"><h4>${contactLabel(r)}</h4>${lockedPreview(r)}<div data-journey-id="${esc(r.id)}" data-journey-title="${esc(title(r)+' · '+place(r))}" data-journey-label="${esc(contactLabel(r))}"><p class="note">Checking your access…</p></div></div>`;}
+async function fetchLock(id){if(window.hfJourney) hfJourney.scan();}
 const PRICE=(window.hfOffers&&hfOffers.PRICE)||{one:499,month:699}; let CONC=false;
-const liveN=()=>DATA.filter(x=>OFFER.has(x.kind)&&!HIDE.has(x.id)).length;
-async function pay(plan,id){ const item=id||S.open;
-  T('unlock_click',{item_id:item,plan,value:PRICE[plan],currency:'INR',page:'app',logged_in:!!ME}); if(!ME){ T('login_required',{item_id:item,plan,reason:'unlock',page:'app'}); toLogin(item); return; }
-  if(window.hfOffers) plan=await hfOffers.bump(plan,liveN());
-  return pay2(plan,item); }
-async function pay2(plan,item){ const P=x=>Object.assign({item_id:item,plan,value:PRICE[plan],currency:'INR',page:'app'},x||{});
-  let j; try{ const r=await fetch('/api/pay/order',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({plan,listing_id:item})}); j=await r.json(); if(!r.ok){ T('payment_error',P({step:'order',reason:String(j.detail||r.status).slice(0,80)})); toast(j.detail||'Payment could not start. Please try again.'); return; } await loadRzp(); }catch(e){ T('payment_error',P({step:'order',reason:'network'})); toast('Payment could not start. Please check your connection.'); return; }
-  T('begin_checkout',P({transaction_id:j.order_id}));
-  const rz=new Razorpay({key:j.key_id,amount:j.amount,currency:'INR',name:'HiFlatmate',description:j.description,order_id:j.order_id,prefill:j.prefill,theme:{color:'#232946'},
-    modal:{ondismiss:()=>{ T('payment_dismissed',P({transaction_id:j.order_id})); window.hfOffers&&hfOffers.dismissed(plan,item,p=>pay(p,item)); }},
-    handler:async resp=>{ const v=await fetch('/api/pay/verify',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(resp)}); if(v.ok){ T('purchase',P({transaction_id:j.order_id,value:j.amount/100})); toast('Payment done. Contact unlocked.'); LOCK={}; await loadMe(); if(S.open) fetchLock(S.open); const vj=await v.json().catch(()=>({})); if(window.hfOffers){ if(vj.brief) hfOffers.brief(); else hfOffers.paid(plan,liveN(),p=>pay2(p,item)); } } else { T('payment_error',P({step:'verify',transaction_id:j.order_id})); toast('We could not confirm the payment. Write to support@hiflatmate.com with your order id.'); } }});
-  rz.on('payment.failed',r=>{ const er=(r&&r.error)||{}; T('payment_failed',P({transaction_id:j.order_id,code:er.code,reason:er.reason,step:er.step,source:er.source})); });
-  rz.open(); }
+async function pay(plan,id){const item=id||S.open,r=DATA.find(x=>x.id===item);return window.hfJourney.begin(plan,{id:item||'',title:r?title(r):'Every place in Bangalore',label:r?contactLabel(r):'Contact the flatmate'});}
+const pay2=pay;
 function toast(msg){ let el=document.getElementById('toast'); if(!el){ el=document.createElement('div'); el.id='toast'; el.className='toast'; el.setAttribute('role','status'); document.body.appendChild(el); } el.textContent=msg; el.hidden=false; clearTimeout(el._t); el._t=setTimeout(()=>{ el.hidden=true; },4200); }
-async function loadMe(){ try{ const j=await (await fetch('/api/me')).json(); ME=j.user; ENT=j.entitlements||[]; ALERTS=j.alerts||[]; if(j.saved) S.saved=new Set(j.saved); window.hfIdentify&&hfIdentify(ME); }catch(e){} return ME; }
+async function loadMe(){ try{ const j=await (await fetch('/api/me')).json(); ME=j.user; window.hfClosed=new Set(j.closed||[]); ENT=j.entitlements||[]; ALERTS=j.alerts||[]; if(j.saved) S.saved=new Set(j.saved); window.hfIdentify&&hfIdentify(ME); }catch(e){} return ME; }
+document.addEventListener('hf:access',async()=>{await loadMe();update();});
 const T=(n,x)=>{ try{ window.hfTrack?hfTrack(n,x||{}):(window.__hfq=window.__hfq||[]).push([n,x||{}]); }catch(e){} };
 const RES=()=>{ try{ return list().length; }catch(e){ return undefined; } };
 const ONCE=new Set(); const once=(k,n,x)=>{ if(ONCE.has(k)) return; ONCE.add(k); T(n,x); };
 const FILT={by:'move_in',nodate:'no_date',area:'area',max:'max_rent',dep:'max_deposit',for:'for',city:'city',kind:'kind',bhk:'bhk',home:'building',vibe:'vibe',must:'must_have',radius:'radius',nearclear:'near_clear',sortp:'sort',clear:'clear_all',clearmore:'clear_more',aiclear:'clear_search'};
-function acctHTML(){ const pass=ENT.find(e=>e.kind==='all'); return `<div class="sh-head"><h2>Your account</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sh-body">
-  <div class="sec"><p>Logged in as <b>${esc(ME?(ME.phone?'+91 '+ME.phone:ME.email||ME.name||'you'):'')}</b></p></div>
-  <div class="sec"><h4>Your plan</h4><p>${pass?'3-month pass: every contact is unlocked.':ENT.length?ENT.length+' place(s) unlocked.':'Free plan. Unlock a contact for ₹499, or all of them for ₹699 for 3 months.'}</p></div>
+function acctHTML(){ const pass=ENT.find(e=>e.kind==='all'); return `<div class="sh-head"><h2>Your account</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sh-body ph-no-capture" data-clarity-mask="true">
+  <div class="sec"><p class="ph-no-capture" data-clarity-mask="true">Logged in as <b>${esc(ME?(ME.phone?'+91 '+ME.phone:ME.email||ME.name||'you'):'')}</b></p></div>
+  <div class="sec"><h4>Your plan</h4><p>${pass?'All Access: every contact is unlocked.':ENT.length?ENT.length+' place(s) unlocked.':'Browse places and choose your contact options when you find a match.'}</p></div>
+  <div class="sec" data-hfj-orders></div>
   <div class="sec"><h4>Email alerts</h4>${ALERTS.length?ALERTS.map(a=>{ const f=JSON.parse(a.filters||'{}'); return `<p>${ic('bell-simple','s')} ${esc(alertDesc(f))} → ${esc(a.email)} <button class="linkbtn" data-act="alertoff" data-v="${a.id}">Turn off</button></p>`; }).join(''):'<p class="note">No alerts yet. Use “Email me new places” above the list.</p>'}</div>
   <div class="sec"><p><a href="/pricing/">Pricing</a> · <a href="/refund/">Refunds</a> · <a href="/contact/">Contact us</a></p><button class="btn" data-act="logout">Log out</button></div></div>`; }
 function alertScope(){ const s=[];
@@ -861,9 +839,10 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');
   if(!t){ if(S.panel&&!e.target.closest('.qbar')&&!e.target.closest('.city')){ S.panel=null; update(); } return; }
   const a=t.dataset.act,v=t.dataset.v;
+  if(a==='contact-options'){const r=DATA.find(x=>x.id===S.open);if(r)hfJourney.options({id:r.id,title:title(r)+' · '+place(r),label:contactLabel(r)},sheet.querySelector('[data-journey-id]')).catch(()=>toast('Could not load contact options. Please try again.'));return;}
   if(a==='top'){ e.preventDefault(); return; }
   if(a==='phone'){ S.phone=!S.phone; frame.classList.toggle('phone',S.phone); t.setAttribute('aria-pressed',String(S.phone)); sizeClass(); return; }
-  if(a==='open'){ const rr=DATA.find(x=>x.id===v)||{}; T('view_item',{item_id:v,page:'app',area:rr.loc,kind:rr.kind,price:rr.rent||undefined,near:S.near?S.near.name:undefined,from_link:!!t.hidden||undefined}); fetch('/api/view',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v})}).catch(()=>{}); if(!LOCK[v]) fetchLock(v); if(new URLSearchParams(location.search).get('open')!==v){ try{ history.pushState({open:v},'',urlWith(v)); }catch(e){} } S.panel=null; S.open=v; S.sheet='detail'; sheet.hidden=false; scrim.hidden=false; renderDetail(); sheet.querySelector('.x')?.focus({preventScroll:true}); update(); return; }
+  if(a==='open'){ const rr=DATA.find(x=>x.id===v);if(!rr){toast('This place is no longer available. Please choose another.');return;} T('view_item',{item_id:v,page:'app',area:rr.loc,kind:rr.kind,price:rr.rent||undefined,near:S.near?S.near.name:undefined,from_link:!!t.hidden||undefined}); fetch('/api/view',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v})}).catch(()=>{}); if(!LOCK[v]) fetchLock(v); if(new URLSearchParams(location.search).get('open')!==v){ try{ history.pushState({open:v},'',urlWith(v)); }catch(e){} } S.panel=null; S.open=v; S.sheet='detail'; sheet.hidden=false; scrim.hidden=false; renderDetail(); sheet.querySelector('.x')?.focus({preventScroll:true}); update(); return; }
   if(a==='close'){ closeDetailUrl(); closeSheet(); update(); return; }
   if(a==='copylink'){ const u=LINK(v), done=()=>{ toast('Link copied. Send it to anyone.'); T('share',{method:'copy',item_id:v,page:'app'}); };
     const old=()=>{ const i=document.getElementById('shl'); if(i){ i.focus(); i.select(); try{ document.execCommand('copy'); done(); }catch(e){} } };

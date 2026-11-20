@@ -1,0 +1,214 @@
+"""Isolated conversion regression checks. Fake identities/providers only; no live services or money."""
+import concurrent.futures, hashlib, hmac, json, os, tempfile, time, unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+from fastapi.testclient import TestClient
+
+_fixture = tempfile.TemporaryDirectory()
+os.environ['HF_BASE'] = _fixture.name
+root = Path(_fixture.name)
+(root/'data').mkdir()
+(root/'.env').write_text('SESSION_SECRET=fixture\nRAZORPAY_KEY_SECRET=fixture\nRAZORPAY_WEBHOOK_SECRET=fixture\nGOOGLE_CLIENT_ID=fixture\n')
+import main as api
+from customer import claim_free
+REAL_SEND_RECEIPTS=api.send_receipts
+
+class Provider:
+    payment = {}
+    info = {'sub':'google-1','email':'test@example.invalid','email_verified':True}
+    calls = []
+    def __init__(self,**kw): pass
+    async def __aenter__(self): return self
+    async def __aexit__(self,*a): pass
+    async def get(self,url,**kw):
+        self.calls.append(url)
+        data=self.info if 'userinfo' in url else ({'items':[self.payment]} if '/orders/' in url else self.payment)
+        return Reply(data)
+    async def post(self,url,**kw):
+        self.calls.append(url)
+        return Reply({'access_token':'fixture'} if 'oauth2' in url else dict(self.payment,status='captured'))
+class Reply:
+    status_code=200
+    def __init__(self,data): self.data=data
+    def json(self): return self.data
+
+class JourneyTests(unittest.TestCase):
+    def setUp(self):
+        self.client=TestClient(api.app,base_url='https://testserver')
+        with closing(api.db()) as c:
+            for table in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(): c.execute(f'DELETE FROM {table[0]}')
+            c.commit()
+        api._hits.clear(); api._locked.update(mtime=0,data={})
+        for name,data in [('locked',{'a':{'link':'https://example.invalid/a'},'b':{'link':'https://example.invalid/b'}}),('places_live',{'a':{},'b':{}})]:
+            (root/'data'/f'{name}.json').write_text(json.dumps(data))
+        api.ENV['FREE_UNLOCK_ON']='1'
+        self.events=[]
+        for target,value in [('ph',lambda n,*a,**kw:self.events.append(n)),('capi_purchase',lambda *a:None),('send_receipts',lambda:None),('_mail_bg',lambda *a:None),('concierge_notify',lambda *a:None)]:
+            p=patch.object(api,target,value);p.start();self.addCleanup(p.stop)
+        p=patch.object(api.httpx,'AsyncClient',Provider);p.start();self.addCleanup(p.stop)
+        Provider.calls=[];Provider.payment={};Provider.info={'sub':'google-1','email':'test@example.invalid','email_verified':True}
+    def user(self,uid=1,phone=None,google=None,verified=True,client=None):
+        now=int(time.time()); phone=phone or f'600000{uid:04d}';google=google or f'google-{uid}'
+        with closing(api.db()) as c:
+            c.execute('INSERT INTO users(id,phone,google_sub,email,created_at,phone_verified,google_verified) VALUES(?,?,?,?,?,?,?)',(uid,phone,google,'test@example.invalid',now,int(verified),int(verified)))
+            c.execute('INSERT INTO sessions VALUES(?,?,?,?)',(f'session-{uid}',uid,now,now+86400));c.commit()
+        (client or self.client).cookies.set('hf_s',f'session-{uid}')
+        return uid
+    def sql(self,sql,args=()):
+        with closing(api.db()) as c:
+            rows=[dict(r) for r in c.execute(sql,args).fetchall()];c.commit();return rows
+    def access(self,uid=1,lid='a'):
+        self.sql('INSERT INTO entitlements(user_id,kind,listing_id,city,expires_at,order_id) VALUES(?,?,?,?,?,?)',(uid,'one',lid,'Bangalore',int(time.time())+86400,f'access-{uid}-{lid}'))
+    def order(self,uid=1,oid='order-fixture',plan='one',lid='a'):
+        now=int(time.time());self.sql('INSERT INTO payments(order_id,user_id,plan,listing_id,amount,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)',(oid,uid,plan,lid,api.PLANS[plan]['amount'],'created',now,now))
+    def test_free_needs_two_verified_identities_and_cookie(self):
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'a'}).status_code,401)
+        self.user(verified=False);self.client.get('/api/free/status')
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'a'}).status_code,409)
+        self.sql('UPDATE users SET phone_verified=1,google_verified=1')
+        self.client.cookies.delete('hf_d')
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'a'}).status_code,409)
+    def test_free_idempotent_and_clearing_browser_cannot_reset_identity(self):
+        self.user(); self.client.get('/api/free/status')
+        first=self.client.post('/api/free/claim',json={'listing_id':'a'});self.assertEqual(first.status_code,200,first.text)
+        self.assertTrue(first.json()['first'])
+        self.assertFalse(self.client.post('/api/free/claim',json={'listing_id':'a'}).json()['first'])
+        self.client.cookies.delete('hf_d');self.client.get('/api/free/status')
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'b'}).status_code,409)
+        self.assertEqual(len(self.sql('SELECT * FROM entitlements')),1)
+        self.assertEqual(self.events.count('free_unlock_claimed'),1);self.assertNotIn('payment_captured',self.events)
+        self.assertFalse(self.client.get('/api/free/status').json()['eligible'])
+    def test_device_and_network_limits_do_not_restrict_paid_access(self):
+        self.user();self.client.get('/api/free/status');self.client.post('/api/free/claim',json={'listing_id':'a'})
+        self.user(2)
+        self.assertFalse(self.client.get('/api/free/status').json()['eligible'])
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'b'}).status_code,409)
+        self.access(2,'b');self.assertEqual(self.client.get('/api/listing/b').status_code,200)
+    def test_concurrent_claims_grant_only_one_place(self):
+        self.user()
+        def work(lid):
+            with closing(api.db()) as c:
+                c.execute('BEGIN IMMEDIATE')
+                try:
+                    claim_free(c,1,lid,'phone','google','device','network',int(time.time()));c.commit();return True
+                except ValueError:return False
+        with concurrent.futures.ThreadPoolExecutor(2) as pool: result=list(pool.map(work,['a','b']))
+        self.assertEqual(sum(result),1);self.assertEqual(len(self.sql('SELECT * FROM entitlements')),1)
+    def test_network_throttle_is_persistent(self):
+        for uid in range(1,7):
+            with closing(api.db()) as c:
+                c.execute('BEGIN IMMEDIATE')
+                if uid<6:claim_free(c,uid,'a',f'p{uid}',f'g{uid}',f'd{uid}','network',int(time.time()));c.commit()
+                else:
+                    with self.assertRaises(ValueError):claim_free(c,uid,'b','p6','g6','d6','network',int(time.time()))
+    def test_feature_switch_hides_and_blocks_offer(self):
+        self.user();api.ENV['FREE_UNLOCK_ON']='0'
+        self.assertFalse(self.client.get('/api/free/status').json()['enabled'])
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'a'}).status_code,409)
+    def test_wrong_otp_does_not_link_correct_otp_preserves_paid_access(self):
+        self.user();self.sql('UPDATE users SET phone=NULL,phone_verified=0 WHERE id=1')
+        self.user(2,google='other');self.sql('UPDATE users SET google_sub=NULL,google_verified=0 WHERE id=2');self.access(2)
+        self.client.cookies.set('hf_s','session-1');phone='6000000002';now=int(time.time())
+        self.sql('INSERT INTO otps VALUES(?,?,?,?,?)',(phone,api.otp_hash(phone,'1234'),now+600,0,now))
+        self.assertEqual(self.client.post('/api/auth/otp/verify',json={'phone':phone,'code':'0000','link':True}).status_code,400)
+        self.assertIsNone(self.sql('SELECT phone FROM users WHERE id=1')[0]['phone'])
+        good=self.client.post('/api/auth/otp/verify',json={'phone':phone,'code':'1234','link':True})
+        self.assertEqual(good.status_code,200,good.text);self.assertFalse(good.json()['new_user'])
+        self.assertEqual(self.sql('SELECT user_id FROM entitlements')[0]['user_id'],1)
+        self.assertEqual(len(self.sql('SELECT id FROM users')),1)
+    def test_google_requires_verified_email_and_original_link_session(self):
+        self.user();self.client.cookies.set('hf_g','state|/app/|1');Provider.info['email_verified']=False
+        bad=self.client.get('/api/auth/google/callback?code=fixture&state=state',follow_redirects=False)
+        self.assertIn('google_unverified',bad.headers['location'])
+        Provider.calls=[];self.client.cookies.set('hf_s','missing')
+        bad=self.client.get('/api/auth/google/callback?code=fixture&state=state',follow_redirects=False)
+        self.assertIn('link_session',bad.headers['location']);self.assertFalse(Provider.calls)
+    def test_google_link_preserves_both_accounts_and_safe_redirect(self):
+        self.user();self.sql('UPDATE users SET google_sub=NULL,google_verified=0 WHERE id=1');self.user(2)
+        self.sql('UPDATE users SET phone=NULL,phone_verified=0 WHERE id=2');self.access(2)
+        self.client.cookies.set('hf_s','session-1');self.client.cookies.set('hf_g','state|//evil.invalid|1');Provider.info['sub']='google-2'
+        result=self.client.get('/api/auth/google/callback?code=fixture&state=state',follow_redirects=False)
+        self.assertTrue(result.headers['location'].startswith('/app/'))
+        self.assertNotIn('new=1',result.headers['location']);self.assertEqual(self.sql('SELECT user_id FROM entitlements')[0]['user_id'],1)
+    def test_feedback_entitlement_one_vote_and_two_distinct_reports(self):
+        self.user();body={'listing_id':'a','outcome':'already_taken'}
+        self.assertEqual(self.client.post('/api/contact/feedback',json=body).status_code,403)
+        self.access();self.assertFalse(self.client.post('/api/contact/feedback',json=body).json()['closed'])
+        self.assertFalse(self.client.post('/api/contact/feedback',json=body).json()['closed'])
+        self.user(2);self.access(2);self.assertFalse(self.client.post('/api/contact/feedback',json={'listing_id':'a','outcome':'waiting'}).json()['closed'])
+        self.assertTrue(self.client.post('/api/contact/feedback',json=body).json()['closed'])
+        self.assertEqual(json.loads((root/'data/availability.json').read_text())['closed'],['a'])
+        self.user(3);self.client.get('/api/free/status')
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'a'}).status_code,409)
+        self.assertEqual(self.client.post('/api/pay/order',json={'listing_id':'a','plan':'one'}).status_code,409)
+    def test_payment_capture_race_is_idempotent_and_acquisition_is_distinct(self):
+        self.user();self.order()
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:list(pool.map(lambda via:api.complete_payment('order-fixture','pay-fixture',via),['webhook','verify']))
+        self.assertEqual(len(self.sql('SELECT * FROM entitlements')),1)
+        self.assertEqual(len(self.sql('SELECT * FROM payment_receipts')),1)
+        self.assertEqual(self.events.count('payment_captured'),1);self.assertEqual(self.events.count('customer_acquired'),1)
+        self.order(oid='order-up',plan='month');api.complete_payment('order-up','pay-up','webhook')
+        self.assertEqual(self.events.count('customer_acquired'),1)
+    def test_payment_status_recovers_captured_and_prevents_idor(self):
+        self.user();self.order();Provider.payment={'id':'pay-fixture','order_id':'order-fixture','amount':49900,'currency':'INR','status':'captured'}
+        result=self.client.get('/api/pay/status/order-fixture');self.assertTrue(result.json()['ok'],result.text)
+        self.assertEqual(self.client.get('/api/orders').json()['orders'][0]['label'],'Single')
+        self.user(2);Provider.calls=[];self.assertEqual(self.client.get('/api/pay/status/order-fixture').status_code,404);self.assertFalse(Provider.calls)
+    def test_payment_pending_and_wrong_amount_never_grant(self):
+        self.user();self.order();Provider.payment={'id':'pay-fixture','order_id':'order-fixture','amount':49900,'currency':'INR','status':'authorized'}
+        self.assertEqual(self.client.get('/api/pay/status/order-fixture').json()['status'],'pending')
+        Provider.payment.update(status='captured',amount=1)
+        self.assertFalse(self.client.get('/api/pay/status/order-fixture').json()['ok']);self.assertEqual(len(self.sql('SELECT * FROM entitlements')),0)
+    def test_contact_attempt_needs_access_and_never_leaks_contacts_in_events(self):
+        self.user();body={'listing_id':'a','method':'whatsapp','attempt_id':'fixture-attempt-0001'}
+        self.assertEqual(self.client.post('/api/contact/attempt',json=body).status_code,403)
+        self.access();self.assertEqual(self.client.post('/api/contact/attempt',json=body).status_code,200)
+        body['method']='invalid';self.assertEqual(self.client.post('/api/contact/attempt',json=body).status_code,400)
+    def test_conflicting_verified_identities_cannot_merge(self):
+        self.user();self.user(2);self.client.cookies.set('hf_s','session-1')
+        self.client.cookies.set('hf_g','state|/app/|1');Provider.info['sub']='google-2'
+        result=self.client.get('/api/auth/google/callback?code=fixture&state=state',follow_redirects=False)
+        self.assertIn('identity_conflict',result.headers['location']);self.assertEqual(len(self.sql('SELECT * FROM users')),2)
+    def test_free_does_not_consume_credit_for_already_paid_place(self):
+        self.user();self.access();self.client.get('/api/free/status')
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'a'}).status_code,409)
+        self.assertEqual(len(self.sql('SELECT * FROM free_unlocks')),0)
+    def test_pass_holders_only_get_assisted_upgrade_price(self):
+        self.user();self.order(plan='month');api.complete_payment('order-fixture','pay-fixture','webhook');api.ENV['CONCIERGE_ON']='1'
+        offers=self.client.get('/api/offers').json();self.assertFalse(offers['concierge']);self.assertTrue(offers['up_concierge'])
+
+    def test_expired_pass_cannot_report_unseen_new_listing(self):
+        self.user();self.sql("INSERT INTO entitlements(user_id,kind,expires_at,order_id) VALUES(1,'all',1,'expired')")
+        self.assertEqual(self.client.post('/api/contact/feedback',json={'listing_id':'a','outcome':'already_taken'}).status_code,403)
+
+    def test_receipt_failures_retry_then_do_not_resend(self):
+        self.user();self.order();api.complete_payment('order-fixture','pay-fixture','webhook')
+        with patch.object(api,'send_mail',return_value=False):REAL_SEND_RECEIPTS()
+        self.assertIsNone(self.sql('SELECT sent_at FROM payment_receipts')[0]['sent_at'])
+        with patch.object(api,'send_mail',return_value=True) as mail:
+            REAL_SEND_RECEIPTS();REAL_SEND_RECEIPTS();self.assertEqual(mail.call_count,1)
+            self.assertIn('IST',mail.call_args[0][3])
+    def test_concurrent_receipt_senders_lease_once(self):
+        self.user();self.order();api.complete_payment('order-fixture','pay-fixture','webhook')
+        with patch.object(api,'send_mail',return_value=True) as mail:
+            with concurrent.futures.ThreadPoolExecutor(2) as pool:list(pool.map(lambda x:REAL_SEND_RECEIPTS(),range(2)))
+            self.assertEqual(mail.call_count,1)
+    def test_verify_rejects_foreign_order_before_provider_capture(self):
+        self.user();self.order();self.user(2);Provider.calls=[]
+        sig=hmac.new(b'fixture',b'order-fixture|pay-fixture','sha256').hexdigest()
+        result=self.client.post('/api/pay/verify',json={'razorpay_order_id':'order-fixture','razorpay_payment_id':'pay-fixture','razorpay_signature':sig})
+        self.assertEqual(result.status_code,404);self.assertFalse(Provider.calls)
+
+
+    def test_webhook_signatures_amounts_and_repeated_delivery(self):
+        self.user();self.order()
+        def webhook(amount=49900,currency='INR',signature=True):
+            body=json.dumps({'event':'payment.captured','payload':{'payment':{'entity':{'id':'pay-fixture','order_id':'order-fixture','status':'captured','amount':amount,'currency':currency}}}}).encode()
+            sig=hmac.new(b'fixture',body,'sha256').hexdigest() if signature else 'bad'
+            return self.client.post('/api/pay/webhook',content=body,headers={'x-razorpay-signature':sig})
+        self.assertEqual(webhook(signature=False).status_code,400);webhook(amount=1);webhook(currency='USD')
+        self.assertEqual(len(self.sql('SELECT * FROM entitlements')),0)
+        self.assertEqual(webhook().status_code,200);webhook();self.assertEqual(len(self.sql('SELECT * FROM entitlements')),1)
+
+if __name__=='__main__':unittest.main()

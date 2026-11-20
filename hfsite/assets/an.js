@@ -15,6 +15,9 @@
     if (/^\/guides\//.test(p)) return 'guide';
     if (/^\/bangalore\/[^/]+\/r\//.test(p)) return 'place';
     if (/^\/bangalore\/(page\/\d+\/)?$/.test(p)) return 'city';
+    if (/^\/bangalore\/near\//.test(p)) return 'near';
+    if (/^\/bangalore\/(female|male|rooms|whole-flats|pg|under-15000)\//.test(p)) return 'need';
+    if (/^\/bangalore\/rent-report\//.test(p)) return 'rent_report';
     if (/^\/bangalore\//.test(p)) return 'area';
     if (/^\/near\//.test(p)) return 'near';
     if (/^\/(female|rooms|whole-flats|under-15000)\//.test(p)) return 'need';
@@ -60,6 +63,8 @@
   } catch (e) {}
   window.dataLayer = window.dataLayer || [];
   window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+  // Queue configuration before any interaction event; the network script still loads later.
+  window.gtag('js', new Date()); window.gtag('config', GA, {page_type:base.page_type});
   function run(x) {
     var ph = window.posthog;
     if (x[0] === 'capture') { ph.capture(x[1], x[2]); }
@@ -76,6 +81,7 @@
     var p = {}, k; params = params || {};
     for (k in base) p[k] = base[k];
     for (k in params) if (params[k] !== undefined && params[k] !== null) p[k] = params[k];
+    if(name==='purchase'&&p.transaction_id&&!p.items)p.items=[{item_id:p.plan||p.item_id||'access',item_name:p.plan||'HiFlatmate access',price:p.value,quantity:1}];
     try { window.gtag('event', name, p); } catch (e) {}
     adEvent(name, p);
     send(['capture', name, p]);
@@ -107,7 +113,6 @@
     var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA; document.head.appendChild(s);
     if (META) { var fs = document.createElement('script'); fs.async = true; fs.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.appendChild(fs); }
     if (RDT) { var rs = document.createElement('script'); rs.async = true; rs.src = 'https://www.redditstatic.com/ads/pixel.js'; document.head.appendChild(rs); }
-    window.gtag('js', new Date()); window.gtag('config', GA, { page_type: base.page_type });
     !function (t, e) { var o, n, p, r; e.__SV || (window.posthog = e, e._i = [], e.init = function (i, s, a) { function g(t, e) { var o = e.split('.'); 2 == o.length && (t = t[o[0]], e = o[1]), t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))) } } (p = t.createElement('script')).type = 'text/javascript', p.crossOrigin = 'anonymous', p.async = !0, p.src = s.api_host.replace('.i.posthog.com', '-assets.i.posthog.com') + '/static/array.js', (r = t.getElementsByTagName('script')[0]).parentNode.insertBefore(p, r); var u = e; for (void 0 !== a ? u = e[a] = [] : a = 'posthog', u.people = u.people || [], u.toString = function (t) { var e = 'posthog'; return 'posthog' !== a && (e += '.' + a), t || (e += ' (stub)'), e }, u.people.toString = function () { return u.toString(1) + '.people (stub)' }, o = 'init capture register register_once unregister identify alias reset group set_config get_distinct_id people.set'.split(' '), n = 0; n < o.length; n++) g(u, o[n]); e._i.push([i, s, a]) }, e.__SV = 1) }(document, window.posthog || []);
     window.posthog.init(PH, { api_host: PHHOST, person_profiles: 'identified_only', disable_session_recording: true, disable_surveys: true, capture_pageview: 'history_change', capture_pageleave: true, autocapture: true });
     // Microsoft Clarity (pages that do not have it inline yet; the app page still loads it inline)
@@ -135,7 +140,7 @@
     var al = t.closest('[data-alert]');
     if (al) { window.hfTrack('alert_signup_click', { from: location.pathname }); return; }
     var c = t.closest('[data-contact]');
-    if (c) { window.hfTrack('contact_click', { item_id: c.getAttribute('data-contact') }); return; }
+    if (c) { window.hfTrack('contact_click', { item_id: c.getAttribute('data-contact'), method: c.getAttribute('data-hfj-method') || 'post' }); return; }
     var l = t.closest('a[href]');
     if (l && /^\/login\//.test(l.getAttribute('href') || '')) window.hfTrack('login_click', { from: location.pathname });
   }, true);

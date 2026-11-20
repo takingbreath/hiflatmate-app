@@ -46,7 +46,7 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>.help{font-family:Figtree,system-ui,sans-serif}</style>
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","");</script>
-<script src="/assets/an.js?v=9ec2fbab" defer></script>
+<script src="/assets/an.js?v=92e0d25c" defer></script>
 </head>
 <body>
 <header class="hdr gut"><div class="wrap"><a class="logo" href="/"><span class="hi">hi</span>flatmate</a><nav><a href="/bangalore/">Bangalore</a><a href="/pricing/">Pricing</a><a href="/about/">About</a></nav></div></header>
@@ -58,12 +58,12 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
     <div class="or">or use your phone</div>
     <form id="pf">
       <label for="phone">Mobile number</label>
-      <div class="row"><span>+91</span><input id="phone" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="98xxxxxxxx" required></div>
+      <div class="row"><span>+91</span><input id="phone" class="ph-no-capture" data-clarity-mask="true" inputmode="numeric" autocomplete="tel-national" maxlength="10" placeholder="98xxxxxxxx" required></div>
       <button class="pbtn" id="sendb" type="submit">Send code</button>
     </form>
     <form id="cf" hidden>
       <label for="code">Enter the 4-digit code sent to <span id="ph"></span></label>
-      <div class="row"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="1234" required></div>
+      <div class="row"><input id="code" class="ph-no-capture" data-clarity-mask="true" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="1234" required></div>
       <button class="pbtn" id="verb" type="submit">Log in</button>
       <p class="small"><button class="linkbtn" type="button" id="resend" disabled>Send a new code</button> · <button class="linkbtn" type="button" id="change">Change number</button></p>
     </form>
@@ -78,21 +78,36 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
 </div></footer>
 <script>
 const params=new URLSearchParams(location.search);
-let next=params.get('next')||'/app/'; if(!next.startsWith('/')||next.startsWith('//')) next='/app/';
+let next=params.get('next')||'/app/'; if(!next.startsWith('/')||next.startsWith('//')||/[\\|\x00-\x1f]/.test(next)) next='/app/';
 const $=id=>document.getElementById(id), msg=(t,err)=>{ $('msg').textContent=t||''; $('msg').className='msg'+(err?' err':''); };
 const T=(n,x)=>{ x=Object.assign({next:next.split('?')[0]},x||{}); try{ window.hfTrack?hfTrack(n,x):(window.__hfq=window.__hfq||[]).push([n,x]); }catch(e){} };
 T('login_view',{reason:/open=/.test(next)?'unlock_or_save':'other'});
 $('google').addEventListener('click',()=>T('login_started',{method:'google'}));
+let linking=false;
 $('google').href='/api/auth/google/start?next='+encodeURIComponent(next);
-const e=params.get('error'); if(e) T('login_error',{method:'google',reason:e}); if(e==='google_not_ready') msg('Google login opens very soon. Please use your phone for now.',true); else if(e) msg('Google login did not work. Please try again or use your phone.',true);
-fetch('/api/me').then(r=>r.json()).then(j=>{ if(j.user) location.replace(next); }).catch(()=>{});
+const e=params.get('error'); if(e) T('login_error',{method:'google',reason:e}); if(e==='google_not_ready') msg('Google login opens very soon. Please use your phone for now.',true); else if(e==='identity_conflict') msg('That identity belongs to another account. Use your original account or ask support to help.',true); else if(e==='link_session') msg('Your session changed. Please sign in again to finish verification.',true); else if(e) msg('Google verification did not finish. Please try again.',true);
+fetch('/api/me').then(r=>r.json()).then(j=>{
+  if(!j.user)return;
+  if(params.get('verify')!=='1'){location.replace(next);return;}
+  linking=true;
+  document.querySelector('h1').textContent='Verify your free unlock';
+  document.querySelector('.sub').textContent='Verify a Google email and a mobile number to unlock one place free. One free unlock per person.';
+  $('verb').textContent='Verify number';
+  $('google').href='/api/auth/google/start?link=1&next='+encodeURIComponent(next);
+  document.querySelector('.or').hidden=true;
+  if(j.user.phone_verified)$('pf').hidden=true;
+  if(j.user.google_verified)$('google').hidden=true;
+  if(j.user.phone_verified&&j.user.google_verified)location.replace(next);
+  else if(j.user.phone_verified)msg('Your phone is verified. Continue with Google to finish.');
+  else if(j.user.google_verified)msg('Your Google email is verified. Add your mobile number to finish.');
+}).catch(()=>{});
 let phone='', timer=null;
 async function post(url,body){ const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}); let j={}; try{ j=await r.json(); }catch(err){} if(!r.ok) throw new Error(j.detail||'Something went wrong. Please try again.'); return j; }
 function cooldown(){ let s=45; $('resend').disabled=true; clearInterval(timer); timer=setInterval(()=>{ s--; $('resend').textContent=s>0?`Send a new code (${s}s)`:'Send a new code'; if(s<=0){ clearInterval(timer); $('resend').disabled=false; } },1000); }
 async function send(){ phone=$('phone').value.replace(/\D/g,'').slice(-10); if(!/^[6-9]\d{9}$/.test(phone)){ msg('Enter a 10-digit Indian mobile number.',true); return; }
   $('sendb').disabled=true; msg('Sending the code…'); T('login_started',{method:'phone'}); try{ await post('/api/auth/otp/start',{phone}); T('otp_sent'); $('pf').hidden=true; $('cf').hidden=false; $('ph').textContent='+91 '+phone; $('code').focus(); msg('Code sent. It can take up to a minute.'); cooldown(); }catch(err){ T('login_error',{method:'phone',step:'send',reason:String(err.message).slice(0,80)}); msg(err.message,true); } finally{ $('sendb').disabled=false; } }
 $('pf').addEventListener('submit',ev=>{ ev.preventDefault(); send(); });
-$('cf').addEventListener('submit',async ev=>{ ev.preventDefault(); const code=$('code').value.replace(/\D/g,''); if(code.length<4){ msg('Enter the code from the SMS.',true); return; } $('verb').disabled=true; msg('Checking…'); try{ const j=await post('/api/auth/otp/verify',{phone,code}); if(j.new_user) T('sign_up',{method:'phone'}); T('login',{method:'phone',new_user:!!j.new_user}); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); }catch(err){ T('login_error',{method:'phone',step:'verify',reason:String(err.message).slice(0,80)}); msg(err.message,true); $('verb').disabled=false; } });
+$('cf').addEventListener('submit',async ev=>{ ev.preventDefault(); const code=$('code').value.replace(/\D/g,''); if(code.length<4){ msg('Enter the code from the SMS.',true); return; } $('verb').disabled=true; msg('Checking…'); try{ const j=await post('/api/auth/otp/verify',{phone,code,link:linking}); if(j.new_user) T('sign_up',{method:'phone'}); T(linking?'identity_linked':'login',{method:'phone',new_user:!!j.new_user}); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); }catch(err){ T('login_error',{method:'phone',step:'verify',reason:String(err.message).slice(0,80)}); msg(err.message,true); $('verb').disabled=false; } });
 $('resend').addEventListener('click',async()=>{ T('otp_resend'); try{ await post('/api/auth/otp/start',{phone}); msg('New code sent.'); cooldown(); }catch(err){ msg(err.message,true); } });
 $('change').addEventListener('click',()=>{ $('cf').hidden=true; $('pf').hidden=false; $('phone').focus(); msg(''); });
 </script>

@@ -61,7 +61,7 @@
       if (plan !== 'one' && plan !== 'one_x') return Promise.resolve(plan);
       var to = plan === 'one' ? 'month' : 'month_x', a = PRICE[plan], b = PRICE[to];
       return ask({ title: 'Every place for ₹' + (b - a) + ' more?',
-        body: '<p>This place only: ₹' + a + ' for 30 days.</p><p><b>Every place: ₹' + b + ' for 3 months.</b> That is the ' + n + ' places open today and every new one that comes in during the 3 months.</p>' +
+        body: '<p>This place only: ₹' + a + ' for 30 days.</p><p><b>Every place: ₹' + b + ' for 3 months.</b> Includes places open today and every new one that comes in during the 3 months.</p>' +
           '<p>Good rooms go fast. If this one is already taken, you can call the next one at once.</p>',
         yes: 'Yes, every place for ₹' + b, no: 'No, just this place for ₹' + a })
         .then(function (ok) { T('offer_bump', { from_plan: plan, to_plan: ok ? to : plan, accepted: ok }); return ok ? to : plan; });
@@ -87,7 +87,7 @@
         if (!e.up_all) return;
         T('offer_view', { offer: 'up_all' });
         return ask({ title: 'Add every place for ₹200',
-          body: '<p>You have this place now. For ₹200 more, you get every place for 3 months: the ' + n + ' open today and every new one that comes in.</p><p>If this place is taken or does not fit, you can call the next one at once. This price holds for 24 hours.</p>',
+          body: '<p>You have this place now. For ₹200 more, you get every place for 3 months: places open today and every new one that comes in.</p><p>If this place is taken or does not fit, you can call the next one at once. This price holds for 24 hours.</p>',
           yes: 'Yes, add every place for ₹200', no: 'No, thanks' })
           .then(function (ok) { T('offer_upgrade', { accepted: ok }); if (ok) pay('up_all'); });
       });
@@ -99,7 +99,7 @@
         var plan = e.up_concierge ? 'up_concierge' : (e.concierge ? 'concierge' : '');
         if (!plan) return false;
         T('offer_view', { offer: plan, why: why || '' });
-        return ask({ title: 'Tired of calling? We find it for you',
+        return ask({ title: 'Assisted: let us find your match',
           body: '<p>Tell us what you need. We contact the people who posted, check which places are still free, and send you a shortlist of up to 5 within 48 hours. We also help you book the visits.</p>' +
             (plan === 'up_concierge' ? '<p>You already paid ₹699, so it costs <b>₹1,799</b>.</p>' : '<p><b>₹2,499</b>, and it includes all places for 3 months.</p>'),
           yes: 'Find it for me for ₹' + PRICE[plan].toLocaleString('en-IN'), no: 'No, thanks' })
@@ -135,7 +135,7 @@
     taken: function (lid, pay) {
       return fetch('/api/taken', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: lid }) })
         .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-        .then(function (j) { if (j && j.offer && pay) api.concierge(pay, 'taken'); return j; });
+        .then(function (j) { if (j && j.offer && pay) false /* Feedback recovery comes before any service offer. */; return j; });
     }
   };
   window.hfOffers = api;

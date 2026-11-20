@@ -1,6 +1,10 @@
 """Build hfsite/app/index.html (the search page) from app.tpl.html and data.json. The landing page and SEO pages come from build_site.py."""
 import json, re, glob, os
 d = json.load(open('data.json'))
+try:
+    REPORTED_CLOSED = set(json.load(open('server/availability.json')).get('closed', []))
+except FileNotFoundError:
+    REPORTED_CLOSED = set()
 icons = {}
 J = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 # ---- app page ----
@@ -24,6 +28,9 @@ AV = hashlib.sha1(open('assets/an.js', 'rb').read()).hexdigest()[:8]
 head = head + f'<script src="/assets/an.js?v={AV}" defer></script>'
 OV = hashlib.sha1(open('assets/offers.js', 'rb').read()).hexdigest()[:8]   # upsell ladder (sales plan, 20 Nov 2026)
 head = head + f'<script src="/assets/offers.js?v={OV}" defer></script>'
+JV = hashlib.sha1(open('assets/journey.js', 'rb').read() + open('assets/journey.css', 'rb').read()).hexdigest()[:8]
+head += f'<link rel="stylesheet" href="/assets/journey.css?v={JV}"><script src="/assets/journey.js?v={JV}" defer></script>'
+
 if AN.get('clarity'):
     head = head + '<script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","' + AN['clarity'] + '");</script>'
 doc = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
@@ -35,7 +42,7 @@ OFFER = {'Room in shared flat', 'Whole flat for rent', 'PG / co-living'}
 def live(r):
     try: p = dt.datetime.strptime(r['posted'][:16], '%Y-%m-%dT%H:%M')
     except Exception: return False
-    if r.get('gone') or (NOW - p).days > 30 or (r.get('city') or 'Bangalore') != 'Bangalore': return False
+    if r.get('gone') or r['id'] in REPORTED_CLOSED or (NOW - p).days > 30 or (r.get('city') or 'Bangalore') != 'Bangalore': return False
     if r['kind'] in OFFER and r.get('avail'):
         try:
             if dt.date.fromisoformat(r['avail'][:10]) < NOW.date() - dt.timedelta(days=21): return False

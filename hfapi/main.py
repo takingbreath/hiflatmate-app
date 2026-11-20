@@ -3,6 +3,7 @@ import base64, hashlib, hmac, json, math, os, re, secrets, sqlite3, time, urllib
 from html import escape as html_esc
 from contextlib import closing
 import httpx
+from customer import init as customer_init, merge_users, claim_free, feedback
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
@@ -15,13 +16,13 @@ E = lambda k, d='': ENV.get(k) or os.environ.get(k) or d
 SITE = os.environ.get('HF_SITE', 'https://hiflatmate.com')
 DB = f'{BASE}/data/hiflatmate.db'
 LOCKED = f'{BASE}/data/locked.json'
-PLANS = {'one': {'amount': 49900, 'days': 30, 'label': 'Unlock this place'}, 'month': {'amount': 69900, 'days': 90, 'label': 'All places for 3 months'},
+PLANS = {'one': {'amount': 49900, 'days': 30, 'label': 'Single'}, 'month': {'amount': 69900, 'days': 90, 'label': 'All Access'},
          # upsell ladder (sales plan, 20 Nov 2026): offers_for() decides who may buy each of these
-         'one_x': {'amount': 24900, 'days': 30, 'label': 'Unlock this place (24-hour price)'},
-         'month_x': {'amount': 44900, 'days': 90, 'label': 'All places for 3 months (24-hour price)'},
-         'up_all': {'amount': 20000, 'days': 90, 'label': 'Upgrade to all places for 3 months'},
-         'concierge': {'amount': 249900, 'days': 90, 'label': 'We find it for you, plus all places for 3 months'},
-         'up_concierge': {'amount': 179900, 'days': 90, 'label': 'We find it for you'}}
+         'one_x': {'amount': 24900, 'days': 30, 'label': 'Single · 24-hour offer'},
+         'month_x': {'amount': 44900, 'days': 90, 'label': 'All Access · 24-hour offer'},
+         'up_all': {'amount': 20000, 'days': 90, 'label': 'All Access upgrade'},
+         'concierge': {'amount': 249900, 'days': 90, 'label': 'Assisted'},
+         'up_concierge': {'amount': 179900, 'days': 90, 'label': 'Assisted upgrade'}}
 SINGLE = {'one', 'one_x'}           # plans that unlock one place; every other plan unlocks all places
 CONCIERGE = {'concierge', 'up_concierge'}
 COOKIE = 'hf_s'
@@ -55,6 +56,7 @@ with closing(db()) as c:
     for _t in ('users', 'payments'):
         if 'src' not in {r[1] for r in c.execute(f'PRAGMA table_info({_t})')}: c.execute(f'ALTER TABLE {_t} ADD COLUMN src TEXT')
     c.commit()
+    customer_init(c)
 
 def src_of(req: Request):
     """The hf_src cookie as compact JSON text, or None. Only known keys, short values."""
@@ -79,7 +81,7 @@ def src_props(src):
     try: d = json.loads(src) if src else {}
     except Exception: d = {}
     l, f = d.get('l') or {}, d.get('f') or {}
-    return {'src_last': channel(l), 'src_first': channel(f), 'src_campaign': l.get('utm_campaign'), 'src_term': l.get('utm_term')}
+    return {'src_last': channel(l), 'src_first': channel(f), 'src_campaign': l.get('utm_campaign'), 'src_term': l.get('utm_term'), 'src_content': l.get('utm_content')}
 
 def capi_purchase(uid, row, req: Request = None):
     """Meta Conversions API: one Purchase per paid order, same event id as the browser pixel (the order id). Off until
@@ -108,14 +110,16 @@ _locked = {'mtime': 0, 'data': {}}
 def locked():
     try:
         m = os.path.getmtime(LOCKED)
-        if m != _locked['mtime']: _locked.update(mtime=m, data=json.load(open(LOCKED)))
+        if m != _locked['mtime']:
+            with open(LOCKED) as f: _locked.update(mtime=m,data=json.load(f))
     except FileNotFoundError: pass
     return _locked['data']
 
 def _json_cached(path, cache={}):
     try:
         m = os.path.getmtime(path)
-        if cache.get(path, (0,))[0] != m: cache[path] = (m, json.load(open(path)))
+        if cache.get(path, (0,))[0] != m:
+            with open(path) as f: cache[path] = (m,json.load(f))
         return cache[path][1]
     except FileNotFoundError: return {}
 
@@ -158,7 +162,7 @@ def ph(event, uid, props=None, set_=None, set_once=None):
 def entitled(uid, listing_id=None):
     now = int(time.time())
     with closing(db()) as c:
-        rows = c.execute('SELECT kind, listing_id FROM entitlements WHERE user_id=? AND expires_at>?', (uid, now)).fetchall()
+        rows = c.execute('SELECT kind, listing_id, expires_at, order_id FROM entitlements WHERE user_id=? AND expires_at>?', (uid, now)).fetchall()
     return any(r['kind'] == 'all' or (listing_id and r['listing_id'] == listing_id) for r in rows), [dict(r) for r in rows]
 
 @app.get('/api/health')
@@ -167,12 +171,12 @@ def health(): return {'ok': True, 'listings_locked': len(locked())}
 @app.get('/api/me')
 def me(req: Request):
     u = user(req)
-    if not u: return {'user': None}
+    if not u: return {'user': None, 'closed': closed_ids()}
     with closing(db()) as c:
         saved = [r['listing_id'] for r in c.execute('SELECT listing_id FROM saves WHERE user_id=?', (u['id'],))]
         al = [dict(r) for r in c.execute('SELECT id, email, city, filters, created_at FROM alerts WHERE user_id=? AND active=1', (u['id'],))]
     _, ent = entitled(u['id'])
-    return {'user': {'id': u['id'], 'phone': u['phone'], 'email': u['email'], 'name': u['name']}, 'saved': saved, 'entitlements': ent, 'alerts': al}
+    return {'user': {'id': u['id'], 'phone': u['phone'], 'email': u['email'], 'name': u['name'], 'phone_verified': bool(u['phone_verified']), 'google_verified': bool(u['google_verified'])}, 'saved': saved, 'entitlements': ent, 'alerts': al, 'closed': closed_ids()}
 
 # ---------- phone OTP (same MSG91 flow and template as SkySurf) ----------
 def otp_hash(phone, code): return hmac.new(E('SESSION_SECRET').encode(), f'{phone}:{code}'.encode(), 'sha256').hexdigest()
@@ -197,10 +201,13 @@ async def otp_start(req: Request):
 
 @app.post('/api/auth/otp/verify')
 async def otp_verify(req: Request):
-    body = await req.json(); phone = re.sub(r'\D', '', str(body.get('phone', '')))[-10:]; code = re.sub(r'\D', '', str(body.get('code', '')))
+    body = await req.json(); link_user = user(req, need=True) if body.get('link') else None
+    phone = re.sub(r'\D', '', str(body.get('phone', '')))[-10:]; code = re.sub(r'\D', '', str(body.get('code', '')))
     limit('otpv-ip:' + ip(req), 30, 3600)
     now = int(time.time())
     with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        if link_user: link_user=dict(c.execute('SELECT * FROM users WHERE id=?',(link_user['id'],)).fetchone())
         r = c.execute('SELECT * FROM otps WHERE phone=?', (phone,)).fetchone()
         if not r or r['expires_at'] < now: raise HTTPException(400, 'The code has expired. Ask for a new one.')
         if r['attempts'] >= 5: raise HTTPException(429, 'Too many wrong codes. Ask for a new one.')
@@ -209,40 +216,67 @@ async def otp_verify(req: Request):
             raise HTTPException(400, 'That code is not right. Check the SMS and try again.')
         c.execute('DELETE FROM otps WHERE phone=?', (phone,))
         u = c.execute('SELECT id FROM users WHERE phone=?', (phone,)).fetchone()
-        uid = u['id'] if u else c.execute('INSERT INTO users(phone, created_at, src) VALUES(?,?,?)', (phone, now, src_of(req))).lastrowid
+        if link_user:
+            uid = link_user['id']
+            if link_user.get('phone') and link_user['phone'] != phone: raise HTTPException(409, 'Your account already has a verified phone. Please use that number.')
+            try:
+                if u and u['id'] != uid: merge_users(c, uid, u['id'])
+                c.execute('UPDATE users SET phone=?,phone_verified=1 WHERE id=?', (phone,uid))
+            except ValueError as e: raise HTTPException(409,str(e))
+        else:
+            uid = u['id'] if u else c.execute('INSERT INTO users(phone,phone_verified,created_at,src) VALUES(?,1,?,?)', (phone,now,src_of(req))).lastrowid
+            c.execute('UPDATE users SET phone_verified=1 WHERE id=?', (uid,))
         c.commit()
-    if not u: ph('user_signed_up', uid, {'method': 'phone', **src_props(src_of(req))}, set_once={'signup_method': 'phone', 'signed_up_at': now, 'src_first': src_props(src_of(req))['src_first']})
-    ph('user_logged_in', uid, {'method': 'phone', 'new_user': not u}, set_={'last_login_method': 'phone'})
-    resp = JSONResponse({'ok': True, 'new_user': not u, 'uid': uid}); start_session(resp, uid); return resp
+    if link_user: ph('identity_linked', uid, {'method': 'phone'})
+    if not u and not link_user: ph('user_signed_up', uid, {'method': 'phone', **src_props(src_of(req))}, set_once={'signup_method': 'phone', 'signed_up_at': now, 'src_first': src_props(src_of(req))['src_first']})
+    ph('user_logged_in', uid, {'method': 'phone', 'new_user': not bool(u or link_user)}, set_={'last_login_method': 'phone'})
+    resp = JSONResponse({'ok': True, 'new_user': not bool(u or link_user), 'uid': uid}); start_session(resp, uid); return resp
 
 # ---------- Google login ----------
 @app.get('/api/auth/google/start')
-def google_start(next: str = '/app/'):
+def google_start(req: Request, next: str = '/app/', link: bool = False):
     if not E('GOOGLE_CLIENT_ID'): return RedirectResponse('/login/?error=google_not_ready')
+    link_uid = user(req, need=True)['id'] if link else 0
     state = secrets.token_urlsafe(24)
-    nxt = next if next.startswith('/') and not next.startswith('//') else '/app/'
+    nxt = next if next.startswith('/') and not next.startswith('//') and '\\' not in next and '|' not in next and not any(ord(c)<32 for c in next) else '/app/'
     url = 'https://accounts.google.com/o/oauth2/v2/auth?' + urllib.parse.urlencode({'client_id': E('GOOGLE_CLIENT_ID'), 'redirect_uri': f'{SITE}/api/auth/google/callback', 'response_type': 'code', 'scope': 'openid email profile', 'state': state, 'prompt': 'select_account'})
-    resp = RedirectResponse(url); resp.set_cookie('hf_g', f'{state}|{nxt}', max_age=600, httponly=True, secure=True, samesite='lax', path='/api/auth/google'); return resp
+    resp = RedirectResponse(url); resp.set_cookie('hf_g', f'{state}|{nxt}|{link_uid}', max_age=600, httponly=True, secure=True, samesite='lax', path='/api/auth/google'); return resp
 
 @app.get('/api/auth/google/callback')
 async def google_cb(req: Request, code: str = '', state: str = ''):
-    st, _, nxt = (req.cookies.get('hf_g') or '').partition('|')
+    parts = (req.cookies.get('hf_g') or '').split('|')
+    st, nxt = (parts + ['', ''])[:2]
+    link_uid = int(parts[2]) if len(parts)==3 and parts[2].isdigit() else 0
+    current = user(req)
+    if link_uid and (not current or current['id'] != link_uid): return RedirectResponse('/login/?error=link_session')
     if not code or not st or not hmac.compare_digest(st, state): return RedirectResponse('/login/?error=google')
     async with httpx.AsyncClient(timeout=10) as h:
         t = await h.post('https://oauth2.googleapis.com/token', data={'code': code, 'client_id': E('GOOGLE_CLIENT_ID'), 'client_secret': E('GOOGLE_CLIENT_SECRET'), 'redirect_uri': f'{SITE}/api/auth/google/callback', 'grant_type': 'authorization_code'})
         if t.status_code != 200: return RedirectResponse('/login/?error=google')
         info = (await h.get('https://openidconnect.googleapis.com/v1/userinfo', headers={'Authorization': 'Bearer ' + t.json()['access_token']})).json()
     sub, email, name = info.get('sub'), info.get('email'), info.get('name')
-    if not sub: return RedirectResponse('/login/?error=google')
+    if not sub or not email or info.get('email_verified') is not True: return RedirectResponse('/login/?error=google_unverified')
     now = int(time.time())
     with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        if link_uid: current=dict(c.execute('SELECT * FROM users WHERE id=?',(link_uid,)).fetchone())
         u = c.execute('SELECT id FROM users WHERE google_sub=?', (sub,)).fetchone()
-        uid = u['id'] if u else c.execute('INSERT INTO users(google_sub, email, name, created_at, src) VALUES(?,?,?,?,?)', (sub, email, name, now, src_of(req))).lastrowid
+        if link_uid:
+            uid = link_uid
+            if current.get('google_sub') and current['google_sub'] != sub: return RedirectResponse('/login/?error=identity_conflict')
+            try:
+                if u and u['id'] != uid: merge_users(c,uid,u['id'])
+                c.execute('UPDATE users SET google_sub=?,email=?,name=COALESCE(name,?),google_verified=1 WHERE id=?', (sub,email,name,uid))
+            except ValueError: return RedirectResponse('/login/?error=identity_conflict')
+        else:
+            uid = u['id'] if u else c.execute('INSERT INTO users(google_sub,email,name,google_verified,created_at,src) VALUES(?,?,?,1,?,?)', (sub,email,name,now,src_of(req))).lastrowid
+            c.execute('UPDATE users SET google_verified=1,email=? WHERE id=?', (email,uid))
         c.commit()
-    if not u: ph('user_signed_up', uid, {'method': 'google', **src_props(src_of(req))}, set_once={'signup_method': 'google', 'signed_up_at': now, 'src_first': src_props(src_of(req))['src_first']})
-    ph('user_logged_in', uid, {'method': 'google', 'new_user': not u}, set_={'last_login_method': 'google'})
-    dest = nxt or '/app/'
-    dest += ('&' if '?' in dest else '?') + 'login=google' + ('' if u else '&new=1')
+    if link_uid: ph('identity_linked',uid,{'method':'google'})
+    if not u and not link_uid: ph('user_signed_up', uid, {'method': 'google', **src_props(src_of(req))}, set_once={'signup_method': 'google', 'signed_up_at': now, 'src_first': src_props(src_of(req))['src_first']})
+    ph('user_logged_in', uid, {'method': 'google', 'new_user': not bool(u or link_uid)}, set_={'last_login_method': 'google'})
+    dest = nxt if nxt.startswith('/') and not nxt.startswith('//') and '\\' not in nxt and not any(ord(c)<32 for c in nxt) else '/app/'
+    dest += ('&' if '?' in dest else '?') + 'login=google' + ('' if u or link_uid else '&new=1')
     resp = RedirectResponse(dest); start_session(resp, uid); resp.delete_cookie('hf_g', path='/api/auth/google'); return resp
 
 @app.post('/api/logout')
@@ -324,7 +358,7 @@ def offers_for(uid, lid=None):
         has_lid = bool(lid) and q("SELECT 1 FROM entitlements WHERE user_id=? AND listing_id=? AND expires_at>?", uid, lid, now)
     x = unpaid24 and not used_x and not has_all
     return {'one_x': x and bool(lid) and lid in locked() and not has_lid, 'month_x': x, 'up_all': single24 and not has_all,
-            'concierge': on and not has_conc, 'up_concierge': on and has_all and not has_conc}
+            'concierge': on and not has_conc and not has_all, 'up_concierge': on and has_all and not has_conc}
 
 @app.get('/api/offers')
 def offers(req: Request, listing_id: str = ''):
@@ -333,8 +367,10 @@ def offers(req: Request, listing_id: str = ''):
 
 @app.post('/api/pay/order')
 async def pay_order(req: Request):
-    u = user(req, need=True); b = await req.json(); plan = b.get('plan'); lid = str(b.get('listing_id') or '')
+    u = user(req, need=True); limit('pay:' + str(u['id']), 30, 3600); b = await req.json(); plan = b.get('plan'); lid = str(b.get('listing_id') or '')
     if plan not in PLANS: raise HTTPException(400, 'Unknown plan.')
+    if lid and (lid not in live_places() or lid in closed_ids()): raise HTTPException(409, 'This place is no longer available. Please choose another place.')
+    if plan in SINGLE and entitled(u['id'],lid)[0]: raise HTTPException(409,'You already have access to this place.')
     if plan in SINGLE and lid not in locked(): raise HTTPException(400, 'Pick a place to unlock.')
     if plan not in ('one', 'month') and not offers_for(u['id'], lid or None).get(plan): raise HTTPException(400, 'This offer is not open for you now. Please pick another plan.')
     if not E('RAZORPAY_KEY_ID'): raise HTTPException(503, 'Payments open very soon. Please check back in a little while.')
@@ -357,44 +393,89 @@ async def pay_verify(req: Request):
     oid, pid, sig = b.get('razorpay_order_id', ''), b.get('razorpay_payment_id', ''), b.get('razorpay_signature', '')
     good = hmac.new(E('RAZORPAY_KEY_SECRET').encode(), f'{oid}|{pid}'.encode(), 'sha256').hexdigest()
     if not hmac.compare_digest(good, sig): raise HTTPException(400, 'We could not confirm this payment. If money left your account, write to us.')
-    async with httpx.AsyncClient(timeout=15) as h:
-        p = (await h.get(f'https://api.razorpay.com/v1/payments/{pid}', auth=rz_auth())).json()
-        if p.get('status') == 'authorized' and p.get('order_id') == oid:
-            cp = await h.post(f'https://api.razorpay.com/v1/payments/{pid}/capture', auth=rz_auth(), json={'amount': p.get('amount'), 'currency': 'INR'})
-            if cp.status_code == 200: p = cp.json()
     with closing(db()) as c:
-        row = c.execute('SELECT * FROM payments WHERE order_id=? AND user_id=?', (oid, u['id'])).fetchone()
-        if not row or p.get('order_id') != oid or p.get('amount') != row['amount'] or p.get('status') != 'captured':
-            raise HTTPException(400, 'We could not confirm this payment. If money left your account, write to us.')
+        row = c.execute('SELECT * FROM payments WHERE order_id=? AND user_id=?', (oid,u['id'])).fetchone()
+    if not row: raise HTTPException(404,'Order not found.')
+    async with httpx.AsyncClient(timeout=15) as h:
+        response = await h.get(f'https://api.razorpay.com/v1/payments/{pid}', auth=rz_auth())
+        p = response.json() if response.status_code==200 else {}
+        matches = p.get('order_id')==oid and p.get('amount')==row['amount'] and p.get('currency')=='INR'
+        if matches and p.get('status')=='authorized':
+            cp = await h.post(f'https://api.razorpay.com/v1/payments/{pid}/capture', auth=rz_auth(), json={'amount':row['amount'],'currency':'INR'})
+            if cp.status_code==200: p=cp.json()
+    if p.get('order_id')!=oid or p.get('amount')!=row['amount'] or p.get('currency')!='INR' or p.get('status')!='captured':
+        raise HTTPException(400,'We could not confirm this payment. If money left your account, write to us.')
+    complete_payment(oid,pid,'verify',req)
+    return payment_summary(oid,u['id'])
+
+
+def complete_payment(oid,pid,via,req=None):
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        row = c.execute('SELECT * FROM payments WHERE order_id=?',(oid,)).fetchone()
+        if not row: return
         first = row['status'] != 'paid'
-        c.execute('UPDATE payments SET status=?, payment_id=?, updated_at=? WHERE order_id=?', ('paid', pid, int(time.time()), oid))
-        grant(c, u['id'], row['plan'], row['listing_id'], oid); c.commit()
+        acquired = not c.execute("SELECT 1 FROM payments WHERE user_id=? AND status='paid'",(row['user_id'],)).fetchone()
+        if first:
+            c.execute("UPDATE payments SET status='paid',payment_id=?,updated_at=? WHERE order_id=?",(pid,int(time.time()),oid))
+            grant(c,row['user_id'],row['plan'],row['listing_id'],oid)
+            c.execute('INSERT OR IGNORE INTO payment_receipts VALUES(?,NULL)',(oid,))
+        c.commit()
     if first:
-        ph('payment_captured', u['id'], {'order_id': oid, 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'verify', **src_props(row['src'])}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
-        capi_purchase(u['id'], row, req)
-        if row['plan'] in CONCIERGE: concierge_notify(u, row)
-    return {'ok': True, 'plan': row['plan'], 'brief': row['plan'] in CONCIERGE}
+        props={'order_id':oid,'plan':row['plan'],'item_id':row['listing_id'],'value':row['amount']/100,'currency':'INR','via':via,**src_props(row['src'])}
+        ph('payment_captured',row['user_id'],props,set_={'paid':True,'plan':row['plan']})
+        if acquired: ph('customer_acquired',row['user_id'],props)
+        capi_purchase(row['user_id'],row,req)
+        if row['plan'] in CONCIERGE:
+            with closing(db()) as c: cu=c.execute('SELECT * FROM users WHERE id=?',(row['user_id'],)).fetchone()
+            if cu: concierge_notify(dict(cu),row)
+        import threading; threading.Thread(target=send_receipts,daemon=True).start()
+
+
+def payment_summary(oid,uid):
+    with closing(db()) as c:
+        r=c.execute('SELECT * FROM payments WHERE order_id=? AND user_id=?',(oid,uid)).fetchone()
+        if not r: raise HTTPException(404,'Order not found.')
+        ent=c.execute('SELECT expires_at FROM entitlements WHERE order_id=?',(oid,)).fetchone()
+    return {'ok':r['status']=='paid','status':r['status'],'order_id':oid,'plan':r['plan'],'label':PLANS[r['plan']]['label'],
+            'amount':r['amount'],'listing_id':r['listing_id'],'expires_at':ent['expires_at'] if ent else None,'brief':r['plan'] in CONCIERGE}
+
+
+@app.get('/api/pay/status/{oid}')
+async def pay_status(oid:str,req:Request):
+    u=user(req,need=True); limit('pay-status:'+str(u['id']),120,600)
+    result=payment_summary(oid,u['id'])
+    if result['ok']: return result
+    try:
+        async with httpx.AsyncClient(timeout=10) as h:
+            response=await h.get(f'https://api.razorpay.com/v1/orders/{oid}/payments',auth=rz_auth())
+        if response.status_code != 200: return dict(result,status='unknown')
+        items=response.json().get('items',[])
+        for p in items:
+            if p.get('order_id')==oid and p.get('amount')==result['amount'] and p.get('currency')=='INR' and p.get('status')=='captured':
+                complete_payment(oid,p['id'],'recovery',req); return payment_summary(oid,u['id'])
+        pending=any(p.get('status') in ('authorized','created') for p in items)
+        return dict(result,status='pending' if pending else 'unpaid',can_offer=not pending)
+    except Exception: return dict(result,status='unknown')
+
+
+@app.get('/api/orders')
+def orders(req:Request):
+    u=user(req,need=True)
+    with closing(db()) as c: rows=c.execute("SELECT p.order_id,p.plan,p.amount,p.listing_id,p.updated_at,e.expires_at FROM payments p LEFT JOIN entitlements e ON e.order_id=p.order_id WHERE p.user_id=? AND p.status='paid' ORDER BY p.updated_at DESC LIMIT 30",(u['id'],)).fetchall()
+    return {'orders':[dict(r,label=PLANS[r['plan']]['label']) for r in rows]}
+
 
 @app.post('/api/pay/webhook')
-async def pay_webhook(req: Request):
-    raw = await req.body(); sec = E('RAZORPAY_WEBHOOK_SECRET')
-    if not sec or not hmac.compare_digest(hmac.new(sec.encode(), raw, 'sha256').hexdigest(), req.headers.get('x-razorpay-signature', '')): raise HTTPException(400, 'bad signature')
-    ev = json.loads(raw)
-    if ev.get('event') in ('payment.captured', 'order.paid'):
-        p = ev['payload']['payment']['entity']
-        with closing(db()) as c:
-            row = c.execute('SELECT * FROM payments WHERE order_id=?', (p.get('order_id'),)).fetchone()
-            if row and p.get('amount') == row['amount']:
-                first = row['status'] != 'paid'
-                c.execute('UPDATE payments SET status=?, payment_id=?, updated_at=? WHERE order_id=?', ('paid', p['id'], int(time.time()), row['order_id']))
-                grant(c, row['user_id'], row['plan'], row['listing_id'], row['order_id']); c.commit()
-                if first:
-                    ph('payment_captured', row['user_id'], {'order_id': row['order_id'], 'plan': row['plan'], 'item_id': row['listing_id'], 'value': row['amount'] / 100, 'currency': 'INR', 'via': 'webhook', **src_props(row['src'])}, set_={'paid': True, 'plan': 'pass' if row['plan'] == 'month' else 'single'})
-                    capi_purchase(row['user_id'], row)
-                    if row['plan'] in CONCIERGE:
-                        with closing(db()) as c2: cu = c2.execute('SELECT * FROM users WHERE id=?', (row['user_id'],)).fetchone()
-                        if cu: concierge_notify(dict(cu), row)
-    return {'ok': True}
+async def pay_webhook(req:Request):
+    raw=await req.body();sec=E('RAZORPAY_WEBHOOK_SECRET')
+    if not sec or not hmac.compare_digest(hmac.new(sec.encode(),raw,'sha256').hexdigest(),req.headers.get('x-razorpay-signature','')): raise HTTPException(400,'bad signature')
+    ev=json.loads(raw)
+    if ev.get('event') in ('payment.captured','order.paid'):
+        p=ev.get('payload',{}).get('payment',{}).get('entity',{})
+        with closing(db()) as c: row=c.execute('SELECT * FROM payments WHERE order_id=?',(p.get('order_id'),)).fetchone()
+        if row and p.get('status')=='captured' and p.get('amount')==row['amount'] and p.get('currency')=='INR': complete_payment(row['order_id'],p['id'],'webhook')
+    return {'ok':True}
 
 # ---------- email (SES) and alerts ----------
 def send_mail(to, subject, html, text):
@@ -443,12 +524,7 @@ async def mark_taken(req: Request):
     if lid not in locked(): raise HTTPException(404, 'Unknown place.')
     ok, _ = entitled(u['id'], lid)
     if not ok: raise HTTPException(403, 'Unlock the place first.')
-    with closing(db()) as c:
-        c.execute('INSERT OR IGNORE INTO taken VALUES(?,?,?)', (u['id'], lid, int(time.time()))); c.commit()
-        n = c.execute('SELECT COUNT(*) FROM taken WHERE listing_id=?', (lid,)).fetchone()[0]
-        mine = c.execute('SELECT COUNT(*) FROM taken WHERE user_id=?', (u['id'],)).fetchone()[0]
-    ph('place_taken', u['id'], {'item_id': lid, 'marks': n, 'my_marks': mine})
-    return {'ok': True, 'count': n, 'mine': mine, 'offer': mine >= 2 and offers_for(u['id']).get('up_concierge', False)}
+    return save_feedback(u['id'],lid,'already_taken',None)
 
 def survey_token(order_id): return hmac.new(E('SESSION_SECRET').encode(), f'survey:{order_id}'.encode(), 'sha256').hexdigest()[:24]
 
@@ -692,3 +768,132 @@ async def parse(req: Request):
         if near: f.pop('words', None)
         elif not f: f = {'words': q.split()[:3]}
     return {'filters': f, 'near': near}
+
+# ---------- conversion journey: one free unlock, linked identities, contact outcomes ----------
+def live_places(): return _json_cached(f'{BASE}/data/places_live.json')
+
+def closed_ids():
+    with closing(db()) as c: return [r[0] for r in c.execute("SELECT listing_id FROM listing_status WHERE status='closed'")]
+
+
+def publish_availability():
+    # Private aggregate copied by deploy before builds; read live by the API immediately.
+    import threading
+    if not hasattr(publish_availability,'lock'): publish_availability.lock=threading.Lock()
+    with publish_availability.lock:
+        target=f'{BASE}/data/availability.json';tmp=target+'.tmp'
+        with open(tmp,'w') as f: json.dump({'closed':closed_ids()},f)
+        os.replace(tmp,target)
+
+
+def _trial_key(kind,value):
+    return hmac.new(E('SESSION_SECRET').encode(),f'{kind}:{value}'.encode(),'sha256').hexdigest()
+
+
+def trial_device(req):
+    raw=req.cookies.get('hf_d','');nonce,_,sig=raw.partition('.')
+    return nonce if len(nonce)==48 and hmac.compare_digest(_trial_key('device-cookie',nonce),sig) else None
+
+
+@app.get('/api/free/status')
+def free_status(req:Request):
+    u=user(req);nonce=trial_device(req) or secrets.token_hex(24)
+    enabled=E('FREE_UNLOCK_ON','1')=='1'
+    result={'enabled':enabled,'eligible':False,'needs_login':not bool(u),'needs_phone':False,'needs_google':False}
+    if u:
+        with closing(db()) as c:
+            used=c.execute('SELECT listing_id FROM free_unlocks WHERE user_id=?',(u['id'],)).fetchone()
+            device_used=c.execute('SELECT 1 FROM free_unlocks WHERE device_key=?',(_trial_key('device',nonce),)).fetchone()
+        result.update(eligible=enabled and not bool(used or device_used),used_listing=used['listing_id'] if used else None,
+                      needs_phone=not bool(u['phone_verified']),needs_google=not bool(u['google_verified']))
+    resp=JSONResponse(result,headers={'Cache-Control':'no-store'})
+    if not trial_device(req): resp.set_cookie('hf_d',nonce+'.'+_trial_key('device-cookie',nonce),max_age=365*86400,httponly=True,secure=True,samesite='lax',path='/')
+    return resp
+
+
+@app.post('/api/free/claim')
+async def free_claim(req:Request):
+    u=user(req,need=True);limit('free:'+str(u['id']),10,3600)
+    if E('FREE_UNLOCK_ON','1')!='1': raise HTTPException(409,'The free unlock offer has ended.')
+    if not u['phone_verified'] or not u['google_verified']: raise HTTPException(409,'Verify your phone and Google email to get your free unlock.')
+    nonce=trial_device(req)
+    if not nonce: raise HTTPException(409,'Please reload the contact options and try again. Cookies are needed for the free unlock.')
+    b=await req.json();lid=str(b.get('listing_id') or '')
+    if lid not in live_places() or lid in closed_ids(): raise HTTPException(409,'This place is no longer available. Choose another place for your free unlock.')
+    ok,access=entitled(u['id'],lid)
+    if ok:
+        with closing(db()) as c: prior=c.execute('SELECT 1 FROM free_unlocks WHERE user_id=? AND listing_id=?',(u['id'],lid)).fetchone()
+        if not prior: raise HTTPException(409,'You already have access to this place. Choose another place for your free unlock.')
+    now=int(time.time())
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        try: first=claim_free(c,u['id'],lid,_trial_key('phone',u['phone']),_trial_key('google',u['google_sub']),_trial_key('device',nonce),_trial_key('network',ip(req)),now)
+        except ValueError as e: raise HTTPException(409,str(e))
+        c.commit()
+        ent=c.execute('SELECT expires_at FROM entitlements WHERE user_id=? AND listing_id=? ORDER BY expires_at DESC LIMIT 1',(u['id'],lid)).fetchone()
+    if not ent or ent['expires_at']<=now: raise HTTPException(409,'Your free access to this place has ended. Choose a paid plan to continue.')
+    if first: ph('free_unlock_claimed',u['id'],{'item_id':lid,'plan':'free'})
+    return {'ok':True,'plan':'free','label':'Free unlock','listing_id':lid,'expires_at':ent['expires_at'],'first':first}
+
+
+@app.post('/api/contact/attempt')
+async def contact_attempt(req:Request):
+    u=user(req,need=True);limit('contact:'+str(u['id']),120,3600);b=await req.json()
+    lid=str(b.get('listing_id') or '');attempt=str(b.get('attempt_id') or '');method=b.get('method')
+    if not re.fullmatch(r'[a-zA-Z0-9-]{16,64}',attempt) or method not in ('phone','whatsapp','post','email','form'): raise HTTPException(400,'Invalid contact action.')
+    ok,_=entitled(u['id'],lid)
+    if not ok: raise HTTPException(403,'Unlock this place first.')
+    with closing(db()) as c: c.execute('INSERT OR IGNORE INTO contact_attempts VALUES(?,?,?,?,?)',(attempt,u['id'],lid,method,int(time.time())));c.commit()
+    return {'ok':True}
+
+
+def save_feedback(uid,lid,outcome,attempt):
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        try: count=feedback(c,uid,lid,outcome,attempt,int(time.time()))
+        except ValueError as e: raise HTTPException(400,str(e))
+        c.commit()
+    publish_availability()
+    ph('contact_outcome',uid,{'item_id':lid,'outcome':outcome,'taken_reports':count})
+    return {'ok':True,'closed':lid in closed_ids(),'outcome':outcome}
+
+
+@app.post('/api/contact/feedback')
+async def contact_feedback(req:Request):
+    u=user(req,need=True);limit('feedback:'+str(u['id']),30,3600);b=await req.json();lid=str(b.get('listing_id') or '')
+    with closing(db()) as c:
+        allowed=c.execute("SELECT 1 FROM entitlements WHERE user_id=? AND ((kind='all' AND expires_at>?) OR listing_id=?)",(u['id'],int(time.time()),lid)).fetchone()
+        if not allowed: allowed=c.execute("SELECT 1 FROM contact_attempts WHERE user_id=? AND listing_id=?",(u['id'],lid)).fetchone()
+    if not allowed or lid not in locked(): raise HTTPException(403,'You can give feedback on a place you unlocked.')
+    return save_feedback(u['id'],lid,str(b.get('outcome') or ''),b.get('attempt_id') or None)
+
+
+@app.get('/api/contact/feedback/{lid}')
+def contact_feedback_get(lid:str,req:Request):
+    u=user(req,need=True)
+    with closing(db()) as c: r=c.execute('SELECT outcome,updated_at FROM contact_outcomes WHERE user_id=? AND listing_id=?',(u['id'],lid)).fetchone()
+    return {'feedback':dict(r) if r else None}
+
+
+def send_receipts():
+    """Durable queue: new payments enqueue in the same transaction. Rescue timer retries failed sends."""
+    with closing(db()) as c:
+        todo=[r[0] for r in c.execute('SELECT order_id FROM payment_receipts WHERE sent_at IS NULL OR (sent_at<0 AND sent_at>?)',(-int(time.time())+600,))]
+    for oid in todo:
+        now=int(time.time())
+        with closing(db()) as c:
+            c.execute('BEGIN IMMEDIATE')
+            lease=c.execute('UPDATE payment_receipts SET sent_at=? WHERE order_id=? AND (sent_at IS NULL OR (sent_at<0 AND sent_at>?))',(-now,oid,-now+600))
+            if not lease.rowcount: continue
+            row=c.execute('SELECT p.*,u.email,e.expires_at FROM payments p JOIN users u ON u.id=p.user_id JOIN entitlements e ON e.order_id=p.order_id WHERE p.order_id=?',(oid,)).fetchone();c.commit()
+        try:
+            if row and row['email']:
+                from datetime import datetime
+                from zoneinfo import ZoneInfo
+                expires=datetime.fromtimestamp(row['expires_at'],ZoneInfo('Asia/Kolkata')).strftime('%d %b %Y, %I:%M %p IST')
+                text=f"Your {PLANS[row['plan']]['label']} is active.\nPaid: Rs {row['amount']/100:g} (taxes included).\nOrder: {oid}\nAccess ends: {expires}.\nOpen your account: {SITE}/app/?acct=1\nQuestions: support@hiflatmate.com"
+                if row['plan'] in CONCIERGE: text+=f'\nSend your brief to start your 48-hour shortlist: {SITE}/app/?brief=1'
+                if not send_mail(row['email'],'Your HiFlatmate access is active','<pre>'+html_esc(text)+'</pre>',text): raise RuntimeError('mail not configured')
+            with closing(db()) as c: c.execute('UPDATE payment_receipts SET sent_at=? WHERE order_id=?',(now,oid));c.commit()
+        except Exception:
+            with closing(db()) as c: c.execute('UPDATE payment_receipts SET sent_at=NULL WHERE order_id=?',(oid,));c.commit()
