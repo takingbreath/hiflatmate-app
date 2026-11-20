@@ -28,7 +28,7 @@ Many of these posts come from a person who is leaving a shared flat or from the 
 Flatmate posts are spread across many places. No single place has all of them, so check three or four.
 
 - **HiFlatmate.** One search for Bangalore rooms and flats, with filters by area, rent, gender and office distance. New places come in every day, and posts that look like broker posts are left out. Browsing is free. To see a poster's contact you pay ₹499 for one place (30 days) or ₹699 for every place for 3 months, including new places added each day ([pricing](https://hiflatmate.com/pricing/)).
-- **Facebook groups.** Search Facebook for "Flat and Flatmates Bangalore". Several groups use this name, and some are for one area, such as Koramangala or HSR Layout. Join the groups for the areas near your office and sort by new posts.
+- **Facebook groups.** Many area groups post flats and spare rooms. New posts push older ones down fast, so you have to check them every day and sort out broker posts yourself.
 - **WhatsApp groups.** Many apartment societies and areas have flat and flatmate WhatsApp groups. You usually get in through a friend or a colleague who lives there. Ask around in your first week.
 - **Reddit.** Google lists Bangalore rental subreddits such as r/BangaloreFlatsRental and r/bangalorerentals. Read the rules of each one before you post. Reddit's search also finds threads where people compare areas and rents.
 - **Office and alumni groups.** Your company Slack or Teams channel, your college alumni group and your batch WhatsApp group are often the best leads. You already share something with the person posting, and it is easy to ask a mutual contact about them.
@@ -163,9 +163,6 @@ About three months of rent is typical. The median was 3.1 months in 187 room pos
 
 **What is setup cost in a Bangalore flat?**
 It is a one-time payment to the person leaving for their share of furniture and appliances. The median was ₹10,000 in the 96 posts that mentioned one.
-
-**Which Facebook groups have flatmate posts in Bangalore?**
-Search for "Flat and Flatmates Bangalore". Several groups use this name, and some cover a single area.
 
 **Should I pay token money before I visit?**
 No. Visit the flat and meet the flatmates first, and pay only the person named on the agreement.
