@@ -41,9 +41,9 @@ function harness(){
 for(const [name,dismiss] of [
  ['close button',h=>h.w.document.querySelector('.hfj-x').click()]
 ])test('closing plan picker by '+name+' immediately offers eligible prices',async()=>{
- const h=harness();try{await h.show();dismiss(h);await flush();assert.match(h.heading(),/All Access coupon/);assert.equal(h.state.open,0);assert.equal(h.state.orders.length,0);assert.equal(h.state.calls.find(c=>c.path==='/api/offers/retain').body.reason,'dismiss');
+ const h=harness();try{await h.show();dismiss(h);await flush();assert.match(h.heading(),/Your All Access offer/);assert.equal(h.state.open,0);assert.equal(h.state.orders.length,0);assert.equal(h.state.calls.find(c=>c.path==='/api/offers/retain').body.reason,'dismiss');
  assert.equal(h.w.document.querySelector('.hfj-tier-one'),null);assert.match(h.w.document.querySelector('.hfj-tier-month .hfj-price').textContent,/499/);assert.equal(h.w.document.querySelector('.hfj-tier-concierge'),null);
- assert.equal(h.w.document.querySelectorAll('.hfj-plan-card').length,1);assert.match(h.w.document.querySelector('.hfj-coupon-art').textContent,/200/);
+ assert.equal(h.w.document.querySelectorAll('.hfj-plan-card').length,1);assert.match(h.w.document.querySelector('.hfj-ticket').textContent,/200/);assert(h.w.document.querySelector('.hfj-ticket').parentElement.contains(h.w.document.querySelector('[data-hfj-clock]')));assert.equal(h.w.document.querySelectorAll('.hfj-ticket').length,1);
  }finally{h.close();}
 });
 test('one plan selection directly opens one checkout with exact displayed quote',async()=>{
@@ -51,7 +51,7 @@ test('one plan selection directly opens one checkout with exact displayed quote'
  }finally{h.close();}
 });
 test('Razorpay dismissal verifies unpaid status before showing offer',async()=>{
- const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();h.state.checkout.modal.ondismiss();await flush();assert.match(h.heading(),/All Access coupon/);const status=h.state.calls.findIndex(c=>c.path.startsWith('/api/pay/status/')),offer=h.state.calls.findIndex(c=>c.path==='/api/offers/retain');assert(status>=0&&offer>status);assert.equal(h.state.calls[offer].body.reason,'checkout');assert.equal(h.state.orders.length,1);
+ const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();h.state.checkout.modal.ondismiss();await flush();assert.match(h.heading(),/Your All Access offer/);const status=h.state.calls.findIndex(c=>c.path.startsWith('/api/pay/status/')),offer=h.state.calls.findIndex(c=>c.path==='/api/offers/retain');assert(status>=0&&offer>status);assert.equal(h.state.calls[offer].body.reason,'checkout');assert.equal(h.state.orders.length,1);
  }finally{h.close();}
 });
 test('pending checkout cannot show a discount or another payment',async()=>{
@@ -61,7 +61,7 @@ test('pending checkout cannot show a discount or another payment',async()=>{
 test('dismissed offer closes freely, is capped, and stays available inline',async()=>{
  const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();h.w.document.querySelector('.hfj-x').click();await flush();assert.equal(h.heading(),undefined);assert.equal(h.w.document.querySelectorAll('.hfj-offer-recall button').length,1);
  await h.w.hfJourney.options(h.ctx,h.w.document.querySelector('[data-journey-id]'));h.w.document.querySelector('.hfj-x').click();await flush();assert.equal(h.heading(),undefined);assert.equal(h.state.calls.filter(c=>c.path==='/api/offers/retain').length,1);
- h.w.document.querySelector('.hfj-offer-recall button').click();await flush();assert.match(h.heading(),/All Access coupon/);
+ h.w.document.querySelector('.hfj-offer-recall button').click();await flush();assert.match(h.heading(),/Your All Access offer/);
  }finally{h.close();}
 });
 test('a late offer response does not replace a newer user action',async()=>{
@@ -99,7 +99,7 @@ test('initial plans hide price-help and existing discounts until exit',async()=>
  }finally{h.close();}
 });
 test('one-time offer counts down and returns every card to regular prices at zero',async()=>{
- const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();assert.match(h.w.document.querySelector('.hfj-deadline').textContent,/One-time offer/);assert.equal(h.w.document.querySelector('[data-hfj-clock]').textContent,'10:00');await h.tick(90000);assert.equal(h.w.document.querySelector('[data-hfj-clock]').textContent,'08:30');await h.tick(510000);assert.match(h.w.document.querySelector('.hfj-deadline').textContent,/offer has ended/);assert.equal(h.w.document.querySelectorAll('[data-hfj-plan$="_x"]').length,0);assert.match(h.w.document.querySelector('.hfj-tier-month .hfj-price').textContent,/699/);assert.equal(h.w.document.querySelector('.hfj-tier-one'),null);assert.equal(h.w.document.querySelector('.hfj-tier-concierge'),null);assert.equal(h.state.orders.length,0);
+ const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();assert.match(h.w.document.querySelector('.hfj-deadline').textContent,/One-time offer/);assert.equal(h.w.document.querySelector('[data-hfj-clock]').textContent,'10:00');await h.tick(90000);assert.equal(h.w.document.querySelector('[data-hfj-clock]').textContent,'08:30');await h.tick(510000);assert.match(h.w.document.querySelector('.hfj-deadline').textContent,/Coupon expired/);assert.equal(h.w.document.querySelectorAll('[data-hfj-plan$="_x"]').length,0);assert.match(h.w.document.querySelector('.hfj-tier-month .hfj-price').textContent,/699/);assert.equal(h.w.document.querySelector('.hfj-tier-one'),null);assert.equal(h.w.document.querySelector('.hfj-tier-concierge'),null);assert.equal(h.state.orders.length,0);
  }finally{h.close();}
 });
 test('reopening an offer does not restart its countdown',async()=>{
@@ -124,11 +124,11 @@ test('secondary Concierge view is explicit, single-card and shares the same cloc
  }finally{h.close();}
 });
 test('leaving Concierge payment goes directly to its focused offer',async()=>{
- const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="concierge"]').click();await flush();h.state.checkout.modal.ondismiss();await flush();assert.match(h.heading(),/expert take it/);assert(h.w.document.querySelector('[data-hfj-plan="concierge_x"]'));assert.equal(h.w.document.querySelector('[data-hfj-plan="month_x"]'),null);
+ const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="concierge"]').click();await flush();h.state.checkout.modal.ondismiss();await flush();assert.match(h.heading(),/Your Concierge offer/);assert(h.w.document.querySelector('[data-hfj-plan="concierge_x"]'));assert.equal(h.w.document.querySelector('[data-hfj-plan="month_x"]'),null);
  }finally{h.close();}
 });
 test('offer shows selected public photos and no unsafe or gated image paths',async()=>{
- const h=harness();try{h.w.hfListingPreview=()=>({title:'A selected room',photos:['/p/a_0.jpg','/api/private','/p/a_1.jpg','/p/a_2.jpg']});await h.show();h.w.document.querySelector('.hfj-x').click();await flush();const imgs=[...h.w.document.querySelectorAll('.hfj-offer-photos img')];assert.equal(imgs.length,2);assert.equal(imgs[0].getAttribute('src'),'/p/a_0.jpg');assert.equal(imgs[1].getAttribute('src'),'/p/a_1.jpg');assert.match(h.w.document.querySelector('.hfj-offer-story').textContent,/A selected room/);
+ const h=harness();try{h.w.hfListingPreview=()=>({title:'A selected room',photos:['/p/a_0.jpg','/api/private','/p/a_1.jpg','/p/a_2.jpg']});await h.show();h.w.document.querySelector('.hfj-x').click();await flush();const imgs=[...h.w.document.querySelectorAll('.hfj-offer-photos img')];assert.equal(imgs.length,3);assert.equal(imgs[0].getAttribute('src'),'/p/a_0.jpg');assert.equal(imgs[1].getAttribute('src'),'/p/a_1.jpg');assert.match(h.w.document.querySelector('.hfj-offer-story').textContent,/A selected room/);
  }finally{h.close();}
 });
 test('Concierge discovery is absent when the service is unavailable',async()=>{

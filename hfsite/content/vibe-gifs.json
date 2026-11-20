@@ -1,0 +1,584 @@
+{
+  "version": 1,
+  "reviewed_on": "2026-11-20",
+  "description": "Curated mood alternatives, visually reviewed; animation metadata checked. Retain source attribution. Pool-specific scenes require matching listing tags. No runtime search or random reload changes.",
+  "assets": {
+    "pivot": {
+      "key": "pivot",
+      "id": "2OP9jbHFlFPW",
+      "src": "Friends",
+      "line": "Moving the sofa in like",
+      "w": 480,
+      "h": 308,
+      "source_url": "https://giphy.com/gifs/2OP9jbHFlFPW"
+    },
+    "agreement": {
+      "key": "agreement",
+      "id": "spd8OEUnfXDBS",
+      "src": "The Big Bang Theory",
+      "line": "House rules? There is an agreement for that",
+      "w": 480,
+      "h": 452,
+      "source_url": "https://giphy.com/gifs/spd8OEUnfXDBS"
+    },
+    "dch": {
+      "key": "dch",
+      "id": "l0ErI1ZoC1CHje920",
+      "src": "Dil Chahta Hai",
+      "line": "Flatmates who become your gang",
+      "w": 480,
+      "h": 196,
+      "source_url": "https://giphy.com/gifs/l0ErI1ZoC1CHje920"
+    },
+    "badtameez": {
+      "key": "badtameez",
+      "id": "3ohuPblsrHLjTA12mc",
+      "src": "Yeh Jawaani Hai Deewani",
+      "line": "Weekend energy in this flat",
+      "w": 480,
+      "h": 204,
+      "source_url": "https://giphy.com/gifs/3ohuPblsrHLjTA12mc"
+    },
+    "rasode": {
+      "key": "rasode",
+      "id": "7KAqA4G6MfM2TQNFcJ",
+      "src": "Saath Nibhana Saathiya",
+      "line": "Rasode mein kaun tha? The cook, finally",
+      "w": 480,
+      "h": 270,
+      "source_url": "https://giphy.com/gifs/7KAqA4G6MfM2TQNFcJ"
+    },
+    "cat": {
+      "key": "cat",
+      "id": "m8mlrU2BM8KoyZIilu",
+      "src": "Vibing cat",
+      "line": "Your new flatmate has whiskers",
+      "w": 480,
+      "h": 578,
+      "source_url": "https://giphy.com/gifs/m8mlrU2BM8KoyZIilu"
+    },
+    "dog": {
+      "key": "dog",
+      "id": "68EiDnj1VwLv1ZdALw",
+      "src": "Excited dog",
+      "line": "Pets welcome, tails wagging",
+      "w": 480,
+      "h": 698,
+      "source_url": "https://giphy.com/gifs/68EiDnj1VwLv1ZdALw"
+    },
+    "po": {
+      "key": "po",
+      "id": "jXtdnZlhK7Fbfo4Ioc",
+      "src": "Kung Fu Panda",
+      "line": "Inner peace, inside the flat too",
+      "w": 480,
+      "h": 270,
+      "source_url": "https://giphy.com/gifs/jXtdnZlhK7Fbfo4Ioc"
+    },
+    "michael": {
+      "key": "michael",
+      "id": "5zoHyCdbtm8feNkIxJ",
+      "src": "The Office",
+      "line": "Work from home, but make it calm",
+      "w": 480,
+      "h": 244,
+      "source_url": "https://giphy.com/gifs/5zoHyCdbtm8feNkIxJ"
+    },
+    "leo": {
+      "key": "leo",
+      "id": "yziuK6WtDFMly",
+      "src": "The Great Gatsby",
+      "line": "Pool, gym, clubhouse. Cheers",
+      "w": 480,
+      "h": 268,
+      "source_url": "https://giphy.com/gifs/yziuK6WtDFMly"
+    },
+    "fry": {
+      "key": "fry",
+      "id": "yAYZnhvY3fflS",
+      "src": "Futurama",
+      "line": "Good flat, no broker. Take my money",
+      "w": 480,
+      "h": 268,
+      "source_url": "https://giphy.com/gifs/yAYZnhvY3fflS"
+    },
+    "geet": {
+      "key": "geet",
+      "id": "l0ErUvXKYYgzuBlug",
+      "src": "Jab We Met",
+      "line": "Main apni favourite flatmate hoon",
+      "w": 480,
+      "h": 200,
+      "source_url": "https://giphy.com/gifs/l0ErUvXKYYgzuBlug"
+    },
+    "rock": {
+      "key": "rock",
+      "id": "YM5AxykwPsLcc",
+      "src": "Dwayne Johnson",
+      "line": "Gym downstairs, no excuses left",
+      "w": 480,
+      "h": 358,
+      "source_url": "https://giphy.com/gifs/YM5AxykwPsLcc"
+    },
+    "traffic": {
+      "key": "traffic",
+      "id": "gKxb4VMsVrVAdo72aI",
+      "src": "Bangalore traffic",
+      "line": "Close to office. Skip the traffic",
+      "w": 480,
+      "h": 270,
+      "source_url": "https://giphy.com/gifs/gKxb4VMsVrVAdo72aI"
+    },
+    "newgirl": {
+      "key": "newgirl",
+      "id": "5yLgocC6NB41CP01mFy",
+      "src": "New Girl",
+      "line": "Who's that flatmate? It could be you",
+      "w": 480,
+      "h": 270,
+      "source_url": "https://giphy.com/gifs/5yLgocC6NB41CP01mFy"
+    },
+    "home": {
+      "key": "home",
+      "id": "W5Twuq0Fvl8POWHXDf",
+      "src": "I'm home",
+      "line": "Keys ready, flat ready",
+      "w": 480,
+      "h": 270,
+      "source_url": "https://giphy.com/gifs/W5Twuq0Fvl8POWHXDf"
+    },
+    "calm-capybara": {
+      "key": "calm-capybara",
+      "id": "n5iPVLeA1fvb0IYU5W",
+      "src": "Capybara relaxing",
+      "line": "Quiet-evening energy",
+      "w": 480,
+      "h": 448,
+      "source_url": "https://giphy.com/gifs/n5iPVLeA1fvb0IYU5W"
+    },
+    "fitness-lunges": {
+      "key": "fitness-lunges",
+      "id": "l4FGFlC4VincVei1q",
+      "src": "Workout",
+      "line": "Your fitness era starts here",
+      "w": 480,
+      "h": 270,
+      "source_url": "https://giphy.com/gifs/l4FGFlC4VincVei1q"
+    },
+    "fitness-lift": {
+      "key": "fitness-lift",
+      "id": "WbsQEnBiIWKIM",
+      "src": "Weight training",
+      "line": "Making time for your fitness routine",
+      "w": 460,
+      "h": 315,
+      "source_url": "https://giphy.com/gifs/WbsQEnBiIWKIM"
+    },
+    "fitness-cartoon": {
+      "key": "fitness-cartoon",
+      "id": "zR742ZPPvZqDzmyyWT",
+      "src": "Animated workout",
+      "line": "Workout motivation, animated",
+      "w": 480,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/zR742ZPPvZqDzmyyWT"
+    },
+    "food-chef": {
+      "key": "food-chef",
+      "id": "ueoUc3gJ5E6Fa",
+      "src": "Chef at work",
+      "line": "Good food, good mood",
+      "w": 179,
+      "h": 318,
+      "source_url": "https://giphy.com/gifs/ueoUc3gJ5E6Fa"
+    },
+    "food-muppets": {
+      "key": "food-muppets",
+      "id": "demgpwJ6rs2DS",
+      "src": "The Muppets",
+      "line": "Kitchen experiments welcome",
+      "w": 305,
+      "h": 228,
+      "source_url": "https://giphy.com/gifs/demgpwJ6rs2DS"
+    },
+    "move-boxes": {
+      "key": "move-boxes",
+      "id": "YisXb7P5WvQzliihBC",
+      "src": "Moving day animation",
+      "line": "Moving-day energy",
+      "w": 270,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/YisXb7P5WvQzliihBC"
+    },
+    "cat-curious": {
+      "key": "cat-curious",
+      "id": "0AdiAXx8h3nesYfGx3",
+      "src": "Curious kitten",
+      "line": "A little curiosity at home",
+      "w": 562,
+      "h": 640,
+      "source_url": "https://giphy.com/gifs/0AdiAXx8h3nesYfGx3"
+    },
+    "cat-closeup": {
+      "key": "cat-closeup",
+      "id": "kKeJ4JuNkaEZbkPOOL",
+      "src": "Cat reaction",
+      "line": "Whiskers make a house a home",
+      "w": 384,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/kKeJ4JuNkaEZbkPOOL"
+    },
+    "cat-fluffy": {
+      "key": "cat-fluffy",
+      "id": "YoSRLcSdmdV29YPsF2",
+      "src": "Fluffy cat",
+      "line": "The fluffiest kind of company",
+      "w": 480,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/YoSRLcSdmdV29YPsF2"
+    },
+    "dog-golden": {
+      "key": "dog-golden",
+      "id": "U2ii5GIzMGU3m",
+      "src": "Golden retriever",
+      "line": "A tail-wagging kind of welcome",
+      "w": 480,
+      "h": 272,
+      "source_url": "https://giphy.com/gifs/U2ii5GIzMGU3m"
+    },
+    "dog-smile": {
+      "key": "dog-smile",
+      "id": "s3v3rPCRAWmK7hChNX",
+      "src": "Happy dog",
+      "line": "Happy-dog energy",
+      "w": 468,
+      "h": 468,
+      "source_url": "https://giphy.com/gifs/s3v3rPCRAWmK7hChNX"
+    },
+    "dog-small": {
+      "key": "dog-small",
+      "id": "nbeZPWE0vCkHa8ZDgq",
+      "src": "Small dog",
+      "line": "Small paws, big personality",
+      "w": 330,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/nbeZPWE0vCkHa8ZDgq"
+    },
+    "work-cat": {
+      "key": "work-cat",
+      "id": "XymXANrzgI4k6FL6zr",
+      "src": "Cat on a laptop",
+      "line": "Workday, home edition",
+      "w": 480,
+      "h": 336,
+      "source_url": "https://giphy.com/gifs/XymXANrzgI4k6FL6zr"
+    },
+    "work-simpsons": {
+      "key": "work-simpsons",
+      "id": "QRB6F0x3ptYHu",
+      "src": "The Simpsons",
+      "line": "The commute to your desk looks good",
+      "w": 256,
+      "h": 192,
+      "source_url": "https://giphy.com/gifs/QRB6F0x3ptYHu"
+    },
+    "pool-float": {
+      "key": "pool-float",
+      "id": "rfQIda9Iiz3mhYf6XZ",
+      "src": "Pool float",
+      "line": "Pool-time energy",
+      "w": 270,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/rfQIda9Iiz3mhYf6XZ",
+      "requires_any": [
+        "pool",
+        "swimming"
+      ]
+    },
+    "pool-sunglasses": {
+      "key": "pool-sunglasses",
+      "id": "iChnlSvBQiCIDU4Yi2",
+      "src": "Poolside reaction",
+      "line": "A little poolside downtime",
+      "w": 250,
+      "h": 228,
+      "source_url": "https://giphy.com/gifs/iChnlSvBQiCIDU4Yi2",
+      "requires_any": [
+        "pool",
+        "swimming"
+      ]
+    },
+    "pool-relax": {
+      "key": "pool-relax",
+      "id": "vNW6IQKCBgdPgSyd70",
+      "src": "Pool lounging",
+      "line": "Weekend pool plans",
+      "w": 480,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/vNW6IQKCBgdPgSyd70",
+      "requires_any": [
+        "pool",
+        "swimming"
+      ]
+    },
+    "tidy-cupboard": {
+      "key": "tidy-cupboard",
+      "id": "zy6htfS9Xl5qujwjmH",
+      "src": "Tidy cupboard",
+      "line": "Everything has its place",
+      "w": 500,
+      "h": 281,
+      "source_url": "https://giphy.com/gifs/zy6htfS9Xl5qujwjmH"
+    },
+    "tidy-system": {
+      "key": "tidy-system",
+      "id": "VdzZS1qXneqUQj6YgJ",
+      "src": "Keeping a system",
+      "line": "House rules, sorted",
+      "w": 480,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/VdzZS1qXneqUQj6YgJ"
+    },
+    "party-snoopy": {
+      "key": "party-snoopy",
+      "id": "l3q2XXYxkdxzjMC9G",
+      "src": "Snoopy",
+      "line": "Weekend happy dance",
+      "w": 436,
+      "h": 329,
+      "source_url": "https://giphy.com/gifs/l3q2XXYxkdxzjMC9G"
+    },
+    "party-carlton": {
+      "key": "party-carlton",
+      "id": "pa37AAGzKXoek",
+      "src": "Carlton dance",
+      "line": "That Friday feeling",
+      "w": 350,
+      "h": 264,
+      "source_url": "https://giphy.com/gifs/pa37AAGzKXoek"
+    },
+    "home-spongebob": {
+      "key": "home-spongebob",
+      "id": "l1EteTrvXCEfmQRGw",
+      "src": "SpongeBob SquarePants",
+      "line": "A new hello, a new home",
+      "w": 480,
+      "h": 360,
+      "source_url": "https://giphy.com/gifs/l1EteTrvXCEfmQRGw"
+    },
+    "home-simpsons": {
+      "key": "home-simpsons",
+      "id": "oEfXLxm2bwastzPEwi",
+      "src": "The Simpsons",
+      "line": "That welcome-home feeling",
+      "w": 480,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/oEfXLxm2bwastzPEwi"
+    },
+    "home-bunny": {
+      "key": "home-bunny",
+      "id": "dhL3uNUbTqT0eu5Pvp",
+      "src": "Welcome home animation",
+      "line": "Settle in, make it yours",
+      "w": 480,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/dhL3uNUbTqT0eu5Pvp"
+    },
+    "savings-count": {
+      "key": "savings-count",
+      "id": "PyoyQRPyZXYq7mfxxs",
+      "src": "Counting savings",
+      "line": "More budget left for the good stuff",
+      "w": 360,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/PyoyQRPyZXYq7mfxxs"
+    },
+    "savings-office": {
+      "key": "savings-office",
+      "id": "Dmz31oe42yacpyVDWU",
+      "src": "The Office",
+      "line": "A good find feels like this",
+      "w": 480,
+      "h": 384,
+      "source_url": "https://giphy.com/gifs/Dmz31oe42yacpyVDWU"
+    },
+    "savings-reaction": {
+      "key": "savings-reaction",
+      "id": "ehR4czJndPjOjYOXoB",
+      "src": "Saving reaction",
+      "line": "Saving brokerage feels good",
+      "w": 480,
+      "h": 270,
+      "source_url": "https://giphy.com/gifs/ehR4czJndPjOjYOXoB"
+    },
+    "commute-cycle": {
+      "key": "commute-cycle",
+      "id": "B9ct1QQ7yBa6nuKONt",
+      "src": "Cycling commute",
+      "line": "Less commute, more home time",
+      "w": 378,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/B9ct1QQ7yBa6nuKONt"
+    },
+    "commute-city": {
+      "key": "commute-city",
+      "id": "qAhQGJTYj7x4KvLvh6",
+      "src": "City traffic",
+      "line": "Less time in traffic sounds good",
+      "w": 270,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/qAhQGJTYj7x4KvLvh6"
+    },
+    "social-welcome": {
+      "key": "social-welcome",
+      "id": "ejpCynLi88pGEUbmvQ",
+      "src": "One of us animation",
+      "line": "Your next group chat starts with hello",
+      "w": 480,
+      "h": 384,
+      "source_url": "https://giphy.com/gifs/ejpCynLi88pGEUbmvQ"
+    },
+    "move-mattress": {
+      "key": "move-mattress",
+      "id": "rh2oXnGvsd7YSJQcYw",
+      "src": "Moving a mattress",
+      "line": "The moving-in adventure begins",
+      "w": 480,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/rh2oXnGvsd7YSJQcYw"
+    },
+    "move-stacked": {
+      "key": "move-stacked",
+      "id": "BtgOITMMVcvmMZcuB5",
+      "src": "Moving boxes",
+      "line": "Next stop: your next place",
+      "w": 480,
+      "h": 360,
+      "source_url": "https://giphy.com/gifs/BtgOITMMVcvmMZcuB5"
+    },
+    "calm-breathe": {
+      "key": "calm-breathe",
+      "id": "8pO7dRS7JRxigBSLKF",
+      "src": "Calm illustration",
+      "line": "Breathe in. Settle in.",
+      "w": 480,
+      "h": 480,
+      "source_url": "https://giphy.com/gifs/8pO7dRS7JRxigBSLKF"
+    },
+    "calm-meditate": {
+      "key": "calm-meditate",
+      "id": "3ohzdRUwVDkphluT2E",
+      "src": "Jasmine Thompson",
+      "line": "A little calm after a long day",
+      "w": 480,
+      "h": 334,
+      "source_url": "https://giphy.com/gifs/3ohzdRUwVDkphluT2E"
+    },
+    "food-pixar": {
+      "key": "food-pixar",
+      "id": "wk19wnRrhGKK4",
+      "src": "Disney Pixar",
+      "line": "A home with good-food energy",
+      "w": 480,
+      "h": 194,
+      "source_url": "https://giphy.com/gifs/wk19wnRrhGKK4"
+    }
+  },
+  "pools": {
+    "pivot": [
+      "pivot",
+      "move-boxes",
+      "move-mattress",
+      "move-stacked"
+    ],
+    "agreement": [
+      "agreement",
+      "tidy-cupboard",
+      "tidy-system"
+    ],
+    "rasode": [
+      "rasode",
+      "food-chef",
+      "food-muppets",
+      "food-pixar"
+    ],
+    "cat": [
+      "cat",
+      "cat-curious",
+      "cat-closeup",
+      "cat-fluffy"
+    ],
+    "dog": [
+      "dog",
+      "dog-golden",
+      "dog-smile",
+      "dog-small"
+    ],
+    "po": [
+      "po",
+      "calm-capybara",
+      "calm-breathe",
+      "calm-meditate"
+    ],
+    "rock": [
+      "rock",
+      "fitness-lunges",
+      "fitness-lift",
+      "fitness-cartoon"
+    ],
+    "leo": [
+      "leo",
+      "pool-float",
+      "pool-sunglasses",
+      "pool-relax",
+      "home-spongebob",
+      "home-simpsons",
+      "home-bunny"
+    ],
+    "michael": [
+      "michael",
+      "work-cat",
+      "work-simpsons"
+    ],
+    "fry": [
+      "fry",
+      "savings-count",
+      "savings-office",
+      "savings-reaction"
+    ],
+    "geet": [
+      "geet",
+      "dch",
+      "newgirl",
+      "social-welcome"
+    ],
+    "dch": [
+      "dch",
+      "geet",
+      "newgirl",
+      "social-welcome"
+    ],
+    "newgirl": [
+      "newgirl",
+      "dch",
+      "geet",
+      "social-welcome"
+    ],
+    "badtameez": [
+      "badtameez",
+      "party-snoopy",
+      "party-carlton"
+    ],
+    "home": [
+      "home",
+      "home-spongebob",
+      "home-simpsons",
+      "home-bunny"
+    ],
+    "traffic": [
+      "traffic",
+      "commute-cycle",
+      "commute-city"
+    ]
+  }
+}

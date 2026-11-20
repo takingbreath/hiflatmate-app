@@ -4,7 +4,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const PLANS = {one:['Single',499],one_x:['Single',249],month:['All Access',699],month_x:['All Access',499],up_all:['All Access',0],concierge:['Concierge',2499],concierge_x:['Concierge',1999],up_concierge:['Concierge',0],up_concierge_x:['Concierge',0]};
   const OUTCOMES = {spoke:'Spoke to them',waiting:'Waiting for a reply',already_taken:'Already taken',post_unavailable:'Post unavailable',contact_failed:'Contact did not work',not_suitable:'Not suitable for me'};
-  const track = (n,p) => { if(window.hfTrack) hfTrack(n,Object.assign({journey_version:'7'},p||{})); };
+  const track = (n,p) => { if(window.hfTrack) hfTrack(n,Object.assign({journey_version:'8'},p||{})); };
   const storage = {get(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
   const session = {get(k){try{return JSON.parse(sessionStorage.getItem(k)||'null');}catch(e){return null;}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
   let serverAnchor=Date.now()-performance.now();
@@ -124,29 +124,36 @@
     b.onclick=()=>{track('free_rescue_selected',{item_id:ctx.id,stage:'after_offer_exit'});freeFlow(ctx).catch(showError);};root.appendChild(b);
     trackOnce('trial-rescue:'+ctx.id,'free_rescue_viewed',{item_id:ctx.id,stage:'after_offer_exit'});
   }
-  function offerVisual(ctx,tier){
+  function offerVisual(ctx){
     let preview=window.hfListingPreview?.(ctx.id);if(!preview){const el=[...document.querySelectorAll('[data-journey-id]')].find(x=>x.dataset.journeyId===ctx.id);try{preview={title:ctx.title,photos:JSON.parse(el?.dataset.journeyPhotos||'[]')};}catch(e){preview={};}}
-    const photos=(preview?.photos||[]).filter(x=>/^\/p\/[a-zA-Z0-9_.-]+$/.test(x)).slice(0,2);
-    return `<section class="hfj-offer-story">${photos.length?`<div class="hfj-offer-photos">${photos.map(x=>`<img src="${esc(x)}" alt="Photo of the selected home" decoding="async">`).join('')}</div><p class="hfj-offer-caption">The place that caught your eye</p><h3>${esc(preview.title||ctx.title)}</h3>`:'<div class="hfj-offer-home" aria-hidden="true">🏡<span>🔑</span><i>✦</i></div>'}<h3>${tier==='concierge'?'Your taste. An expert’s shortlist.':'More places like this. One pass for 90 days.'}</h3><p>${tier==='concierge'?'An expert understands what you like, checks availability and helps arrange viewings.':'Contact this poster and explore other places across Bangalore. New listings are included for 90 days.'}</p><p class="hfj-note">Availability and replies depend on the poster. Contact access does not reserve a home.</p></section>`;
+    const photos=(preview?.photos||[]).filter(x=>/^\/p\/[a-zA-Z0-9_.-]+$/.test(x)).slice(0,3);
+    return `<section class="hfj-offer-story">${photos.length?`<div class="hfj-offer-photos">${photos.map(x=>`<img src="${esc(x)}" alt="Photo of the selected home" decoding="async">`).join('')}</div>`:''}${ctx.id?`<p class="hfj-selected-home">${esc(preview?.title||ctx.title)}</p>`:''}</section>`;
   }
   function couponCard(q,e){
-    const regular=quoteList(e).find(x=>x.tier===q.tier&&!x.offer_id),saving=regular?Math.max(0,regular.amount-q.amount):0;
-    return '<div class="hfj-plan-grid">'+card(q,regular).replace('<div class="hfj-plan-top">',`<div class="hfj-coupon-art" aria-hidden="true"><div class="hfj-coupon-rays">${Array.from({length:8},(_,i)=>`<i style="--ray:${i}"></i>`).join('')}</div><span class="hfj-coupon-star">✦</span><div class="hfj-gold-ticket"><small>${q.tier==='month'?'ALL ACCESS COUPON':'CONCIERGE COUPON'}</small><strong>${rupees(saving)} <em>OFF</em></strong><span>Your next move starts here</span></div></div><div class="hfj-plan-top">`)+'</div>';
+    const regular=quoteList(e).find(x=>x.tier===q.tier&&!x.offer_id),premium=q.tier==='concierge';
+    return `<div class="hfj-plan-grid"><article class="hfj-plan-card hfj-tier-${q.tier}" aria-label="${esc(q.label)}">
+      <p class="hfj-plan-summary">${premium?'An expert checks matches that fit your brief.':'Unlock every post in Bangalore.'}<span>${premium?'Includes 90-day All Access':'90 days. New listings included.'}</span></p>
+      <div class="hfj-price">${regular&&regular.amount>q.amount?`<del aria-label="Regular price ${esc(rupees(regular.amount))}">${rupees(regular.amount)}</del>`:''}<strong>${rupees(q.amount)}</strong>${q.credit?'<span>extra</span>':''}</div>
+      ${q.credit?`<p class="hfj-credit">${rupees(q.credit)} already paid and credited. Tier total: ${rupees(q.total)}.</p>`:''}
+      ${q.guarantee?`<div class="hfj-card-guarantee"><b>✓ Money-back guarantee</b><p>Verified match + confirmed viewing in 7 days—or money back.</p><details class="hfj-guarantee-details"><summary>How it works</summary><p>${esc(q.guarantee)} The clock starts at your first completed brief. The match must fit your agreed requirements; the viewing must be confirmed with you and the poster. A poster cancellation removes that milestone. A tenancy is not guaranteed. Upgrade refunds cover this Concierge payment; earlier credited purchases retain their own terms.</p></details></div>`:''}
+      <div class="hfj-plan-actions"><button class="hfj-plan-cta" type="button" data-hfj-plan="${esc(q.plan)}"><span>${premium?'Find my match':'Unlock All Access'}</span><span aria-hidden="true">↗</span></button><p class="hfj-card-fine">One-time · taxes included · no auto-renewal</p></div>
+    </article></div>`;
   }
-  function offerHeader(qs){
+  function offerHeader(qs,e){
     const offered=qs.filter(q=>q.offer_id);if(!offered.length)return '';
-    const q=offered.reduce((a,b)=>a.expires_at<b.expires_at?a:b),short=offered.every(x=>x.offer_window_seconds===600);
-    return `<div class="hfj-deadline${short?'':' hfj-deadline--legacy'}"><div><b>${short?'One-time offer':'Your existing offer'}</b><p>${short?'Complete payment before the timer ends. Regular prices return after that. This offer won’t restart.':'Your previously promised deadline is unchanged. Regular prices return when it ends.'}</p></div><strong data-hfj-clock role="timer" aria-label="Offer time remaining">${clock(left(q))}</strong></div>`;
+    const q=offered.reduce((a,b)=>a.expires_at<b.expires_at?a:b),regular=quoteList(e||{}).find(x=>x.tier===q.tier&&!x.offer_id),saving=regular?Math.max(0,regular.amount-q.amount):0,short=q.offer_window_seconds===600;
+    return `<div class="hfj-deadline hfj-coupon-row${short?'':' hfj-deadline--legacy'}"><div class="hfj-ticket"><svg viewBox="0 0 180 76" aria-hidden="true"><defs><linearGradient id="hfj-ticket-fill" x2="1" y2="1"><stop stop-color="#fff6ce"/><stop offset="1" stop-color="#ffdf8d"/></linearGradient></defs><path d="M7 1H173L179 7 173 13 179 19 173 25 179 31 173 37 179 43 173 49 179 55 173 61 179 67 173 75H7L1 69 7 63 1 57 7 51 1 45 7 39 1 33 7 27 1 21 7 15 1 9Z" fill="url(#hfj-ticket-fill)" stroke="#dcae4c" stroke-width="1.2"/><path d="M144 10V66" fill="none" stroke="#c99b40" stroke-dasharray="3 3"/><path class="hfj-ticket-star" d="m161 27 3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1Z" fill="#c89a35"/></svg><span class="hfj-ticket-shine" aria-hidden="true"></span><div><small>One-time offer</small><strong>${rupees(saving)} <em>off</em></strong></div></div><div class="hfj-coupon-clock"><small>Expires in</small><strong data-hfj-clock role="timer" aria-label="Coupon time remaining">${clock(left(q))}</strong></div></div>`;
   }
+  function offerFooter(premium){return `<div class="hfj-offer-footnote"><span>🔒 Razorpay</span>${premium?'':'<span>Availability can change.</span>'}</div>`+planFooter().slice(planFooter().indexOf('<details'));}
   function watchOffers(md,e,ctx){
     if(md.watching)return;const shown=quoteList(e).filter(q=>md.el.querySelector('[data-hfj-plan="'+q.plan+'"]')),qs=shown.filter(q=>q.offer_id);if(!qs.length)return;md.watching=true;
-    if(!md.el.querySelector('.hfj-deadline'))md.el.querySelector('.hfj-plan-grid').insertAdjacentHTML('beforebegin',offerHeader(qs));
+    if(!md.el.querySelector('.hfj-deadline'))md.el.querySelector('.hfj-plan-grid').insertAdjacentHTML('beforebegin',offerHeader(qs,e));
     const expiry=qs.reduce((a,b)=>a.expires_at<b.expires_at?a:b);let expired=false;
     const tick=()=>{if(!md.el.isConnected)return;const seconds=left(expiry),n=md.el.querySelector('[data-hfj-clock]');if(n)n.textContent=clock(seconds);
       if(!seconds&&!expired){expired=true;clearInterval(timer);md.el.querySelectorAll('[data-hfj-plan]').forEach(b=>b.disabled=true);
-        const regular=quoteList(e).filter(q=>!q.offer_id&&shown.some(x=>x.tier===q.tier)).sort((a,b)=>['month','one','concierge'].indexOf(a.tier)-['month','one','concierge'].indexOf(b.tier)),holder=document.createElement('div');holder.innerHTML=planGrid(regular,e);md.el.querySelector('.hfj-plan-grid').replaceWith(holder.firstElementChild);
-        md.el.querySelector('.hfj-deadline').innerHTML='<b>This offer has ended.</b><p>Regular prices are shown below. The one-time offer cannot be restarted.</p>';
-        md.el.querySelector('.hfj-deadline').classList.add('hfj-deadline--ended');md.el.querySelector('.hfj-offer-ribbon')?.remove();const change=md.el.querySelector('[data-offer-switch]');if(change)change.remove();
+        const regular=quoteList(e).filter(q=>!q.offer_id&&shown.some(x=>x.tier===q.tier)).sort((a,b)=>['month','one','concierge'].indexOf(a.tier)-['month','one','concierge'].indexOf(b.tier)),holder=document.createElement('div');holder.innerHTML=md.el.querySelector('.hfj-focused-offer')?couponCard(regular[0],e):planGrid(regular,e);md.el.querySelector('.hfj-plan-grid').replaceWith(holder.firstElementChild);
+        md.el.querySelector('.hfj-deadline').innerHTML=md.el.querySelector('.hfj-focused-offer')?'<p role="status">Coupon expired. Regular price applies.</p>':'<b>This offer has ended.</b><p>Regular prices are shown below. The one-time offer cannot be restarted.</p>';
+        md.el.querySelector('.hfj-deadline').classList.add('hfj-deadline--ended');md.el.querySelector('.hfj-focused-offer')?.classList.add('hfj-offer-expired');md.el.querySelector('.hfj-offer-ribbon')?.remove();const change=md.el.querySelector('[data-offer-switch]');if(change)change.remove();
         bindCards(md,{quotes:Object.fromEntries(regular.map(q=>[q.plan,q]))},ctx);recall(ctx,null,{quotes:{}});track('retention_offer_expired',{item_id:ctx.id});
       }
     };const timer=setInterval(tick,1000);md.cleanup(()=>clearInterval(timer));md.offerTick=tick;tick();
@@ -202,10 +209,13 @@
       if(md)md.el.querySelector('[data-options]').onclick=()=>{md.close();options(ctx).catch(showError);};return;
     }
     session.set('hfj:offer-tier:'+ctx.id,focus);recall(ctx,opts.entry,e);
-    const heading=focus==='concierge'?'Let an expert take it from here.':'Your All Access coupon.';
-    const secondary=focus==='month'&&e.concierge_available?'Prefer personal help? See the Concierge offer':focus==='concierge'&&e.month_available?'Prefer DIY? See the All Access offer':'';
-    const md=modal(heading,intro('A LITTLE HELP FOR YOUR NEXT MOVE','')+offerHeader(qs)+'<div class="hfj-focused-layout">'+offerVisual(ctx,focus)+couponCard(qs[0],e)+'</div>'+planFooter()+(secondary?`<button type="button" class="hfj-offer-secondary" data-offer-switch>${secondary} ↗</button>`:''),close_reason=>{if(!['plan_selected','offer_switch'].includes(close_reason)){track('retention_offer_dismissed',{reason,item_id:ctx.id,close_reason});session.set('hfj:trial-after-offer:'+ctx.id,true);recall(ctx,opts.entry,e);}},'offers');
-    if(md){md.el.querySelector('.hfj-dialog').classList.add('hfj-focused-offer');md.el.querySelectorAll('.hfj-offer-photos img').forEach(im=>im.onerror=()=>im.remove());const change=md.el.querySelector('[data-offer-switch]');if(change){md.el.querySelector('.hfj-plan-grid').appendChild(change);change.onclick=()=>{if(!left(qs[0])){md.offerTick?.();return;}track('retention_offer_switched',{item_id:ctx.id,from_tier:focus});md.close('offer_switch');rescue(ctx,'price',null,{entry:opts.entry,tier:focus==='month'?'concierge':'month'}).catch(showError);};}}
+    const heading=focus==='concierge'?'Your Concierge offer.':'Your All Access offer.';
+    const secondary=focus==='month'&&e.concierge_available?'See Concierge offer':focus==='concierge'&&e.month_available?'See All Access offer':'';
+    const md=modal(heading,offerHeader(qs,e)+'<div class="hfj-offer-scroll"><div class="hfj-focused-layout">'+offerVisual(ctx)+'<div class="hfj-offer-details">'+couponCard(qs[0],e)+'</div></div>'+offerFooter(focus==='concierge')+(secondary?`<button type="button" class="hfj-offer-secondary" data-offer-switch>${secondary} ↗</button>`:'')+'</div>',close_reason=>{if(!['plan_selected','offer_switch'].includes(close_reason)){track('retention_offer_dismissed',{reason,item_id:ctx.id,close_reason});session.set('hfj:trial-after-offer:'+ctx.id,true);recall(ctx,opts.entry,e);}},'offers');
+    if(md){md.el.querySelector('.hfj-dialog').classList.add('hfj-focused-offer');md.el.querySelectorAll('.hfj-offer-photos img').forEach(im=>{
+      const fit=()=>{if(!im.naturalWidth||!im.parentElement)return;im.style.flexGrow=im.naturalWidth/im.naturalHeight;const images=[...im.parentElement.querySelectorAll('img')];if(images.every(x=>x.complete&&x.naturalWidth))im.parentElement.style.aspectRatio=images.reduce((sum,x)=>sum+x.naturalWidth/x.naturalHeight,0);};
+      im.onload=fit;im.onerror=()=>{const strip=im.parentElement;im.remove();const next=strip?.querySelector('img');if(next)next.dispatchEvent(new Event('load'));else strip?.remove();};if(im.complete)fit();
+    });const change=md.el.querySelector('[data-offer-switch]');if(change){md.el.querySelector('.hfj-plan-grid').appendChild(change);change.onclick=()=>{if(!left(qs[0])){md.offerTick?.();return;}track('retention_offer_switched',{item_id:ctx.id,from_tier:focus});md.close('offer_switch');rescue(ctx,'price',null,{entry:opts.entry,tier:focus==='month'?'concierge':'month'}).catch(showError);};}}
     if(!md)return;if(opts.automatic)session.set(key,true);
     track('retention_offer_viewed',{reason,item_id:ctx.id,tiers:qs.map(q=>q.tier),automatic:!!opts.automatic,stage:opts.stage,close_reason:opts.close_reason});
     bindCards(md,e,ctx);
