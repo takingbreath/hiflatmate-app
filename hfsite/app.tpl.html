@@ -724,6 +724,7 @@ function renderDetail(){
     ${shareBox(r)}
     <div class="key"><div><small>Move in</small><b>${nz(esc(r.availText))}</b></div><div><small>Deposit</small><b>${nz(esc(r.deposit))}</b></div><div><small>Your room</small><b>${nz(esc(room))}</b></div><div><small>Furnishing</small><b>${nz(esc(r.furn))}</b></div></div>`
     :`<div class="sec"><p>${esc(r.summary)}</p></div>`}
+    ${offer&&(r.alsoAs||[]).length?`<p class="note alsoas">The same person also offers this flat as ${r.alsoAs.map(esc).join(' or ')}.</p>`:''}
     ${offer?moreBlocks(r):''}
     ${offer&&r.kind!=='Whole flat for rent'?`<div class="sec"><h4>Who you will live with</h4><p>${esc(matesLong(r))}${r.for?` They want ${r.for==='Female'?'a woman':r.for==='Male'?'a man':'anyone'}.`:''}</p>${r.quote?`<p class="bigq">“${esc(r.quote)}”</p>`:''}</div>`:(r.quote?`<div class="sec"><h4>In their words</h4><p class="bigq">“${esc(r.quote)}”</p></div>`:'')}
     ${good.length?`<div class="sec"><h4>Good to know</h4><div class="tags">${good.map(t=>`<span class="tag">${ic(TAG_I[t]||'info')}${esc(t)}</span>`).join('')}</div></div>`:''}
@@ -885,8 +886,8 @@ document.addEventListener('click',e=>{
   else if(a==='must') tog(S.must,v);
   else if(a==='save'){ if(!ME){ T('login_required',{reason:'save',item_id:v}); toLogin(v); return; } const on=!S.saved.has(v); T('save_place',{item_id:v,on,page:'app'}); tog(S.saved,v); STATS.saves=STATS.saves||{}; STATS.saves[v]=Math.max(0,(STATS.saves[v]||0)+(on?1:-1)); fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v,on})}).catch(()=>{}); }
   else if(a==='pay'){ pay(v,t.dataset.id); return; }
-  else if(a==='acct'){ if(!ME){ T('login_required',{reason:'account'}); toLogin(); return; } T('account_opened'); openSheet('acct',acctHTML()); return; }
   else if(a==='taken'){ t.disabled=true; T('taken_click',{item_id:t.dataset.id,page:'app'}); (window.hfOffers?hfOffers.taken(t.dataset.id,p=>pay2(p,t.dataset.id)):Promise.resolve(null)).then(j=>toast(j?'Thank you. This helps the next person.':'Could not send. Please try again.')); return; }
+  else if(a==='acct'){ if(!ME){ T('login_required',{reason:'account'}); toLogin(); return; } T('account_opened'); openSheet('acct',acctHTML()); return; }
   else if(a==='alert'){ if(!ME){ T('login_required',{reason:'alert'}); toLogin(); return; } T('alert_opened'); openSheet('alert',alertHTML()); return; }
   else if(a==='alertnarrow'){ closeSheet(); S.panel='where'; window.scrollTo(0,0); }
   else if(a==='alertoff'){ T('alert_deleted'); fetch('/api/alerts/'+v,{method:'DELETE'}).then(loadMe).then(()=>{ if(S.sheet==='acct') sheet.innerHTML=acctHTML(); }); return; }
@@ -947,9 +948,9 @@ async function boot(){ await loadMe();
   T('app_loaded',{entry_area:P.get('area')||undefined,entry_near:P.get('near')||undefined,entry_q:P.get('q')?P.get('q').slice(0,100):undefined,entry_open:P.get('open')||undefined,results:RES(),widened_from:S.widened||undefined});
   if(P.get('acct')&&ME){ openSheet('acct',acctHTML()); }
   if(P.get('alert')){ if(ME) openSheet('alert',alertHTML()); }
-  update(); }
   if(window.hfOffers){ hfOffers.eligible().then(e=>{ CONC=!!e.concierge; if(CONC) update(); });
     if(ME&&P.get('concierge')==='1') hfOffers.concierge(p=>pay2(p,S.open),'link');
     else if(ME&&P.get('offer')==='249'&&P.get('open')) hfOffers.dismissed('one',P.get('open'),p=>pay(p,P.get('open'))); }
+  update(); }
 boot();
 </script>

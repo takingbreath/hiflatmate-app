@@ -85,6 +85,24 @@
       "order": 10,
       "file": "split-rent-shared-flat.md",
       "updated": "2026-11-20"
+    },
+    {
+      "slug": "security-deposit-bangalore",
+      "title": "Security Deposit in Bangalore: How Much, Deductions and Getting It Back (2026)",
+      "status": "draft",
+      "priority": 2,
+      "order": 11,
+      "file": "security-deposit-bangalore.md",
+      "updated": "2026-11-20"
+    },
+    {
+      "slug": "cost-of-living-shared-flat-bangalore",
+      "title": "What a Room in a Shared Flat in Bangalore Really Costs Each Month (2026)",
+      "status": "draft",
+      "priority": 2,
+      "order": 12,
+      "file": "cost-of-living-shared-flat-bangalore.md",
+      "updated": "2026-11-20"
     }
   ]
 }
