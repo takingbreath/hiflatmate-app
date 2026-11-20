@@ -9,10 +9,12 @@ const flush=async()=>{for(let i=0;i<12;i++)await new Promise(r=>setImmediate(r))
 function harness(){
  const vc=new VirtualConsole();
  const dom=new JSDOM('<!doctype html><body><button id="start">Contact</button><div data-journey-id="a" data-journey-title="A room in Bangalore"></div></body>',{url:'https://fixture.invalid/app/?open=a',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
- const w=dom.window,state={offers:false,status:'unpaid',user:true,has_paid:false,free:{enabled:false},events:[],calls:[],orders:[],open:0,holdOffer:null};
- function quotes(){const out={};for(const tier of Object.keys(BASE))for(const discounted of state.offers?[false,true]:[false]){
-  const plan=tier+(discounted?'_x':'');out[plan]={plan,tier,label:{one:'Single',month:'All Access',concierge:'Concierge'}[tier],amount:(discounted?FLOOR:BASE)[tier],total:(discounted?FLOOR:BASE)[tier],credit:0,days:tier==='one'?30:90,offer_id:discounted?'offer-'+tier:null,expires_at:discounted?Math.floor(Date.now()/1000)+86400:null,pricing_version:'retention-2026-11-v1',policy_version:'assisted-2026-11-v1',guarantee:tier==='concierge'?'A verified available match and a confirmed viewing slot scheduled within 7 days of your completed brief, or request a full refund of this Concierge payment.':null};
- }return {quotes:out};}
+ const w=dom.window,state={offers:false,status:'unpaid',user:true,has_paid:false,free:{enabled:false},events:[],calls:[],orders:[],open:0,sdkClosed:0,elapsed:0,offerStart:null,base:Math.floor(Date.now()/1000),holdOffer:null};
+ const intervals=new Map();let timerId=0;w.setInterval=fn=>{intervals.set(++timerId,fn);return timerId;};w.clearInterval=id=>intervals.delete(id);Object.defineProperty(w.performance,'now',{value:()=>state.elapsed});
+ const now=()=>state.base+Math.floor(state.elapsed/1000);
+ function quotes(){const out={};for(const tier of Object.keys(BASE))for(const discounted of state.offers&&now()<(state.offerStart??state.base)+600?[false,true]:[false]){
+  const plan=tier+(discounted?'_x':'');out[plan]={plan,tier,label:{one:'Single',month:'All Access',concierge:'Concierge'}[tier],amount:(discounted?FLOOR:BASE)[tier],total:(discounted?FLOOR:BASE)[tier],credit:0,days:tier==='one'?30:90,offer_id:discounted?'offer-'+tier:null,expires_at:discounted?(state.offerStart??state.base)+600:null,offer_window_seconds:discounted?600:null,pricing_version:'retention-2026-11-v2',policy_version:'assisted-2026-11-v1',guarantee:tier==='concierge'?'A verified available match and a confirmed viewing slot scheduled within 7 days of your completed brief, or request a full refund of this Concierge payment.':null};
+ }return {quotes:out,server_time:now()};}
  const reply=(data,status=200)=>({ok:status<400,status,json:async()=>data});
  w.fetch=async(path,opts={})=>{
   const b=opts.body?JSON.parse(opts.body):null;state.calls.push({path,body:b});
@@ -23,17 +25,18 @@ function harness(){
   if(path.startsWith('/api/offers?'))return reply(quotes());
   if(path==='/api/offers/retain'){
    if(state.holdOffer)await state.holdOffer;
-   state.offers=true;return reply(quotes());
+   state.offers=true;state.offerStart??=now();return reply(quotes());
   }
-  if(path==='/api/pay/order'){state.orders.push(b);return reply({order_id:'fixture-order',amount:b.expected_amount,key_id:'fixture',prefill:{email:'qa@example.invalid',contact:''}});}
+  if(path==='/api/pay/order'){state.orders.push(b);return reply({order_id:'fixture-order',amount:b.expected_amount,key_id:'fixture',quote:quotes().quotes[b.plan],server_time:now(),prefill:{email:'qa@example.invalid',contact:''}});}
+  if(path==='/api/pay/verify'){state.status='paid';return reply({ok:true});}
   if(path.startsWith('/api/pay/status/'))return reply({ok:state.status==='paid',status:state.status,order_id:'fixture-order',amount:69900,plan:'month',label:'All Access',listing_id:'a'});
   return reply({ok:true});
  };
  w.hfTrack=(n,p)=>state.events.push({n,p});
- w.Razorpay=function(options){state.checkout=options;this.on=()=>{};this.open=()=>state.open++;};
+ w.Razorpay=function(options){state.checkout=options;state.listeners={};this.on=(name,fn)=>state.listeners[name]=fn;this.open=()=>{if(state.openThrows)throw new Error('Provider failed to open');state.open++;};this.close=()=>{state.sdkClosed++;options.modal.ondismiss();};};
  w.eval(source);
  const ctx={id:'a',title:'A room in Bangalore',label:'Contact the flatmate'};
- return {w,state,ctx,dom,async show(){await flush();await w.hfJourney.options(ctx,w.document.querySelector('[data-journey-id]'));},close(){dom.window.close();},heading:()=>w.document.querySelector('.hfj-dialog h2')?.textContent};
+ return {w,state,ctx,dom,async tick(ms){state.elapsed+=ms;[...intervals.values()].forEach(fn=>fn());await flush();},async show(){await flush();await w.hfJourney.options(ctx,w.document.querySelector('[data-journey-id]'));},close(){dom.window.close();},heading:()=>w.document.querySelector('.hfj-dialog h2')?.textContent};
 }
 for(const [name,dismiss] of [
  ['close button',h=>h.w.document.querySelector('.hfj-x').click()]
@@ -88,5 +91,30 @@ test('free trial appears inline only after an eligible nonbuyer declines the dis
 });
 for(const reason of ['paid','used'])test('no trial rescue for '+reason+' visitors',async()=>{
  const h=harness();try{h.state.free={enabled:true,eligible:true,used_listing:reason==='used'?'b':null};h.state.has_paid=reason==='paid';await h.show();h.w.document.querySelector('.hfj-x').click();await flush();h.w.document.querySelector('.hfj-x').click();await flush();assert.equal(h.w.document.querySelector('[data-hfj-free]'),null);
+ }finally{h.close();}
+});
+
+test('initial plans hide price-help and existing discounts until exit',async()=>{
+ const h=harness();try{h.state.offers=true;h.state.offerStart=h.state.base;await h.show();assert.equal(h.w.document.querySelector('[data-budget]'),null);assert.equal(h.w.document.querySelector('.hfj-deadline'),null);assert.equal(h.w.document.querySelector('[data-hfj-plan="month_x"]'),null);assert.match(h.w.document.querySelector('.hfj-tier-month .hfj-price').textContent,/699/);
+ }finally{h.close();}
+});
+test('one-time offer counts down and returns every card to regular prices at zero',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();assert.match(h.w.document.querySelector('.hfj-deadline').textContent,/One-time offer/);assert.equal(h.w.document.querySelector('[data-hfj-clock]').textContent,'10:00');await h.tick(90000);assert.equal(h.w.document.querySelector('[data-hfj-clock]').textContent,'08:30');await h.tick(510000);assert.match(h.w.document.querySelector('.hfj-deadline').textContent,/offer has ended/);assert.equal(h.w.document.querySelectorAll('[data-hfj-plan$="_x"]').length,0);assert.match(h.w.document.querySelector('.hfj-tier-month .hfj-price').textContent,/699/);assert.match(h.w.document.querySelector('.hfj-tier-one .hfj-price').textContent,/499/);assert.match(h.w.document.querySelector('.hfj-tier-concierge .hfj-price').textContent,/2,499/);assert.equal(h.state.orders.length,0);
+ }finally{h.close();}
+});
+test('reopening an offer does not restart its countdown',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();await h.tick(120000);h.w.document.querySelector('.hfj-x').click();await flush();h.w.document.querySelector('.hfj-offer-recall button').click();await flush();assert.equal(h.w.document.querySelector('[data-hfj-clock]').textContent,'08:00');
+ }finally{h.close();}
+});
+test('checkout receives remaining time; expiry closes once and restores the page',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();await h.tick(120000);h.w.document.querySelector('[data-hfj-plan="month_x"]').click();await flush();assert.equal(h.state.checkout.timeout,480);assert(h.w.document.body.classList.contains('hfj-checkout-open'));assert(h.w.document.querySelector('.hfj-payment-cover'));await h.tick(480000);assert.equal(h.state.sdkClosed,1);assert.equal(h.w.document.querySelector('.hfj-payment-cover'),null);assert(!h.w.document.body.classList.contains('hfj-checkout-open'));assert.equal(h.state.orders.length,1);assert.equal(h.heading(),undefined);assert.match(h.w.document.querySelector('.hfj-offer-recall').textContent,/ended/);
+ }finally{h.close();}
+});
+test('expired checkout checks a pending payment and never opens another payment',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();h.w.document.querySelector('[data-hfj-plan="month_x"]').click();await flush();h.state.status='pending';await h.tick(600000);assert.match(h.heading(),/Checking your payment/);assert.equal(h.state.orders.length,1);assert.equal(h.state.calls.filter(c=>c.path==='/api/offers/retain').length,1);await h.state.checkout.handler({razorpay_order_id:'fixture-order'});await flush();assert.equal(h.heading(),'You’re in!');
+ }finally{h.close();}
+});
+for(const mode of ['dismiss','success','error','fault'])test('provider '+mode+' cleans up page masking and scroll lock',async()=>{
+ const h=harness();try{await h.show();if(mode==='error')h.state.openThrows=true;h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();if(mode==='dismiss'){assert(h.w.document.body.classList.contains('hfj-checkout-open'));h.state.checkout.modal.ondismiss();}if(mode==='fault')h.state.listeners['fault.close']();if(mode==='success')await h.state.checkout.handler({razorpay_order_id:'fixture-order'});await flush();assert(!h.w.document.body.classList.contains('hfj-checkout-open'));assert.equal(h.w.document.querySelector('.hfj-payment-cover'),null);
  }finally{h.close();}
 });

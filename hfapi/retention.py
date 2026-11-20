@@ -1,7 +1,8 @@
 """Server-priced retention offers and auditable Concierge delivery. No provider calls or automatic refunds."""
 import json, secrets, time
 
-VERSION = 'retention-2026-11-v1'
+VERSION = 'retention-2026-11-v2'
+OFFER_SECONDS = 10 * 60
 POLICY = 'assisted-2026-11-v1'
 BASE = {'one':49900, 'month':69900, 'concierge':249900}
 FLOOR = {'one':24900, 'month':49900, 'concierge':199900}
@@ -74,6 +75,7 @@ def catalog(c,uid,actors,lid,now,on):
             if amount<=0:return
             quotes[plan]={'plan':plan,'tier':tier,'label':LABEL[tier],'amount':amount,'total':total,'credit':credit_amount,
                           'credit_order_id':credit_id,'offer_id':offer['id'] if offer else None,'expires_at':offer['expires_at'] if offer else None,
+                          'offer_window_seconds':offer['expires_at']-offer['created_at'] if offer else None,
                           'days':30 if tier=='one' else 90,'guarantee':GUARANTEE if tier=='concierge' else None,
                           'policy_version':POLICY,'pricing_version':VERSION}
         make(plan,target)
@@ -91,15 +93,27 @@ def catalog(c,uid,actors,lid,now,on):
 
 def grant_offers(c,uid,actor,actors,lid,now,reason,on):
     if reason not in ('price','dismiss','checkout','return'):raise ValueError('Choose a valid offer moment.')
+    bind_actor(c,uid,actors)
     current=catalog(c,uid,actors,lid,now,on)
     tiers={q['tier'] for q in current.values()}
+    placeholders=','.join('?' for _ in actors)
+    prior=c.execute(f'SELECT MIN(created_at) started, MIN(expires_at) deadline FROM retention_offers WHERE user_id=? OR actor IN ({placeholders})',(uid or -1,*actors)).fetchone()
+    # One shared lifetime window, across tiers/listings/login. Preserve deadlines already promised by older releases.
+    started=prior['started'] if prior['started'] is not None else now
+    deadline=prior['deadline'] if prior['deadline'] is not None else now+OFFER_SECONDS
+    if deadline<=now:return current
     for tier in tiers:
         scope=lid if tier=='one' else ''
-        # A window is created once. Reopening a modal does not restart a 24-hour clock.
-        prior=c.execute('SELECT 1 FROM retention_offers WHERE (user_id=? OR actor=?) AND tier=? AND listing_id=?',(uid or -1,actor,tier,scope)).fetchone()
-        if not prior:
-            c.execute('INSERT OR IGNORE INTO retention_offers VALUES(?,?,?,?,?,?,?,?)',(secrets.token_urlsafe(18),actor,uid,tier,scope,reason,now,now+86400))
+        exists=c.execute(f'SELECT 1 FROM retention_offers WHERE (user_id=? OR actor IN ({placeholders})) AND tier=? AND listing_id=?',(uid or -1,*actors,tier,scope)).fetchone()
+        if not exists:
+            c.execute('INSERT OR IGNORE INTO retention_offers VALUES(?,?,?,?,?,?,?,?)',(secrets.token_urlsafe(18),actor,uid,tier,scope,reason,started,deadline))
     return catalog(c,uid,actors,lid,now,on)
+
+
+def bind_actor(c,uid,actors):
+    if uid and actors:
+        placeholders=','.join('?' for _ in actors)
+        c.execute(f'UPDATE retention_offers SET user_id=? WHERE user_id IS NULL AND actor IN ({placeholders})',(uid,*actors))
 
 
 def order_quote(c,uid,actors,lid,plan,now,on,expected,offer_id,version):

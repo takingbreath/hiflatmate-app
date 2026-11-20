@@ -113,3 +113,13 @@
 
 .hfj-plan-actions{width:100%;box-sizing:border-box}.hfj-plan-cta[hidden]{display:none}
 @media(min-width:801px){.hfj-dialog--offers .hfj-intro{margin-bottom:8px}.hfj-dialog--offers .hfj-art{display:none}.hfj-dialog--offers>h2{font-size:29px}.hfj-dialog--offers .hfj-offer-ribbon{padding:8px 14px;margin-bottom:14px}.hfj-dialog--offers .hfj-plan-card{padding:16px}.hfj-dialog--offers .hfj-plan-top{margin-bottom:10px}.hfj-dialog--offers .hfj-features{gap:6px;margin:8px 0 12px!important}.hfj-dialog--offers .hfj-card-guarantee{padding:9px;margin-bottom:10px}}
+
+/* Real, shared offer deadline. No price-help teaser in the initial chooser. */
+.hfj-deadline{display:flex;align-items:center;gap:18px;background:#fff0cf;border:2px solid #e9b34e;border-radius:16px;padding:14px 18px;margin:0 0 16px;color:#45300d}
+.hfj-deadline b{font-size:17px}.hfj-deadline p{font-size:12px;line-height:1.4;margin:5px 0 0;max-width:680px}.hfj-deadline strong{margin-left:auto;flex:none;font-size:31px;line-height:1;font-variant-numeric:tabular-nums;background:#232946;color:white;border-radius:11px;padding:12px 14px;letter-spacing:.03em}
+.hfj-deadline--ended{background:#f1f2f7;border-color:#d8dce8;color:#3f4962;display:block}.hfj-deadline--legacy{background:#f4f4fa;border-color:#d8dce8}
+.hfj-payment-cover{position:fixed;inset:0;z-index:10060;background:#fff;touch-action:none}
+body.hfj-checkout-open .sh-foot,body.hfj-checkout-open [data-hfj-sticky],body.hfj-checkout-open .help{visibility:hidden!important;pointer-events:none!important}
+@media(max-width:800px){.hfj-deadline{gap:10px;padding:12px}.hfj-deadline b{font-size:15px}.hfj-deadline p{font-size:11px}.hfj-deadline strong{font-size:25px;padding:12px 10px}body.hfj-checkout-open .razorpay-container{top:0!important;left:0!important;width:100%!important;height:100dvh!important;max-height:100dvh!important}}
+
+.hfj-dialog--offers .hfj-intro{display:none}

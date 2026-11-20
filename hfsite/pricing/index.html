@@ -21,7 +21,7 @@
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","");</script>
 <script src="/assets/an.js?v=92e0d25c" defer></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://hiflatmate.com/"}, {"@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://hiflatmate.com/pricing/"}]}</script>
-<link rel="stylesheet" href="/assets/journey.css?v=6596f160"><script src="/assets/offers.js?v=bfcc3a75" defer></script><script src="/assets/journey.js?v=6596f160" defer></script>
+<link rel="stylesheet" href="/assets/journey.css?v=a1e10274"><script src="/assets/offers.js?v=bfcc3a75" defer></script><script src="/assets/journey.js?v=a1e10274" defer></script>
 </head>
 <body>
 <header class="hdr gut"><div class="wrap"><a class="logo" href="/"><span class="hi">hi</span>flatmate</a>
@@ -35,7 +35,6 @@
 <div data-retention-help></div>
 <h2>Know what you are choosing</h2><p>Single and All Access provide self-serve contact access. They do not include a lead-quality or viewing money-back guarantee. Posters control availability, replies and tenancy decisions. HiFlatmate does not reserve a home or collect rent.</p><p>Concierge’s 7-day clock starts at the first completed brief. The confirmed viewing must fit the agreed brief and be arranged with you and the poster. A poster cancellation removes that milestone. The guarantee covers this Concierge payment; on an upgrade, earlier credited purchases keep their original terms. A tenancy is not guaranteed.</p>
 <h2>Your price, before payment</h2><p>An eligible offer or credit from an earlier purchase appears before you pay. Any offer expiry is fixed. Review your exact amount, access and terms before checkout.</p>
-<p><button type="button" class="hfj-link" data-price-help>Price holding you back? Check your eligible options</button></p>
 <h2>Secure, one-time payment</h2><p>Razorpay supports UPI, cards, net banking and wallets. We never store card details. Contact access normally appears within 1 minute of confirmed payment. If money leaves your account and access does not appear, check your account’s payment status before paying again.</p>
 <p>Duplicate payments and access failures are covered by our <a href="/refund/">Refund and Cancellation Policy</a>. Earlier orders retain the terms shown when they were created.</p>
 <p>Need help deciding? <a href="https://wa.me/000000000000" target="_blank" rel="noopener">Speak to us on WhatsApp</a> or email <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a>.</p>
@@ -50,9 +49,8 @@
 document.addEventListener('DOMContentLoaded',async()=>{
   const ctx={id:'',title:'Your search in Bangalore',label:'Contact the flatmate'},b=document.querySelector('[data-pay="month"]');
   b.onclick=()=>hfJourney.begin('month',ctx);
-  document.querySelector('[data-price-help]').onclick=()=>hfJourney.rescue(ctx,'price');
   try{const [e,m]=await Promise.all([fetch('/api/offers').then(r=>r.json()),fetch('/api/me').then(r=>r.json())]);
-    const qs=Object.values(e.quotes||{}),all=qs.filter(q=>q.tier==='month').sort((a,b)=>a.amount-b.amount)[0],conc=qs.filter(q=>q.tier==='concierge').sort((a,b)=>a.amount-b.amount)[0];
+    const qs=Object.values(e.quotes||{}).filter(q=>!q.offer_id),all=qs.filter(q=>q.tier==='month').sort((a,b)=>a.amount-b.amount)[0],conc=qs.filter(q=>q.tier==='concierge').sort((a,b)=>a.amount-b.amount)[0];
     if((m.entitlements||[]).some(x=>x.kind==='all')){b.textContent='Explore your unlocked places';b.onclick=()=>location.href='/app/';}
     else if(all){b.textContent='Unlock every place · ₹'+(all.amount/100).toLocaleString('en-IN')+(all.credit?' extra':'');b.onclick=()=>hfJourney.begin(all.plan,ctx,all);if(all.credit)document.querySelector('[data-credit-month]').textContent='Your earlier payment is included in the credit shown above.';}
     for(const [tier,q] of [['month',all],['concierge',conc]])if(q){

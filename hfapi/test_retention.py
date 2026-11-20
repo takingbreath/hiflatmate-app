@@ -154,4 +154,37 @@ class RetentionTests(unittest.TestCase):
         self.user();self.order();self.assertFalse(self.client.get('/api/me').json()['has_paid'])
         self.sql("UPDATE payments SET status='refunded'");self.assertTrue(self.client.get('/api/me').json()['has_paid'])
 
+    def test_offer_is_one_shared_ten_minute_window_across_listings_and_tiers(self):
+        self.user();first=self.retain(lid='a').json();expiry=first['quotes']['one_x']['expires_at']
+        self.assertEqual(expiry-first['server_time'],600)
+        with patch.object(api.time,'time',return_value=first['server_time']+300):
+            again=self.retain(lid='b').json()['quotes']
+        for q in again.values():
+            if q['offer_id']:self.assertEqual(q['expires_at'],expiry);self.assertEqual(q['offer_window_seconds'],600)
+    def test_expired_window_cannot_be_recreated_for_another_listing_or_browser(self):
+        self.user();first=self.retain(lid='a').json();self.client.cookies.delete('hf_d')
+        with patch.object(api.time,'time',return_value=first['server_time']+601):
+            q=self.retain(lid='b').json()['quotes'];self.assertFalse(any(x['offer_id'] for x in q.values()))
+    def test_anonymous_window_binds_to_account_before_browser_cookie_is_cleared(self):
+        first=self.retain(lid='a').json()['quotes']['month_x'];self.user();self.cat('a');self.client.cookies.delete('hf_d')
+        self.assertEqual(self.cat('b')['month_x']['offer_id'],first['offer_id'])
+        self.assertEqual(self.cat('b')['month_x']['expires_at'],first['expires_at'])
+    def test_expired_quote_cannot_create_an_order_at_the_discounted_price(self):
+        self.user();first=self.retain().json();q=first['quotes']['month_x']
+        with patch.object(api.time,'time',return_value=first['server_time']+601):
+            r=self.client.post('/api/pay/order',json={'plan':q['plan'],'listing_id':'b','expected_amount':q['amount'],'offer_id':q['offer_id'],'pricing_version':q['pricing_version']})
+        self.assertEqual(r.status_code,409);self.assertFalse(Provider.calls);self.assertEqual(self.cat()['month']['amount'],69900)
+    def test_previously_promised_offer_deadline_is_preserved(self):
+        self.user();first=self.retain(lid='a').json();end=first['server_time']+86400
+        self.sql('UPDATE retention_offers SET expires_at=?',(end,));q=self.retain(lid='b').json()['quotes']
+        self.assertEqual(q['month_x']['expires_at'],end);self.assertEqual(q['one_x']['expires_at'],end);self.assertEqual(q['one_x']['offer_window_seconds'],86400)
+
+    def test_quote_is_rechecked_when_pending_payment_lookup_crosses_deadline(self):
+        self.user();first=self.retain().json();q=first['quotes']['month_x'];self.order();Provider.calls=[]
+        clock=[first['server_time']+599]
+        async def delayed_status(*args):clock[0]+=2;return {'status':'unpaid'}
+        with patch.object(api.time,'time',side_effect=lambda:clock[0]),patch.object(api,'pay_status',delayed_status):
+            r=self.client.post('/api/pay/order',json={'plan':q['plan'],'listing_id':'b','expected_amount':q['amount'],'offer_id':q['offer_id'],'pricing_version':q['pricing_version']})
+        self.assertEqual(r.status_code,409);self.assertFalse(Provider.calls)
+
 if __name__=='__main__':unittest.main()

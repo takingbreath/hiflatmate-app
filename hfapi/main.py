@@ -368,8 +368,11 @@ def quote_actor(req,response):
 def offers(req: Request,response:Response,listing_id: str = ''):
     response.headers['Cache-Control']='no-store'
     u=user(req);actor=quote_actor(req,response)
-    with closing(db()) as c: q=retention.catalog(c,u['id'] if u else None,[actor],listing_id,int(time.time()),E('CONCIERGE_ON')=='1')
-    return dict({p:p in q for p in PLANS},quotes=q,pricing_version=retention.VERSION)
+    now=int(time.time())
+    with closing(db()) as c:
+        retention.bind_actor(c,u['id'] if u else None,[actor]);c.commit()
+        q=retention.catalog(c,u['id'] if u else None,[actor],listing_id,now,E('CONCIERGE_ON')=='1')
+    return dict({p:p in q for p in PLANS},quotes=q,pricing_version=retention.VERSION,server_time=now)
 
 @app.post('/api/offers/retain')
 async def retain(req:Request,response:Response):
@@ -395,7 +398,7 @@ async def retain(req:Request,response:Response):
             q=retention.grant_offers(c,uid,actor,[actor],lid,int(time.time()),reason,E('CONCIERGE_ON')=='1');c.commit()
     except ValueError as ex:raise HTTPException(400,str(ex))
     ph('retention_offer_eligible',uid or actor,{'reason':reason,'tiers':list({x['tier'] for x in q.values() if x['offer_id']})})
-    return {'quotes':q,'pricing_version':retention.VERSION}
+    return {'quotes':q,'pricing_version':retention.VERSION,'server_time':int(time.time())}
 
 @app.post('/api/pay/order')
 async def pay_order(req: Request):
@@ -411,6 +414,9 @@ async def pay_order(req: Request):
     if pending:
         state=await pay_status(pending['order_id'],req)
         if state['status'] not in ('unpaid',):raise HTTPException(409,'Your previous payment needs checking. Open your account before paying again.')
+    with closing(db()) as c:
+        try:q=retention.order_quote(c,u['id'],[quote_actor(req,Response())],lid,plan,int(time.time()),E('CONCIERGE_ON')=='1',b.get('expected_amount'),b.get('offer_id'),b.get('pricing_version'))
+        except ValueError as ex:raise HTTPException(409,str(ex))
     if not E('RAZORPAY_KEY_ID'): raise HTTPException(503, 'Payments open very soon. Please check back in a little while.')
     amt = q['amount']
     async with httpx.AsyncClient(timeout=15) as h:
@@ -423,7 +429,7 @@ async def pay_order(req: Request):
     with closing(db()) as c:
         c.execute('INSERT INTO payments(order_id,user_id,plan,listing_id,amount,status,payment_id,created_at,updated_at,src,policy_version,product_total,credit_order_id,offer_id,pricing_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(o['id'],u['id'],plan,lid or None,amt,'created',None,now,now,src,q['policy_version'],q['total'],q['credit_order_id'],q['offer_id'],q['pricing_version']));c.commit()
     ph('order_created', u['id'], {'order_id': o['id'], 'plan': plan, 'item_id': lid or None, 'value': amt / 100, 'currency': 'INR', **src_props(src)})
-    return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'quote':q,'policy':retention.policy_summary(dict(plan=plan,policy_version=q['policy_version'])),'prefill': payment_prefill(u)}
+    return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'quote':q,'policy':retention.policy_summary(dict(plan=plan,policy_version=q['policy_version'])),'prefill': payment_prefill(u),'server_time':int(time.time())}
 
 @app.post('/api/pay/verify')
 async def pay_verify(req: Request):
