@@ -1,0 +1,77 @@
+/* Run with NODE_PATH pointing to jsdom. Isolated DOM/provider fixtures: no live browser, analytics or money. */
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {JSDOM,VirtualConsole}=require('jsdom');
+const source=fs.readFileSync(__dirname+'/../hfsite/assets/journey.js','utf8');
+const BASE={one:49900,month:69900,concierge:249900},FLOOR={one:24900,month:49900,concierge:199900};
+const flush=async()=>{for(let i=0;i<12;i++)await new Promise(r=>setImmediate(r));await new Promise(r=>setTimeout(r,5));};
+function harness(){
+ const vc=new VirtualConsole();
+ const dom=new JSDOM('<!doctype html><body><button id="start">Contact</button><div data-journey-id="a" data-journey-title="A room in Bangalore"></div></body>',{url:'https://fixture.invalid/app/?open=a',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
+ const w=dom.window,state={offers:false,status:'unpaid',user:true,events:[],calls:[],orders:[],open:0,holdOffer:null};
+ function quotes(){const out={};for(const tier of Object.keys(BASE))for(const discounted of state.offers?[false,true]:[false]){
+  const plan=tier+(discounted?'_x':'');out[plan]={plan,tier,label:{one:'Single',month:'All Access',concierge:'Assisted'}[tier],amount:(discounted?FLOOR:BASE)[tier],total:(discounted?FLOOR:BASE)[tier],credit:0,days:tier==='one'?30:90,offer_id:discounted?'offer-'+tier:null,expires_at:discounted?Math.floor(Date.now()/1000)+86400:null,pricing_version:'retention-2026-11-v1',policy_version:'assisted-2026-11-v1',guarantee:tier==='concierge'?'A verified available match and a confirmed viewing slot scheduled within 7 days of your completed brief, or request a full refund of this Assisted payment.':null};
+ }return {quotes:out};}
+ const reply=(data,status=200)=>({ok:status<400,status,json:async()=>data});
+ w.fetch=async(path,opts={})=>{
+  const b=opts.body?JSON.parse(opts.body):null;state.calls.push({path,body:b});
+  if(path==='/api/me')return reply({user:state.user?{id:999}:null,closed:[]});
+  if(path==='/api/orders')return reply({orders:[],pending:null});
+  if(path==='/api/free/status')return reply({enabled:false});
+  if(path.startsWith('/api/listing/'))return reply({},402);
+  if(path.startsWith('/api/offers?'))return reply(quotes());
+  if(path==='/api/offers/retain'){
+   if(state.holdOffer)await state.holdOffer;
+   state.offers=true;return reply(quotes());
+  }
+  if(path==='/api/pay/order'){state.orders.push(b);return reply({order_id:'fixture-order',amount:b.expected_amount,key_id:'fixture',prefill:{}});}
+  if(path.startsWith('/api/pay/status/'))return reply({ok:state.status==='paid',status:state.status,order_id:'fixture-order',amount:69900,plan:'month',label:'All Access',listing_id:'a'});
+  return reply({ok:true});
+ };
+ w.hfTrack=(n,p)=>state.events.push({n,p});
+ w.Razorpay=function(options){state.checkout=options;this.on=()=>{};this.open=()=>state.open++;};
+ w.eval(source);
+ const ctx={id:'a',title:'A room in Bangalore',label:'Contact the flatmate'};
+ return {w,state,ctx,dom,async show(){await flush();await w.hfJourney.options(ctx,w.document.querySelector('[data-journey-id]'));},close(){dom.window.close();},heading:()=>w.document.querySelector('.hfj-dialog h2')?.textContent};
+}
+for(const [name,dismiss] of [
+ ['close button',h=>h.w.document.querySelector('.hfj-x').click()],
+ ['Escape',h=>h.w.document.dispatchEvent(new h.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))],
+ ['backdrop',h=>h.w.document.querySelector('.hfj-layer').click()]
+])test('closing plan picker by '+name+' immediately offers eligible prices',async()=>{
+ const h=harness();try{await h.show();dismiss(h);await flush();assert.match(h.heading(),/Before you go/);assert.equal(h.state.open,0);assert.equal(h.state.orders.length,0);assert.equal(h.state.calls.find(c=>c.path==='/api/offers/retain').body.reason,'dismiss');
+ assert.match(h.w.document.querySelector('.hfj-tier-one .hfj-price').textContent,/249/);assert.match(h.w.document.querySelector('.hfj-tier-month .hfj-price').textContent,/499/);assert.match(h.w.document.querySelector('.hfj-tier-concierge .hfj-price').textContent,/1,999/);
+ assert.match(h.w.document.querySelector('.hfj-tier-one .hfj-saving').textContent,/250/);assert.match(h.w.document.querySelector('.hfj-tier-concierge .hfj-card-guarantee').textContent,/7 days/);
+ }finally{h.close();}
+});
+test('one plan selection directly opens one checkout with exact displayed quote',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();assert.equal(h.state.open,1);assert.equal(h.state.orders.length,1);assert.equal(h.state.orders[0].expected_amount,69900);assert.equal(h.heading(),undefined);assert.equal(h.state.calls.filter(c=>c.path==='/api/offers/retain').length,0);assert.equal(h.w.document.querySelector('[data-hfj-payment-notice]'),null);
+ }finally{h.close();}
+});
+test('Razorpay dismissal verifies unpaid status before showing offer',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();h.state.checkout.modal.ondismiss();await flush();assert.match(h.heading(),/Before you go/);const status=h.state.calls.findIndex(c=>c.path.startsWith('/api/pay/status/')),offer=h.state.calls.findIndex(c=>c.path==='/api/offers/retain');assert(status>=0&&offer>status);assert.equal(h.state.calls[offer].body.reason,'checkout');assert.equal(h.state.orders.length,1);
+ }finally{h.close();}
+});
+test('pending checkout cannot show a discount or another payment',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();h.state.status='pending';h.state.checkout.modal.ondismiss();await flush();assert.match(h.heading(),/Checking your payment/);assert.equal(h.state.calls.filter(c=>c.path==='/api/offers/retain').length,0);assert.equal(h.state.orders.length,1);
+ }finally{h.close();}
+});
+test('dismissed offer closes freely, is capped, and stays available inline',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();h.w.document.querySelector('[data-no]').click();await flush();assert.equal(h.heading(),undefined);assert.equal(h.w.document.querySelectorAll('.hfj-offer-recall button').length,1);
+ await h.w.hfJourney.options(h.ctx,h.w.document.querySelector('[data-journey-id]'));h.w.document.querySelector('.hfj-x').click();await flush();assert.equal(h.heading(),undefined);assert.equal(h.state.calls.filter(c=>c.path==='/api/offers/retain').length,1);
+ h.w.document.querySelector('.hfj-offer-recall button').click();await flush();assert.match(h.heading(),/for a little less/);
+ }finally{h.close();}
+});
+test('a late offer response does not replace a newer user action',async()=>{
+ const h=harness();try{await h.show();let release;h.state.holdOffer=new Promise(r=>release=r);h.w.document.querySelector('.hfj-x').click();await flush();await h.w.hfJourney.options(h.ctx,h.w.document.querySelector('[data-journey-id]'));release();await flush();assert.match(h.heading(),/A good place starts/);assert(h.state.events.some(e=>e.n==='retention_offer_suppressed'&&e.p.suppression==='user_moved_on'));
+ }finally{h.close();}
+});
+test('selecting a discounted plan goes straight to its lower-priced checkout',async()=>{
+ const h=harness();try{await h.show();h.w.document.querySelector('.hfj-x').click();await flush();h.w.document.querySelector('[data-hfj-plan="one_x"]').click();await flush();assert.equal(h.state.open,1);assert.equal(h.state.orders[0].expected_amount,24900);assert.equal(h.state.orders[0].offer_id,'offer-one');assert.equal(h.heading(),undefined);assert.equal(h.state.events.filter(e=>e.n==='retention_offer_dismissed').length,0);
+ }finally{h.close();}
+});
+test('an old confirmed-unpaid order does not insert another confirmation step',async()=>{
+ const h=harness();try{await h.show();h.w.localStorage.setItem('hfj:pending',JSON.stringify({order_id:'old-fixture',ctx:h.ctx}));h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();assert.equal(h.state.open,1);assert.equal(h.state.orders.length,1);assert.equal(h.heading(),undefined);
+ }finally{h.close();}
+});

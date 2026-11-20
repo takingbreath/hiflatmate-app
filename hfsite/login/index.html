@@ -81,7 +81,7 @@ const params=new URLSearchParams(location.search);
 let next=params.get('next')||'/app/'; if(!next.startsWith('/')||next.startsWith('//')||/[\\|\x00-\x1f]/.test(next)) next='/app/';
 const backUrl=new URL(next,location.origin);['resume','free','brief','service'].forEach(k=>backUrl.searchParams.delete(k));
 document.getElementById('browse-back').href=backUrl.pathname+backUrl.search;
-try{const c=JSON.parse(sessionStorage.getItem('hfj:selection')||'null'),p=JSON.parse(sessionStorage.getItem('hfj:resume')||'null');if(c)document.getElementById('login-context').textContent='Your selection is saved: '+c.title+(p?.selected?' · '+p.selected.label+' ₹'+(p.selected.amount/100).toLocaleString('en-IN')+'. You will review the price before payment.':'. We will bring you back after login.');}catch(e){}
+try{const c=JSON.parse(sessionStorage.getItem('hfj:selection')||'null'),p=JSON.parse(sessionStorage.getItem('hfj:resume')||'null');if(c)document.getElementById('login-context').textContent='Your selection is saved: '+c.title+(p?.selected?' · '+p.selected.label+' ₹'+(p.selected.amount/100).toLocaleString('en-IN')+'. We’ll take you to secure checkout after login.':'. We will bring you back after login.');}catch(e){}
 const $=id=>document.getElementById(id), msg=(t,err)=>{ $('msg').textContent=t||''; $('msg').className='msg'+(err?' err':''); };
 const T=(n,x)=>{ x=Object.assign({next:next.split('?')[0]},x||{}); try{ window.hfTrack?hfTrack(n,x):(window.__hfq=window.__hfq||[]).push([n,x]); }catch(e){} };
 T('login_view',{reason:/open=/.test(next)?'unlock_or_save':'other'});

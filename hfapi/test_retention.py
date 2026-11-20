@@ -132,4 +132,17 @@ class RetentionTests(unittest.TestCase):
         api.complete_payment('order-fixture','old-capture','webhook')
         self.assertEqual(self.sql('SELECT status FROM payments')[0]['status'],'refunded');self.assertEqual(self.sql('SELECT * FROM entitlements'),[])
 
+    def test_plan_picker_dismissal_gets_offer_with_unchanged_floors_and_expiry(self):
+        self.user();first=self.retain('dismiss').json()['quotes'];again=self.retain('dismiss').json()['quotes']
+        for plan,tier in [('one_x','one'),('month_x','month'),('concierge_x','concierge')]:
+            self.assertEqual(first[plan]['total'],retention.FLOOR[tier]);self.assertEqual(first[plan]['expires_at'],again[plan]['expires_at'])
+    def test_price_or_picker_exit_cannot_offer_while_previous_payment_is_pending(self):
+        self.user();self.order();Provider.payment={'id':'provider-created','order_id':'order-fixture','amount':49900,'currency':'INR','status':'created'}
+        for reason in ('price','dismiss'):
+            r=self.retain(reason);self.assertEqual(r.status_code,409);self.assertEqual(r.json()['code'],'payment_unresolved')
+        self.assertEqual(self.sql('SELECT COUNT(*) n FROM retention_offers')[0]['n'],0)
+    def test_picker_exit_recovers_captured_payment_before_attempting_offer(self):
+        self.user();self.order();Provider.payment={'id':'provider-paid','order_id':'order-fixture','amount':49900,'currency':'INR','status':'captured'}
+        r=self.retain('dismiss');self.assertEqual(r.status_code,409);self.assertEqual(r.json()['order_id'],'order-fixture')
+        self.assertEqual(self.sql('SELECT status FROM payments')[0]['status'],'paid');self.assertEqual(self.sql('SELECT COUNT(*) n FROM retention_offers')[0]['n'],0)
 if __name__=='__main__':unittest.main()

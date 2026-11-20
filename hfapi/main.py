@@ -370,12 +370,17 @@ async def retain(req:Request,response:Response):
     limit('retain:'+actor,12,3600)
     if lid and (lid not in live_places() or lid in closed_ids()):raise HTTPException(409,'This place is no longer available. Try another match.')
     reason=b.get('reason')
-    if reason in ('checkout','return'):
-        if not uid:raise HTTPException(401,'Sign in to check your payment first.')
-        with closing(db()) as c:r=c.execute("SELECT * FROM payments WHERE order_id=? AND user_id=? AND status='created'",(b.get('order_id'),uid)).fetchone()
-        if not r:raise HTTPException(400,'Check an unfinished payment before requesting this offer.')
-        state=await pay_status(r['order_id'],req)
-        if state['status']!='unpaid':raise HTTPException(409,'Your payment is still being checked. Do not pay again yet.')
+    pending=None
+    with closing(db()) as c:
+        if reason in ('checkout','return'):
+            if not uid:raise HTTPException(401,'Sign in to check your payment first.')
+            pending=c.execute("SELECT * FROM payments WHERE order_id=? AND user_id=? AND status='created'",(b.get('order_id'),uid)).fetchone()
+            if not pending:raise HTTPException(400,'Check an unfinished payment before requesting this offer.')
+        elif uid:
+            pending=c.execute("SELECT * FROM payments WHERE user_id=? AND status='created' AND created_at>? ORDER BY created_at DESC LIMIT 1",(uid,int(time.time())-86400)).fetchone()
+    if pending:
+        state=await pay_status(pending['order_id'],req)
+        if state['status']!='unpaid':return JSONResponse({'detail':'We are checking your earlier payment. Please do not pay again yet.','code':'payment_unresolved','order_id':pending['order_id']},status_code=409)
     try:
         with closing(db()) as c:
             c.execute('BEGIN IMMEDIATE')

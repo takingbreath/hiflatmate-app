@@ -4,22 +4,38 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const PLANS = {one:['Single',499],one_x:['Single',249],month:['All Access',699],month_x:['All Access',499],up_all:['All Access',0],concierge:['Assisted',2499],concierge_x:['Assisted',1999],up_concierge:['Assisted',0],up_concierge_x:['Assisted',0]};
   const OUTCOMES = {spoke:'Spoke to them',waiting:'Waiting for a reply',already_taken:'Already taken',post_unavailable:'Post unavailable',contact_failed:'Contact did not work',not_suitable:'Not suitable for me'};
-  const track = (n,p) => { if(window.hfTrack) hfTrack(n,Object.assign({journey_version:'3'},p||{})); };
+  const track = (n,p) => { if(window.hfTrack) hfTrack(n,Object.assign({journey_version:'4'},p||{})); };
   const storage = {get(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
   const session = {get(k){try{return JSON.parse(sessionStorage.getItem(k)||'null');}catch(e){return null;}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
-  async function request(path,body){const r=await fetch(path,body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let j={};try{j=await r.json();}catch(e){}if(!r.ok){const err=new Error(j.detail||'Please try again.');err.status=r.status;throw err;}return j;}
-  let mePromise,layer=null,busy=false,feedbackBusy=false;
+  async function request(path,body){const r=await fetch(path,body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let j={};try{j=await r.json();}catch(e){}if(!r.ok){const err=new Error(typeof j.detail==='string'?j.detail:'Please try again.');err.status=r.status;err.code=j.code;err.order_id=j.order_id;throw err;}return j;}
+  let mePromise,layer=null,busy=false,feedbackBusy=false,modalRevision=0;
   const cache=new Map(),contactTargets=new Map(),seenNodes=new WeakSet();
   function me(refresh){if(refresh||!mePromise)mePromise=request('/api/me');return mePromise;}
   const where=()=>location.pathname+location.search+location.hash;
   function nextUrl(ctx,flag){const u=new URL(location.href);if(ctx&&ctx.id&&u.pathname.startsWith('/app/'))u.searchParams.set('open',ctx.id);if(flag)u.searchParams.set(flag,'1');if(window.hfSearch)u.searchParams.set('restore','1');return u.pathname+u.search+u.hash;}
   function login(ctx,flag,verify){if(window.hfSearch)hfSearch.persist();session.set('hfj:selection',ctx);location.href='/login/?next='+encodeURIComponent(nextUrl(ctx,flag))+(verify?'&verify=1':'');}
-  function modal(title,body,onClose){
+  function modal(title,body,onClose,variant=''){
     if(layer)return null;
-    const previous=document.activeElement,oldOverflow=document.body.style.overflow,el=document.createElement('div');el.className='hfj-layer';el.innerHTML=`<section class="hfj-dialog ph-no-capture" data-clarity-mask="true" role="dialog" aria-modal="true" aria-labelledby="hfj-title"><button class="hfj-x" aria-label="Close" type="button">×</button><h2 id="hfj-title">${esc(title)}</h2>${body}</section>`;
-    const close=()=>{if(layer!==el)return;el.remove();layer=null;document.body.style.overflow=oldOverflow;document.removeEventListener('keydown',keys,true);if(previous&&previous.isConnected)previous.focus();if(onClose)onClose();};
-    function keys(e){if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close();}if(e.key==='Tab'){const a=[...el.querySelectorAll('button:not(:disabled),a[href],input,select,textarea')].filter(x=>!x.hidden);if(!a.length)return;const i=a.indexOf(document.activeElement);if(e.shiftKey&&(i<=0)){e.preventDefault();a[a.length-1].focus();}else if(!e.shiftKey&&(i<0||i===a.length-1)){e.preventDefault();a[0].focus();}}}
-    el.querySelector('.hfj-x').onclick=close;el.addEventListener('click',e=>{if(e.target===el)close();});document.addEventListener('keydown',keys,true);document.body.style.overflow='hidden';document.body.appendChild(el);layer=el;el.querySelector('.hfj-x').focus();return {el,close};
+    const previous=document.activeElement,oldOverflow=document.body.style.overflow,el=document.createElement('div');
+    el.className='hfj-layer'+(variant?' hfj-layer--'+variant:'');
+    el.innerHTML=`<section class="hfj-dialog ph-no-capture${variant?' hfj-dialog--'+variant:''}" data-clarity-mask="true" role="dialog" aria-modal="true" aria-labelledby="hfj-title"><button class="hfj-x" aria-label="Close" type="button">×</button><h2 id="hfj-title">${esc(title)}</h2>${body}</section>`;
+    if(variant){const heading=el.querySelector('h2'),kicker=el.querySelector('.hfj-eyebrow');if(kicker)heading.before(kicker);if(el.querySelectorAll('.hfj-plan-card').length===1)el.querySelector('section').classList.add('hfj-single-plan');}
+    const close=(reason='action')=>{
+      if(layer!==el)return;
+      el.remove();layer=null;modalRevision++;document.body.style.overflow=oldOverflow;document.removeEventListener('keydown',keys,true);
+      if(previous&&previous.isConnected)previous.focus();if(onClose)onClose(reason);
+    };
+    function keys(e){
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();close('escape');}
+      if(e.key==='Tab'){
+        const a=[...el.querySelectorAll('button:not(:disabled),a[href],input,select,textarea')].filter(x=>x.getClientRects().length&&x.tabIndex>=0);
+        if(!a.length)return;const i=a.indexOf(document.activeElement);
+        if(e.shiftKey&&i<=0){e.preventDefault();a[a.length-1].focus();}else if(!e.shiftKey&&(i<0||i===a.length-1)){e.preventDefault();a[0].focus();}
+      }
+    }
+    el.querySelector('.hfj-x').onclick=()=>close('close_button');el.addEventListener('click',e=>{if(e.target===el)close('backdrop');});
+    document.addEventListener('keydown',keys,true);document.body.style.overflow='hidden';document.body.appendChild(el);layer=el;modalRevision++;
+    el.querySelector('.hfj-x').focus();return {el,close};
   }
   const msg=(el,text,error)=>{const n=el.querySelector('.hfj-status');if(n){n.textContent=text;n.className='hfj-status hfj-note'+(error?' hfj-error':'');}};
   function context(el){return {id:el.dataset.journeyId||'',title:el.dataset.journeyTitle||'this place',label:el.dataset.journeyLabel||'Contact the flatmate'};}
@@ -73,28 +89,91 @@
   const quoteList=e=>Object.values(e.quotes||{});
   const cheapest=(e,t)=>quoteList(e).filter(q=>q.tier===t).sort((a,b)=>a.amount-b.amount)[0];
   const catalog=ctx=>request('/api/offers?listing_id='+encodeURIComponent(ctx.id||''));
-  function card(q){return `<button class="hfj-btn hfj-plan${q.tier==='month'?' hfj-value':q.tier==='concierge'?' hfj-premium':''}" type="button" data-hfj-plan="${esc(q.plan)}">${q.tier==='month'?'<span class="hfj-badge">Best value</span>':q.tier==='concierge'?'<span class="hfj-badge">Personal support</span>':''}<b>${esc(q.label)}</b><strong>${rupees(q.amount)}${q.credit?'<small> extra</small>':''}</strong><small>${benefits[q.tier]}</small>${q.credit?`<small>${rupees(q.credit)} earlier payment credited · tier total ${rupees(q.total)}</small>`:''}${q.offer_id?`<small>Offer ends ${esc(new Date(q.expires_at*1000).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))}</small>`:''}${q.guarantee?`<small class="hfj-guarantee"><b>Assisted money-back guarantee</b><br>${esc(q.guarantee)} <span>Full terms before checkout.</span></small>`:''}</button>`;}
-  function bindCards(md,e,ctx){md.el.querySelectorAll('[data-hfj-plan]').forEach(b=>b.onclick=()=>{const q=e.quotes[b.dataset.hfjPlan];track('plan_selected',{item_id:ctx.id,plan:q.plan,value:q.amount/100,offer:!!q.offer_id});md.close();begin(q.plan,ctx,false,q).catch(showError);});}
+  const planDetails={
+    one:{icon:'🔑',tag:'One great match',title:'Found the one you like?',features:['Contact this listing’s poster','Full details and location, when shared','Return to this contact for 30 days'],cta:'Unlock this place'},
+    month:{icon:'🏡',tag:'Best value',title:'Keep your options open.',features:['Contact every poster in Bangalore','New listings included for 90 days','Try another match at no extra cost'],cta:'Unlock every place'},
+    concierge:{icon:'🤝',tag:'Personal support',title:'A real person on your side.',features:['A personal representative calls you','Availability checks and up to 5 matches within 48 hours of your completed brief','Help arranging viewings','All Access for 90 days included'],cta:'Get personal help'}
+  };
+  function art(){return '<div class="hfj-art" aria-hidden="true"><span>🏠</span><span>🔑</span><span>💬</span><i>✦</i></div>';}
+  function intro(kicker,text){return `<div class="hfj-intro"><div><span class="hfj-eyebrow">${esc(kicker)}</span><p>${esc(text)}</p></div>${art()}</div>`;}
+  function card(q,regular){
+    const d=planDetails[q.tier],saving=regular&&regular.amount>q.amount?regular.amount-q.amount:0;
+    return `<article class="hfj-plan-card hfj-tier-${q.tier}">
+      <div class="hfj-plan-top"><span class="hfj-plan-icon" aria-hidden="true">${d.icon}</span><span class="hfj-badge">${d.tag}</span></div>
+      <h3>${esc(q.label)}</h3><p class="hfj-plan-promise">${d.title}</p>
+      <div class="hfj-price">${saving?`<del aria-label="Standard price ${esc(rupees(regular.amount))}">${rupees(regular.amount)}</del>`:''}<strong>${rupees(q.amount)}</strong><span>${q.credit?'extra · ':''}one-time</span></div>
+      ${saving?`<span class="hfj-saving">Save ${rupees(saving)}</span>`:''}
+      ${q.credit?`<p class="hfj-credit">${rupees(q.credit)} earlier payment credited.<br>Total for this tier: ${rupees(q.total)}.</p>`:''}
+      ${q.offer_id?`<p class="hfj-expiry">Offer ends ${esc(date(q.expires_at))}</p>`:''}
+      ${q.guarantee?`<div class="hfj-card-guarantee"><b>🛡️ Assisted money-back guarantee</b><p>${esc(q.guarantee)}</p></div>`:''}
+      <button class="hfj-plan-cta" type="button" data-hfj-plan="${esc(q.plan)}"><span>${d.cta}</span><span aria-hidden="true">↗</span></button>
+      <p class="hfj-card-fine">${rupees(q.amount)}${q.credit?' extra':''} · taxes included · no auto-renewal</p>
+      <ul class="hfj-features">${d.features.map(f=>`<li>${f}</li>`).join('')}</ul>
+      ${q.guarantee?`<details class="hfj-guarantee-details"><summary>How the guarantee works</summary><p>The 7-day clock starts at your first completed brief. The match must fit your agreed requirements and the viewing must be confirmed with you and the poster. A poster cancellation removes that milestone. This covers a match and an arranged viewing; a tenancy is not guaranteed. For upgrades, the refund covers this Assisted payment only. Earlier credited purchases keep their original terms. <a href="/refund/" target="_blank" rel="noopener">Full refund terms</a>.</p></details>`:''}
+    </article>`;
+  }
+  function planGrid(qs,e){return '<div class="hfj-plan-grid">'+qs.map(q=>card(q,quoteList(e).find(x=>x.tier===q.tier&&!x.offer_id))).join('')+'</div>';}
+  function planFooter(){return '<div class="hfj-trust"><span>🔒 Secure payment with Razorpay</span><span>✓ One-time payment</span><span>✓ Taxes included</span></div><p class="hfj-plan-terms">Single and All Access provide self-serve contact access. Availability and replies depend on the poster; these plans have no contact-quality or viewing guarantee. Assisted has the guarantee shown above. <a href="/refund/" target="_blank" rel="noopener">Refund terms</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a>.</p>';}
+  function freeBanner(f,m,ctx){return f.enabled&&ctx.id&&!f.used_listing&&(f.eligible||!m.user)?'<button class="hfj-free-start" type="button" data-hfj-free><span class="hfj-free-icon" aria-hidden="true">🎁</span><span><b>Try one free unlock first</b><small>One place, 30 days. Verify your Google email and phone.</small></span><span aria-hidden="true">↗</span></button>':'';}
+  function bindFree(md,ctx,choose){const b=md.el.querySelector('[data-hfj-free]');if(b)b.onclick=()=>{if(choose)choose();track('free_unlock_selected',{item_id:ctx.id});md.close('free');freeFlow(ctx).catch(showError);};}
+  function bindCards(md,e,ctx){md.el.querySelectorAll('[data-hfj-plan]').forEach(b=>b.onclick=()=>{
+    if(busy||recovering)return;
+    const q=e.quotes[b.dataset.hfjPlan];track('plan_selected',{item_id:ctx.id,plan:q.plan,value:q.amount/100,offer:!!q.offer_id});
+    md.close('plan_selected');begin(q.plan,ctx,false,q).catch(showError);
+  });}
+  function recall(ctx,entry){
+    const source=entry&&entry.isConnected?entry:[...document.querySelectorAll('[data-journey-id]')].find(x=>x.dataset.journeyId===ctx.id);
+    const root=source?.querySelector('.hfj-exit')||document.querySelector('[data-retention-help]');if(!root)return;
+    root.innerHTML='<div class="hfj-offer-recall"><span aria-hidden="true">🎟️</span><div><b>Your eligible offer is saved</b><p>Take another look when you’re ready.</p></div><button type="button">See my offer ↗</button></div>';
+    root.querySelector('button').onclick=()=>rescue(ctx,'price',null,{entry:source}).catch(showError);
+  }
   async function options(ctx,entry){
-    if(layer)return;track('unlock_intent',{item_id:ctx.id,page:location.pathname});
-    const [m,e,f]=await Promise.all([me(),catalog(ctx),request('/api/free/status')]);let chosen=false;
-    const free=f.enabled&&ctx.id&&!f.used_listing&&(f.eligible||!m.user)?'<button class="hfj-btn" type="button" data-hfj-free><b>Try one free unlock</b><small>One place for 30 days. Verify Google email and phone to start.</small></button>':'';
-    const qs=['month','one','concierge'].map(t=>cheapest(e,t)).filter(Boolean);
-    const md=modal('Find the right way to contact them',`<p>${esc(ctx.title)}</p>${free}${qs.map(card).join('')}<p class="hfj-note">One-time payment. Taxes included. No auto-renewal. Posters decide availability and tenancy. Single and All Access provide self-serve contact access; they do not carry a lead-quality or viewing guarantee.</p><p><a href="/refund/" target="_blank">Refund terms</a></p><button type="button" class="hfj-link" data-budget>Price holding you back?</button><p class="hfj-status" role="status"></p>`,()=>{if(!chosen){track('pricing_dismissed',{item_id:ctx.id});exitFeedback(entry,ctx);}});
-    if(!md)return;track('pricing_viewed',{item_id:ctx.id,free_available:!!free});
-    md.el.querySelectorAll('[data-hfj-plan]').forEach(b=>b.addEventListener('click',()=>chosen=true));bindCards(md,e,ctx);
-    const fb=md.el.querySelector('[data-hfj-free]');if(fb)fb.onclick=()=>{chosen=true;track('free_unlock_selected',{item_id:ctx.id});md.close();freeFlow(ctx).catch(showError);};
-    md.el.querySelector('[data-budget]').onclick=()=>{chosen=true;md.close();rescue(ctx,'price').catch(showError);};
+    if(layer||busy)return;track('unlock_intent',{item_id:ctx.id,page:location.pathname});
+    const [m,e,f]=await Promise.all([me(),catalog(ctx),request('/api/free/status')]);
+    const qs=['month','one','concierge'].map(t=>cheapest(e,t)).filter(Boolean),free=freeBanner(f,m,ctx);
+    const md=modal('A good place starts with a hello.',intro('MAKE YOUR NEXT MOVE',ctx.title)+free+planGrid(qs,e)+planFooter()+'<button type="button" class="hfj-budget" data-budget>Price holding you back? See your eligible offer <span aria-hidden="true">↗</span></button><p class="hfj-status" role="status"></p>',reason=>{
+      if(!['close_button','escape','backdrop'].includes(reason))return;
+      track('pricing_dismissed',{item_id:ctx.id,close_reason:reason,trigger:'plan_picker_close'});
+      rescue(ctx,'dismiss',null,{automatic:true,stage:'pricing',entry,close_reason:reason}).catch(showError);
+    },'plans');
+    if(!md)return;track('pricing_viewed',{item_id:ctx.id,free_available:!!free,layout:'comparison_cards'});bindCards(md,e,ctx);bindFree(md,ctx);
+    md.el.querySelector('[data-budget]').onclick=()=>{md.close('price_help');rescue(ctx,'price',null,{entry}).catch(showError);};
   }
-  function exitFeedback(entry,ctx){const root=entry?.querySelector('.hfj-exit')||document.querySelector('[data-retention-help]');if(!root||session.get('hfj:exit:'+ctx.id))return;session.set('hfj:exit:'+ctx.id,true);root.innerHTML='<div class="hfj-feedback"><p>What would help you decide? <small>Optional</small></p><div class="hfj-reasons">'+['Lower price','Know what I get','Help finding a match','Keep browsing'].map((x,i)=>`<button type="button" data-reason="${i}">${x}</button>`).join('')+'</div></div>';root.querySelectorAll('button').forEach(b=>b.onclick=()=>{track('pricing_exit_reason',{item_id:ctx.id,reason:b.dataset.reason});if(b.dataset.reason==='0')rescue(ctx,'price').catch(showError);else if(b.dataset.reason==='2')assistedOffer(ctx).catch(showError);else if(b.dataset.reason==='1')root.innerHTML='<p class="hfj-note">You get contact details or a way to message the poster, plus full listing details. Availability can change. Try your free unlock first, or choose Assisted if you want us to check matches and arrange viewings.</p><a href="/refund/">Read the refund terms</a>';else root.innerHTML='<p class="hfj-note">Take your time. Your search is saved in this tab.</p>';});}
-  async function rescue(ctx,reason,order_id){
-    if(layer)return;const e=await request('/api/offers/retain',{listing_id:ctx.id||'',reason,order_id});
-    const qs=['one','month','concierge'].map(t=>cheapest(e,t)).filter(q=>q&&q.offer_id);
-    if(!qs.length){const md=modal('Your current options',`<p>No further offer is available right now. You can keep browsing, try an unused free unlock, or ask us for help choosing.</p><button class="hfj-btn" data-options>See contact options</button><a href="/app/">Continue browsing</a>`);if(md)md.el.querySelector('[data-options]').onclick=()=>{md.close();options(ctx).catch(showError);};return;}
-    const md=modal('A little help with the price',`<p>Choose what suits your search. These offers are available until the time shown.</p>${qs.map(card).join('')}<p class="hfj-note">One-time payment, taxes included. Single and All Access have no contact-quality or viewing money-back guarantee. Assisted guarantee terms are shown before payment.</p><a href="/refund/" target="_blank">Refund terms</a><button class="hfj-btn" type="button" data-no>Keep browsing</button>`,()=>track('retention_offer_dismissed',{reason,item_id:ctx.id}));
-    if(!md)return;track('retention_offer_viewed',{reason,item_id:ctx.id,tiers:qs.map(q=>q.tier)});bindCards(md,e,ctx);md.el.querySelector('[data-no]').onclick=md.close;
+  async function rescue(ctx,reason,order_id,opts={}){
+    if(layer||busy)return;
+    const key='hfj:v4:auto-offer:'+(opts.stage||'checkout');
+    if(opts.automatic&&session.get(key)){recall(ctx,opts.entry);track('retention_offer_suppressed',{reason,stage:opts.stage,suppression:'already_shown'});return;}
+    const revision=modalRevision;
+    let e;
+    try{e=await request('/api/offers/retain',{listing_id:ctx.id||'',reason,order_id});}
+    catch(err){
+      if(err.code==='payment_unresolved'&&err.order_id){storage.set('hfj:pending',{order_id:err.order_id,ctx});setTimeout(()=>recover().catch(showError),0);return;}
+      track('retention_offer_error',{reason,status:err.status||'network'});
+      if(opts.automatic){offerLoadFailed(ctx,opts.entry);return;}throw err;
+    }
+    if(layer||busy||modalRevision!==revision){track('retention_offer_suppressed',{reason,suppression:'user_moved_on'});return;}
+    const qs=['month','one','concierge'].map(t=>cheapest(e,t)).filter(q=>q&&q.offer_id);
+    if(!qs.length){
+      track('retention_offer_unavailable',{reason});
+      if(opts.automatic){offerLoadFailed(ctx,opts.entry,'No further price offer is available right now.');return;}
+      const md=modal('Your current options','<p>No further price offer is available right now. You can keep browsing, try an unused free unlock or ask us for help.</p><button class="hfj-btn primary" data-options>See contact options</button><a href="/app/">Continue browsing</a>');
+      if(md)md.el.querySelector('[data-options]').onclick=()=>{md.close();options(ctx).catch(showError);};return;
+    }
+    recall(ctx,opts.entry);
+    const savings=qs.map(q=>{const r=quoteList(e).find(x=>x.tier===q.tier&&!x.offer_id);return r?Math.max(0,r.amount-q.amount):0;}),max=Math.max(...savings);
+    const heading=opts.automatic?'Before you go, a little help.':'Your next move, for a little less.';
+    const md=modal(heading,intro('YOUR ELIGIBLE OFFER','Choose what fits your search. These prices are available until the times shown.')+(max?`<div class="hfj-offer-ribbon"><span aria-hidden="true">🎟️</span><b>Save up to ${rupees(max)}</b><span>Same access. A little less to pay.</span></div>`:'')+planGrid(qs,e)+planFooter()+'<button class="hfj-keep-browsing" type="button" data-no>Keep browsing — I’ll decide later</button>',close_reason=>{if(close_reason!=='plan_selected')track('retention_offer_dismissed',{reason,item_id:ctx.id,close_reason});},'offers');
+    if(!md)return;if(opts.automatic)session.set(key,true);
+    track('retention_offer_viewed',{reason,item_id:ctx.id,tiers:qs.map(q=>q.tier),automatic:!!opts.automatic,stage:opts.stage,close_reason:opts.close_reason});
+    bindCards(md,e,ctx);md.el.querySelector('[data-no]').onclick=()=>md.close('keep_browsing');
   }
-  async function review(q,ctx){return new Promise(done=>{let accepted=false;const md=modal('Review your '+q.label,`<div class="${q.tier==='concierge'?'hfj-premium hfj-panel':''}"><h3>${esc(q.label)} · ${rupees(q.amount)}${q.credit?' extra':''}</h3><p>${benefits[q.tier]}</p>${q.credit?`<p>${rupees(q.credit)} from your eligible earlier purchase is credited. Total paid for this tier: ${rupees(q.total)}.</p>`:''}${q.guarantee?`<p><b>Assisted money-back guarantee</b><br>${esc(q.guarantee)}</p><p class="hfj-note">The 7-day clock starts when your completed brief is submitted. A viewing slot must fit the agreed brief and be confirmed with you and the poster. A poster cancellation removes that milestone. This guarantees a match and arranged viewing, not a tenancy. For upgrades, a guarantee refund covers this payment only; your earlier purchase keeps its original terms.</p>`:'<p class="hfj-note">Self-serve contact access. Availability and replies are controlled by posters. No lead-quality or viewing money-back guarantee.</p>'}</div><p class="hfj-note">One-time payment · taxes included · no auto-renewal. <a href="/refund/" target="_blank">Refund terms</a> · <a href="/terms/" target="_blank">Terms</a></p><button class="hfj-btn primary" type="button" data-confirm>Continue to payment · ${rupees(q.amount)}</button><p class="hfj-note">Pay securely with Razorpay. We never store card details.</p><button type="button" class="hfj-link" data-budget>Price holding you back?</button>`,()=>{done(accepted);if(!accepted)exitFeedback(null,ctx);});if(!md){done(false);return;}track('checkout_reviewed',{plan:q.plan,value:q.amount/100,policy:q.policy_version});md.el.querySelector('[data-confirm]').onclick=()=>{accepted=true;md.close();};md.el.querySelector('[data-budget]').onclick=()=>{md.close();rescue(ctx,'price').catch(showError);};});}
+  function offerLoadFailed(ctx,entry,text='We could not load your offer. You can try again when you’re ready.'){
+    const source=entry&&entry.isConnected?entry:[...document.querySelectorAll('[data-journey-id]')].find(x=>x.dataset.journeyId===ctx.id);
+    const root=source?.querySelector('.hfj-exit')||document.querySelector('[data-retention-help]');if(!root)return;
+    root.innerHTML=`<div class="hfj-offer-recall"><div><b>${esc(text)}</b></div><button type="button">Check my options</button></div>`;
+    root.querySelector('button').onclick=()=>options(ctx,source).catch(showError);
+  }
+  function paymentNotice(show){let n=document.querySelector('[data-hfj-payment-notice]');if(!show){n?.remove();return;}if(!n){n=document.createElement('div');n.dataset.hfjPaymentNotice='';n.className='hfj-payment-notice';n.setAttribute('role','status');n.textContent='🔒 Opening secure payment…';document.body.appendChild(n);}}
   function showError(e){const md=modal('We could not finish that',`<p>${esc(e.message||'Please try again.')}</p><a class="hfj-btn" href="/app/">Back to places</a><a href="https://wa.me/000000000000" target="_blank" rel="noopener">Ask support for help</a>`);return md;}
   async function freeFlow(ctx){
     const m=await me(true);if(!m.user){login(ctx,'free');return;}
@@ -110,20 +189,22 @@
   async function begin(plan,ctx,direct,selected){
     if(busy||recovering)return;busy=true;let order;
     try{const m=await me(true);track('unlock_click',{item_id:ctx.id,plan,value:selected?selected.amount/100:PLANS[plan]?.[1],logged_in:!!m.user});
-    if(!m.user){busy=false;session.set('hfj:resume',{plan,id:ctx.id,title:ctx.title,label:ctx.label,selected,at:Date.now()});login(ctx,'resume');return;}
-    if(storage.get('hfj:pending')){busy=false;await recover();return;}
+    if(!m.user){paymentNotice(false);busy=false;session.set('hfj:resume',{plan,id:ctx.id,title:ctx.title,label:ctx.label,selected,at:Date.now()});login(ctx,'resume');return;}
+    const previous=storage.get('hfj:pending');if(previous){
+      try{const state=await request('/api/pay/status/'+encodeURIComponent(previous.order_id));if(state.status==='unpaid'||state.status==='refunded')storage.del('hfj:pending');else{busy=false;await recover();return;}}catch(e){if(e.status===404)storage.del('hfj:pending');else throw e;}
+    }
     const e=await catalog(ctx),q=e.quotes[plan]||(!selected?cheapest(e,plan==='up_all'?'month':plan.startsWith('up_concierge')?'concierge':plan):null);
     if(!q)throw new Error('That plan is not currently available. Open contact options to see your current access.');
     if(selected&&(selected.amount!==q.amount||selected.offer_id!==q.offer_id))throw new Error('Your offer has changed. Open contact options and review the current price.');
-    plan=q.plan;if(!await review(q,ctx)){busy=false;return;}
+    plan=q.plan;track('checkout_terms_presented',{plan,value:q.amount/100,policy:q.policy_version});paymentNotice(true);
     await razorpay();order=await request('/api/pay/order',{plan,listing_id:ctx.id||null,expected_amount:q.amount,offer_id:q.offer_id,pricing_version:q.pricing_version});const pending={order_id:order.order_id,ctx,plan,at:Date.now()};storage.set('hfj:pending',pending);
       const t=(n,p)=>track(n,Object.assign({item_id:ctx.id,plan,transaction_id:order.order_id,value:order.amount/100,currency:'INR'},p||{}));
       let verifying=false;
       const checkout=new Razorpay({key:order.key_id,amount:order.amount,currency:'INR',name:'HiFlatmate',description:order.description,order_id:order.order_id,prefill:order.prefill,theme:{color:'#d7899c'},
         modal:{ondismiss:()=>{busy=false;if(!verifying){t('payment_dismissed');recover(true).catch(showError);}}},
         handler:async response=>{verifying=true;try{await request('/api/pay/verify',response);busy=false;await recover();}catch(e){t('payment_error',{step:'verification'});busy=false;await recover().catch(showError);}finally{busy=false;}}});
-      checkout.on('payment.failed',r=>t('payment_failed',{code:r&&r.error&&r.error.code}));t('begin_checkout');checkout.open();
-    }catch(e){busy=false;track('payment_error',{item_id:ctx.id,plan,step:order?'checkout':'order',reason:e.status||'network'});throw e;}
+      checkout.on('payment.failed',r=>t('payment_failed',{code:r&&r.error&&r.error.code}));paymentNotice(false);t('begin_checkout');checkout.open();
+    }catch(e){paymentNotice(false);busy=false;track('payment_error',{item_id:ctx.id,plan,step:order?'checkout':'order',reason:e.status||'network'});throw e;}
   }
   let recovering=false;
   async function recover(cancelled){
@@ -132,7 +213,7 @@
     try{let j=await request('/api/pay/status/'+encodeURIComponent(pending.order_id));if(j.listing_id&&!pending.ctx.id)pending.ctx.id=j.listing_id;
       if(j.ok){storage.del('hfj:pending');track('purchase',{transaction_id:j.order_id,plan:j.plan,item_id:j.listing_id,value:j.amount/100,currency:'INR'});await finish(j,pending.ctx);return;}
       if(j.status==='refunded'){storage.del('hfj:pending');modal('This payment was refunded','<p>Access from this payment has ended. Earlier purchases keep any remaining access. You can review your account or speak to support.</p><a class="hfj-btn" href="/app/?acct=1">Open my account</a>');return;}
-      if(j.status==='unpaid'&&cancelled){storage.del('hfj:pending');await rescue(pending.ctx,'checkout',pending.order_id);return;}
+      if(j.status==='unpaid'&&cancelled){storage.del('hfj:pending');await rescue(pending.ctx,'checkout',pending.order_id,{automatic:true,stage:'checkout'});return;}
       if(j.status==='unpaid'){
         const md=modal('Payment was not completed',`<p>No completed payment was found for this order. You can try again when you are ready.</p><button class="hfj-btn primary" type="button" data-retry>Review options and offers</button><p class="hfj-note">Order: ${esc(pending.order_id)}</p>`);
         if(md)md.el.querySelector('[data-retry]').onclick=()=>{storage.del('hfj:pending');md.close();rescue(pending.ctx,'return',pending.order_id).catch(showError);};return;
@@ -176,8 +257,8 @@
     const b=e.target.closest('[data-hfj-feedback]');if(b){const root=b.closest('[data-journey-id]');askOutcome(root?context(root):{id:b.dataset.hfjFeedback,title:'this place'},null);}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){recover().catch(()=>{});maybeFeedback();}});window.addEventListener('focus',maybeFeedback);
   async function receipts(el){try{const j=await request('/api/orders');el.innerHTML='<h3>Your paid orders</h3>'+(!j.orders.length?'<p class="hfj-note">No paid orders yet.</p>':j.orders.map(r=>`<div class="hfj-feedback"><b>${esc(r.label)}</b> · ${rupees(r.amount)}${r.status==='refunded'?' · Refunded':''}<br><small>Order ${esc(r.order_id)}<br>Access until ${esc(new Date(r.expires_at*1000).toLocaleDateString('en-IN'))}</small><p class="hfj-note">${esc(r.policy.summary)}</p>${r.plan.includes('concierge')&&r.status!=='refunded'?`<p><button type="button" data-service="${esc(r.order_id)}">Your representative, brief and progress</button></p>`:''}</div>`).join(''));el.querySelectorAll('[data-service]').forEach(b=>b.onclick=()=>service(b.dataset.service).catch(showError));}catch(e){el.innerHTML='<p class="hfj-note">Sign in to see your paid orders.</p>';}}
-  async function assistedOffer(ctx){const e=await catalog(ctx),q=cheapest(e,'concierge');if(!q){showError(new Error('Assisted is unavailable, or you already have an Assisted order. Check your account or ask support.'));return;}const md=modal('Your search, with a person beside you',card(q)+'<p>You get a personal callback, availability checks and help arranging viewings. Review the guarantee and exact price before paying.</p><button class="hfj-btn" data-no>Keep searching myself</button>');if(md){track('assisted_offer_viewed');bindCards(md,e,ctx);md.el.querySelector('[data-no]').onclick=md.close;}}
-  async function upgrade(ctx){const e=await catalog(ctx),q=cheapest(e,'month');if(!q)return;const md=modal('Keep more options open',card(q)+'<p>Your eligible Single payment is credited. This upgrade is optional.</p><button class="hfj-btn" data-no>Stay with my place</button>');if(md){bindCards(md,e,ctx);md.el.querySelector('[data-no]').onclick=md.close;}}
+  async function assistedOffer(ctx){const e=await catalog(ctx),q=cheapest(e,'concierge');if(!q){showError(new Error('Assisted is unavailable, or you already have an Assisted order. Check your account or ask support.'));return;}const md=modal('Your search, with a person beside you',intro('PERSONAL SUPPORT','Tell us what you need. Your representative helps you move from searching to viewing.')+planGrid([q],e)+planFooter()+'<button class="hfj-keep-browsing" data-no>Keep searching myself</button>',null,'plans');if(md){track('assisted_offer_viewed');bindCards(md,e,ctx);md.el.querySelector('[data-no]').onclick=md.close;}}
+  async function upgrade(ctx){const e=await catalog(ctx),q=cheapest(e,'month');if(!q)return;const md=modal('Keep more options open',intro('KEEP YOUR OPTIONS OPEN','Your eligible Single payment is credited. This upgrade is optional.')+planGrid([q],e)+planFooter()+'<button class="hfj-keep-browsing" data-no>Stay with my place</button>',null,'plans');if(md){bindCards(md,e,ctx);md.el.querySelector('[data-no]').onclick=md.close;}}
   const date=n=>n?new Date(n*1000).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'Not started';
   async function brief(oid){
     const j=await request('/api/concierge/service'+(oid?'?order_id='+encodeURIComponent(oid):'')),v=j.brief||{};
@@ -195,6 +276,6 @@
     if(u.searchParams.has('brief')){u.searchParams.delete('brief');history.replaceState(history.state,'',u.pathname+u.search+u.hash);me().then(m=>{if(m.user)brief().catch(showError);});}
     setTimeout(maybeFeedback,16000);
   }
-  window.hfJourney={options,begin:(p,c)=>begin(p,c).catch(showError),refresh,contactHTML,receipts,scan,rescue:(c,r,o)=>rescue(c,r,o).catch(showError),assistedOffer:(c)=>assistedOffer(c||{id:'',title:'Your search'}).catch(showError),upgrade:(c)=>upgrade(c||{id:'',title:'Your search'}).catch(showError),brief:(o)=>brief(o).catch(showError),service:(o)=>service(o).catch(showError)};
+  window.hfJourney={options,begin:(p,c,q)=>begin(p,c,false,q).catch(showError),refresh,contactHTML,receipts,scan,rescue:(c,r,o)=>rescue(c,r,o).catch(showError),assistedOffer:(c)=>assistedOffer(c||{id:'',title:'Your search'}).catch(showError),upgrade:(c)=>upgrade(c||{id:'',title:'Your search'}).catch(showError),brief:(o)=>brief(o).catch(showError),service:(o)=>service(o).catch(showError)};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();

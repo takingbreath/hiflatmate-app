@@ -90,7 +90,7 @@ def catalog(c,uid,actors,lid,now,on):
 
 
 def grant_offers(c,uid,actor,actors,lid,now,reason,on):
-    if reason not in ('price','checkout','return'):raise ValueError('Choose a valid offer moment.')
+    if reason not in ('price','dismiss','checkout','return'):raise ValueError('Choose a valid offer moment.')
     current=catalog(c,uid,actors,lid,now,on)
     tiers={q['tier'] for q in current.values()}
     for tier in tiers:

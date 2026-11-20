@@ -21,7 +21,7 @@
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","");</script>
 <script src="/assets/an.js?v=92e0d25c" defer></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://hiflatmate.com/"}, {"@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://hiflatmate.com/pricing/"}]}</script>
-<link rel="stylesheet" href="/assets/journey.css?v=3f14f6bc"><script src="/assets/offers.js?v=bfcc3a75" defer></script><script src="/assets/journey.js?v=3f14f6bc" defer></script>
+<link rel="stylesheet" href="/assets/journey.css?v=d2911e56"><script src="/assets/offers.js?v=bfcc3a75" defer></script><script src="/assets/journey.js?v=d2911e56" defer></script>
 </head>
 <body>
 <header class="hdr gut"><div class="wrap"><a class="logo" href="/"><span class="hi">hi</span>flatmate</a>
@@ -59,8 +59,8 @@ document.addEventListener('DOMContentLoaded',async()=>{
   try{const [e,m]=await Promise.all([fetch('/api/offers').then(r=>r.json()),fetch('/api/me').then(r=>r.json())]);
     const qs=Object.values(e.quotes||{}),all=qs.filter(q=>q.tier==='month').sort((a,b)=>a.amount-b.amount)[0],conc=qs.filter(q=>q.tier==='concierge').sort((a,b)=>a.amount-b.amount)[0];
     if((m.entitlements||[]).some(x=>x.kind==='all')){b.textContent='Explore your unlocked places';b.onclick=()=>location.href='/app/';}
-    else if(all){b.textContent='Choose All Access · ₹'+(all.amount/100).toLocaleString('en-IN')+(all.credit?' extra':'');b.onclick=()=>hfJourney.begin(all.plan,ctx);if(all.credit)document.querySelector('[data-credit-month]').textContent='Your eligible earlier payment is credited. Review the exact total before checkout.';}
-    const c=document.querySelector('[data-conc]');if(conc){c.hidden=false;c.textContent='Choose Assisted · ₹'+(conc.amount/100).toLocaleString('en-IN')+(conc.credit?' extra':'');c.onclick=()=>hfJourney.begin(conc.plan,ctx);}
+    else if(all){b.textContent='Choose All Access · ₹'+(all.amount/100).toLocaleString('en-IN')+(all.credit?' extra':'');b.onclick=()=>hfJourney.begin(all.plan,ctx,all);if(all.credit)document.querySelector('[data-credit-month]').textContent='Your eligible earlier payment is credited. Review the exact total before checkout.';}
+    const c=document.querySelector('[data-conc]');if(conc){c.hidden=false;c.textContent='Choose Assisted · ₹'+(conc.amount/100).toLocaleString('en-IN')+(conc.credit?' extra':'');c.onclick=()=>hfJourney.begin(conc.plan,ctx,conc);}
     else document.querySelector('#concnote').textContent='Assisted is at capacity, or you already have an Assisted order. Check your account or contact us.';
   }catch(e){document.querySelector('#concnote').innerHTML='Could not load your options. <a href="/app/">Continue browsing</a> or contact support.';}
 });
