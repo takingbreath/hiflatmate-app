@@ -145,4 +145,13 @@ class RetentionTests(unittest.TestCase):
         self.user();self.order();Provider.payment={'id':'provider-paid','order_id':'order-fixture','amount':49900,'currency':'INR','status':'captured'}
         r=self.retain('dismiss');self.assertEqual(r.status_code,409);self.assertEqual(r.json()['order_id'],'order-fixture')
         self.assertEqual(self.sql('SELECT status FROM payments')[0]['status'],'paid');self.assertEqual(self.sql('SELECT COUNT(*) n FROM retention_offers')[0]['n'],0)
+
+    def test_known_phone_prefill_is_normalized_without_inventing_missing_details(self):
+        self.assertEqual(api.payment_prefill({'phone':'9000000001','email':'qa@example.invalid'})['contact'],'+919000000001')
+        self.assertEqual(api.payment_prefill({'phone':'+91 90000 00001'})['contact'],'+919000000001')
+        self.assertEqual(api.payment_prefill({}),{'contact':'','email':'','name':''})
+    def test_payment_history_flag_includes_refunds_but_not_unpaid_orders(self):
+        self.user();self.order();self.assertFalse(self.client.get('/api/me').json()['has_paid'])
+        self.sql("UPDATE payments SET status='refunded'");self.assertTrue(self.client.get('/api/me').json()['has_paid'])
+
 if __name__=='__main__':unittest.main()

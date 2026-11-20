@@ -1,4 +1,4 @@
-"""Server-priced retention offers and auditable Assisted delivery. No provider calls or automatic refunds."""
+"""Server-priced retention offers and auditable Concierge delivery. No provider calls or automatic refunds."""
 import json, secrets, time
 
 VERSION = 'retention-2026-11-v1'
@@ -7,8 +7,8 @@ BASE = {'one':49900, 'month':69900, 'concierge':249900}
 FLOOR = {'one':24900, 'month':49900, 'concierge':199900}
 FAMILY = {'one':'one','one_x':'one','month':'month','month_x':'month','up_all':'month',
           'concierge':'concierge','concierge_x':'concierge','up_concierge':'concierge','up_concierge_x':'concierge'}
-LABEL = {'one':'Single','month':'All Access','concierge':'Assisted'}
-GUARANTEE = 'A verified available match and a confirmed viewing slot scheduled within 7 days of your completed brief, or request a full refund of this Assisted payment.'
+LABEL = {'one':'Single','month':'All Access','concierge':'Concierge'}
+GUARANTEE = 'A verified available match and a confirmed viewing slot scheduled within 7 days of your completed brief, or request a full refund of this Concierge payment.'
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS retention_offers(id TEXT PRIMARY KEY, actor TEXT NOT NULL, user_id INTEGER, tier TEXT NOT NULL,
  listing_id TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
@@ -138,7 +138,7 @@ def service_state(c,row,now):
     lead=any(r['kind']=='lead_verified' and (not deadline or r['at']<=deadline) for r in events)
     visit=any(r['kind']=='visit_confirmed' and r['scheduled_at'] and deadline and r['scheduled_at']<=deadline and r['at']<=deadline for r in active_visits)
     policy=policy_summary(row);eligible=bool(policy['assisted_guarantee'] and deadline and now>=deadline and not (lead and visit))
-    return {'order_id':oid,'amount':row['amount'],'label':'Assisted','brief':brief,'brief_at':delivery['brief_at'] if delivery else None,
+    return {'order_id':oid,'amount':row['amount'],'label':'Concierge','brief':brief,'brief_at':delivery['brief_at'] if delivery else None,
             'deadline':deadline,'shortlist_due':delivery['brief_at']+48*3600 if delivery and delivery['brief_at'] else None,
             'representative':delivery['representative'] if delivery else None,'callback_window':delivery['callback_window'] if delivery else None,
             'original_brief':json.loads(delivery['original_brief'] or '{}') if delivery else {},'events':events,'verified_match':lead,'viewing_arranged':visit,'refund_eligible':eligible,
@@ -148,7 +148,7 @@ def service_state(c,row,now):
 def record_service(c,oid,kind,lid,scheduled,note,now,representative=None):
     if kind not in ('representative_assigned','callback_completed','lead_verified','visit_confirmed','visit_cancelled','completed'):raise ValueError('Unknown service milestone.')
     row=c.execute("SELECT p.*,s.brief,s.status FROM payments p JOIN concierge s ON s.order_id=p.order_id WHERE p.order_id=? AND p.status='paid'",(oid,)).fetchone()
-    if not row:raise ValueError('Paid Assisted order not found.')
+    if not row:raise ValueError('Paid Concierge order not found.')
     d=c.execute('SELECT * FROM assisted_delivery WHERE order_id=?',(oid,)).fetchone()
     if kind in ('lead_verified','visit_confirmed'):
         if not d or not d['brief_at'] or not lid or not note:raise ValueError('A completed brief, listing and confirmation note are required.')

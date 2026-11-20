@@ -162,6 +162,13 @@ def entitled(uid, listing_id=None):
         rows = c.execute('SELECT kind, listing_id, expires_at, order_id FROM entitlements WHERE user_id=? AND expires_at>?', (uid, now)).fetchall()
     return any(r['kind'] == 'all' or (listing_id and r['listing_id'] == listing_id) for r in rows), [dict(r) for r in rows]
 
+def payment_prefill(u):
+    contact = re.sub(r'\D', '', u.get('phone') or '')
+    if re.fullmatch(r'[6-9]\d{9}', contact): contact = '+91' + contact
+    elif re.fullmatch(r'91[6-9]\d{9}', contact): contact = '+' + contact
+    else: contact = ''
+    return {'contact': contact, 'email': u.get('email') or '', 'name': u.get('name') or ''}
+
 @app.get('/api/health')
 def health(): return {'ok': True, 'listings_locked': len(locked()), 'pricing_version':retention.VERSION}
 
@@ -170,10 +177,11 @@ def me(req: Request):
     u = user(req)
     if not u: return {'user': None, 'closed': closed_ids()}
     with closing(db()) as c:
+        has_paid = c.execute("SELECT 1 FROM payments WHERE user_id=? AND status IN ('paid','refunded') LIMIT 1", (u['id'],)).fetchone() is not None
         saved = [r['listing_id'] for r in c.execute('SELECT listing_id FROM saves WHERE user_id=?', (u['id'],))]
         al = [dict(r) for r in c.execute('SELECT id, email, city, filters, created_at FROM alerts WHERE user_id=? AND active=1', (u['id'],))]
     _, ent = entitled(u['id'])
-    return {'user': {'id': u['id'], 'phone': u['phone'], 'email': u['email'], 'name': u['name'], 'phone_verified': bool(u['phone_verified']), 'google_verified': bool(u['google_verified'])}, 'saved': saved, 'entitlements': ent, 'alerts': al, 'closed': closed_ids()}
+    return {'user': {'id': u['id'], 'phone': u['phone'], 'email': u['email'], 'name': u['name'], 'phone_verified': bool(u['phone_verified']), 'google_verified': bool(u['google_verified'])}, 'has_paid': has_paid, 'saved': saved, 'entitlements': ent, 'alerts': al, 'closed': closed_ids()}
 
 # ---------- phone OTP (same MSG91 flow and template as SkySurf) ----------
 def otp_hash(phone, code): return hmac.new(E('SESSION_SECRET').encode(), f'{phone}:{code}'.encode(), 'sha256').hexdigest()
@@ -415,7 +423,7 @@ async def pay_order(req: Request):
     with closing(db()) as c:
         c.execute('INSERT INTO payments(order_id,user_id,plan,listing_id,amount,status,payment_id,created_at,updated_at,src,policy_version,product_total,credit_order_id,offer_id,pricing_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(o['id'],u['id'],plan,lid or None,amt,'created',None,now,now,src,q['policy_version'],q['total'],q['credit_order_id'],q['offer_id'],q['pricing_version']));c.commit()
     ph('order_created', u['id'], {'order_id': o['id'], 'plan': plan, 'item_id': lid or None, 'value': amt / 100, 'currency': 'INR', **src_props(src)})
-    return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'quote':q,'policy':retention.policy_summary(dict(plan=plan,policy_version=q['policy_version'])),'prefill': {'contact': u.get('phone') or '', 'email': u.get('email') or '', 'name': u.get('name') or ''}}
+    return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'quote':q,'policy':retention.policy_summary(dict(plan=plan,policy_version=q['policy_version'])),'prefill': payment_prefill(u)}
 
 @app.post('/api/pay/verify')
 async def pay_verify(req: Request):
@@ -547,7 +555,7 @@ async def concierge_brief(req: Request):
     brief={k:str(b.get(k) or '').strip()[:400] for k in keep if b.get(k)}
     with closing(db()) as c:
         r=c.execute("SELECT p.*,s.brief FROM payments p JOIN concierge s ON s.order_id=p.order_id WHERE s.user_id=? AND (?='' OR s.order_id=?) AND p.status='paid' ORDER BY p.created_at DESC LIMIT 1",(u['id'],str(b.get('order_id') or ''),str(b.get('order_id') or ''))).fetchone()
-        if not r:raise HTTPException(404,'Assisted order not found.')
+        if not r:raise HTTPException(404,'Concierge order not found.')
         if r['policy_version']==retention.POLICY:
             if not all(brief.get(k) for k in ('areas','budget','move_in','kind','phone','callback_window')):raise HTTPException(400,'Add your areas, rent budget, move-in date, place type, phone and preferred callback time.')
             if not re.fullmatch(r'[1-9][0-9]{2,6}',brief['budget']):raise HTTPException(400,'Enter a monthly rent budget in rupees, using digits only.')
@@ -557,7 +565,7 @@ async def concierge_brief(req: Request):
         retention.complete_brief(c,r['order_id'],now,brief)
         c.execute('UPDATE assisted_delivery SET callback_window=? WHERE order_id=?',(brief.get('callback_window'),r['order_id']));c.commit()
     ph('concierge_brief',u['id'],{'order_id':r['order_id'],'fields':len(brief)})
-    _mail_bg(OPS_MAIL,'Assisted brief: '+r['order_id'],'Assign a representative. Call at the preferred time; shortlist within 48 hours. New-policy guarantee: '+retention.GUARANTEE+'\n\n'+ '\n'.join(f'{k}: {v}' for k,v in brief.items()))
+    _mail_bg(OPS_MAIL,'Concierge brief: '+r['order_id'],'Assign a representative. Call at the preferred time; shortlist within 48 hours. New-policy guarantee: '+retention.GUARANTEE+'\n\n'+ '\n'.join(f'{k}: {v}' for k,v in brief.items()))
     return {'ok':True,'order_id':r['order_id']}
 
 @app.get('/api/concierge/service')
@@ -565,7 +573,7 @@ def concierge_service(req:Request,order_id:str=''):
     u=user(req,need=True)
     with closing(db()) as c:
         r=c.execute("SELECT p.*,s.brief,s.status FROM payments p JOIN concierge s ON s.order_id=p.order_id WHERE p.user_id=? AND p.status='paid' AND (?='' OR p.order_id=?) ORDER BY p.created_at DESC LIMIT 1",(u['id'],order_id,order_id)).fetchone()
-        if not r:raise HTTPException(404,'Assisted order not found.')
+        if not r:raise HTTPException(404,'Concierge order not found.')
         return retention.service_state(c,r,int(time.time()))
 
 @app.post('/api/concierge/refund-request')
@@ -579,7 +587,7 @@ async def concierge_refund_request(req:Request):
         if state['refund_requested_at']:return {'ok':True,'already_requested':True}
         if not state['refund_eligible']:raise HTTPException(409,'The guarantee deadline has not passed, or both milestones are recorded. Contact support if a milestone is incorrect or for any other refund request.')
         c.execute('UPDATE assisted_delivery SET refund_requested_at=? WHERE order_id=?',(now,r['order_id']));c.commit()
-    _mail_bg(OPS_MAIL,'Assisted guarantee refund request: '+r['order_id'],f"User u_{u['id']} requested the full Assisted payment of Rs {r['amount']/100:g}. Review delivery evidence and arrange the refund. No money has been moved automatically.")
+    _mail_bg(OPS_MAIL,'Concierge guarantee refund request: '+r['order_id'],f"User u_{u['id']} requested the full Concierge payment of Rs {r['amount']/100:g}. Review delivery evidence and arrange the refund. No money has been moved automatically.")
     ph('assisted_refund_requested',u['id'],{'order_id':r['order_id'],'value':r['amount']/100})
     return {'ok':True}
 
