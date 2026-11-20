@@ -1,8 +1,10 @@
 """Server-priced retention offers and auditable Concierge delivery. No provider calls or automatic refunds."""
 import json, secrets, time
 
-VERSION = 'retention-2026-11-v3'
-OFFER_SECONDS = 10 * 60
+VERSION = 'retention-2026-11-v4'
+OFFER_SECONDS = 3 * 60
+COOLDOWNS = (3600, 86400)
+OFFER_TOTAL = {'one':47900, 'month':49900, 'concierge':199900}
 POLICY = 'assisted-2026-11-v1'
 BASE = {'one':49900, 'month':69900, 'concierge':249900}
 FLOOR = {'one':24900, 'month':49900, 'concierge':199900}
@@ -14,6 +16,9 @@ SCHEMA = '''
 CREATE TABLE IF NOT EXISTS retention_offers(id TEXT PRIMARY KEY, actor TEXT NOT NULL, user_id INTEGER, tier TEXT NOT NULL,
  listing_id TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
  UNIQUE(actor,tier,listing_id));
+CREATE TABLE IF NOT EXISTS retention_windows(id TEXT PRIMARY KEY, cycle INTEGER NOT NULL, started_at INTEGER NOT NULL,
+ expires_at INTEGER NOT NULL, next_at INTEGER NOT NULL, tiers TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS retention_identities(actor TEXT PRIMARY KEY, window_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS assisted_delivery(order_id TEXT PRIMARY KEY, brief_at INTEGER, deadline INTEGER,
  refund_requested_at INTEGER, callback_window TEXT, representative TEXT);
 CREATE TABLE IF NOT EXISTS assisted_events(id INTEGER PRIMARY KEY,order_id TEXT NOT NULL,kind TEXT NOT NULL,
@@ -30,6 +35,8 @@ def init(c):
     for name,typ in [('policy_version','TEXT'),('product_total','INTEGER'),('credit_order_id','TEXT'),('offer_id','TEXT'),('pricing_version','TEXT')]:
         if name not in cols:c.execute(f'ALTER TABLE payments ADD COLUMN {name} {typ}')
     if 'original_brief' not in {r[1] for r in c.execute('PRAGMA table_info(assisted_delivery)')}:c.execute('ALTER TABLE assisted_delivery ADD COLUMN original_brief TEXT')
+    now=int(time.time())
+    c.execute("UPDATE retention_offers SET expires_at=? WHERE actor NOT LIKE 'v4:%' AND expires_at>?",(now,now))
     c.commit()
 
 
@@ -59,7 +66,67 @@ def _has(c,uid,kind,now,lid=''):
     return bool(uid and c.execute("SELECT 1 FROM entitlements WHERE user_id=? AND expires_at>? AND (kind='all' OR (?='one' AND listing_id=?))",(uid,now,kind,lid)).fetchone())
 
 
-def catalog(c,uid,actors,lid,now,on):
+def _names(uid,actors):
+    return list(dict.fromkeys([*actors,*(['user:'+str(uid)] if uid else [])]))
+
+
+def _linked_window(c,names):
+    if not names:return None
+    marks=','.join('?' for _ in names)
+    rows=c.execute(f'SELECT DISTINCT w.* FROM retention_windows w JOIN retention_identities i ON i.window_id=w.id WHERE i.actor IN ({marks})',names).fetchall()
+    if not rows:return None
+    # Linking an account/browser cannot replace an older window with a fresh clock.
+    winner=dict(min(rows,key=lambda r:(-r['cycle'],r['started_at'],r['id'])))
+    ids=[r['id'] for r in rows];tiers=sorted({t for r in rows for t in json.loads(r['tiers'])})
+    if tiers!=json.loads(winner['tiers']):
+        winner['tiers']=json.dumps(tiers);c.execute('UPDATE retention_windows SET tiers=? WHERE id=?',(winner['tiers'],winner['id']))
+    if len(ids)>1:
+        c.execute('UPDATE retention_identities SET window_id=? WHERE window_id IN ('+','.join('?' for _ in ids)+')',(winner['id'],*ids))
+    for name in names:
+        c.execute('INSERT INTO retention_identities VALUES(?,?) ON CONFLICT(actor) DO UPDATE SET window_id=excluded.window_id WHERE window_id!=excluded.window_id',(name,winner['id']))
+    return winner
+
+
+def merge_identities(c,keep,other):
+    _linked_window(c,['user:'+str(keep),'user:'+str(other)])
+
+
+def _window(c,uid,actors,now,start=False,renew=True):
+    names=_names(uid,actors);w=_linked_window(c,names)
+    if not w and renew:
+        marks=','.join('?' for _ in actors) or 'NULL'
+        old=c.execute(f'SELECT DISTINCT tier FROM retention_offers WHERE user_id=? OR actor IN ({marks})',(uid or -1,*actors)).fetchall()
+        if start or old:
+            # Owner explicitly reset all old unpaid quotes. Existing payment records are untouched.
+            tiers=sorted({'month',*('concierge' for r in old if r['tier']=='concierge')})
+            w=dict(id=secrets.token_urlsafe(18),cycle=0,started_at=now,expires_at=now+OFFER_SECONDS,next_at=now+OFFER_SECONDS+COOLDOWNS[0],tiers=json.dumps(tiers))
+            c.execute('INSERT INTO retention_windows VALUES(:id,:cycle,:started_at,:expires_at,:next_at,:tiers)',w)
+            for name in names:c.execute('INSERT INTO retention_identities VALUES(?,?)',(name,w['id']))
+    elif w and renew and now>=w['next_at']:
+        w.update(cycle=w['cycle']+1,started_at=now,expires_at=now+OFFER_SECONDS)
+        w['next_at']=w['expires_at']+COOLDOWNS[w['cycle']%2]
+        c.execute('UPDATE retention_windows SET cycle=:cycle,started_at=:started_at,expires_at=:expires_at,next_at=:next_at WHERE id=:id',w)
+    return w
+
+
+def offer_state(c,uid,actors,now):
+    w=_linked_window(c,_names(uid,actors))
+    if not w:return None
+    single_used=uid and c.execute("SELECT 1 FROM payments WHERE user_id=? AND status='paid' AND plan='one_x'",(uid,)).fetchone()
+    return {'cycle_key':'v4:'+w['id']+':'+str(w['cycle']),'cycle':w['cycle'],'active':now<w['expires_at'],
+            'started_at':w['started_at'],'expires_at':w['expires_at'],'next_eligible_at':w['next_at'],'window_seconds':OFFER_SECONDS,
+            'single_total':OFFER_TOTAL['one'] if now<w['expires_at'] and not single_used else BASE['one']}
+
+
+def catalog(c,uid,actors,lid,now,on,renew=True):
+    w=_window(c,uid,actors,now,renew=renew)
+    active=bool(w and now<w['expires_at'])
+    if active:
+        namespace='v4:'+w['id']+':'+str(w['cycle'])
+        for tier in ['one',*json.loads(w['tiers'])]:
+            if tier=='one' and not lid:continue
+            scope=lid if tier=='one' else ''
+            c.execute('INSERT OR IGNORE INTO retention_offers VALUES(?,?,?,?,?,?,?,?)',(secrets.token_urlsafe(18),namespace,uid,tier,scope,'cycle',w['started_at'],w['expires_at']))
     quotes={};has_all=_has(c,uid,'all',now)
     has_service=bool(uid and c.execute("SELECT 1 FROM concierge WHERE user_id=? AND status NOT IN ('completed','refunded','cancelled')",(uid,)).fetchone())
     for tier in BASE:
@@ -74,8 +141,8 @@ def catalog(c,uid,actors,lid,now,on):
             amount=total-credit_amount
             if amount<=0:return
             quotes[plan]={'plan':plan,'tier':tier,'label':LABEL[tier],'amount':amount,'total':total,'credit':credit_amount,
-                          'credit_order_id':credit_id,'offer_id':offer['id'] if offer else None,'expires_at':offer['expires_at'] if offer else None,
-                          'offer_window_seconds':offer['expires_at']-offer['created_at'] if offer else None,
+                          'credit_order_id':credit_id,'offer_id':offer['id'] if offer else None,'expires_at':min(offer['expires_at'],w['expires_at']) if offer else None,
+                          'offer_window_seconds':OFFER_SECONDS if offer else None,
                           'days':30 if tier=='one' else 90,'guarantee':GUARANTEE if tier=='concierge' else None,
                           'policy_version':POLICY,'pricing_version':VERSION}
         make(plan,target)
@@ -83,31 +150,20 @@ def catalog(c,uid,actors,lid,now,on):
         if uid:
             used=c.execute("SELECT 1 FROM payments WHERE user_id=? AND status='paid' AND plan IN (?,?)",(uid,{'one':'one_x','month':'month_x','concierge':'concierge_x'}[tier],'up_concierge_x' if tier=='concierge' else '__none__')).fetchone()
             if used:continue
-        placeholders=','.join('?' for _ in actors)
-        offer=c.execute(f"SELECT * FROM retention_offers WHERE (user_id=? OR actor IN ({placeholders})) AND tier=? AND listing_id=? AND expires_at>? ORDER BY created_at LIMIT 1",(uid or -1,*actors,tier,scope,now)).fetchone()
-        if offer and FLOOR[tier]<target:
+        offer=c.execute('SELECT * FROM retention_offers WHERE actor=? AND tier=? AND listing_id=? AND expires_at>?',(namespace,tier,scope,now)).fetchone() if active else None
+        if offer and OFFER_TOTAL[tier]<target:
             discounted='up_concierge_x' if tier=='concierge' and cr else {'one':'one_x','month':'month_x','concierge':'concierge_x'}[tier]
-            make(discounted,FLOOR[tier],offer)
+            make(discounted,OFFER_TOTAL[tier],offer)
     return quotes
 
 
 def grant_offers(c,uid,actor,actors,lid,now,reason,on,tier="month"):
     if reason not in ('price','dismiss','checkout','return'):raise ValueError('Choose a valid offer moment.')
-    bind_actor(c,uid,actors)
-    current=catalog(c,uid,actors,lid,now,on)
     if tier not in ('month','concierge'):raise ValueError('Choose All Access or Concierge.')
-    tiers={tier} if any(q['tier']==tier for q in current.values()) else set()
-    placeholders=','.join('?' for _ in actors)
-    prior=c.execute(f'SELECT MIN(created_at) started, MIN(expires_at) deadline FROM retention_offers WHERE user_id=? OR actor IN ({placeholders})',(uid or -1,*actors)).fetchone()
-    # One shared lifetime window, across tiers/listings/login. Preserve deadlines already promised by older releases.
-    started=prior['started'] if prior['started'] is not None else now
-    deadline=prior['deadline'] if prior['deadline'] is not None else now+OFFER_SECONDS
-    if deadline<=now:return current
-    for tier in tiers:
-        scope=lid if tier=='one' else ''
-        exists=c.execute(f'SELECT 1 FROM retention_offers WHERE (user_id=? OR actor IN ({placeholders})) AND tier=? AND listing_id=?',(uid or -1,*actors,tier,scope)).fetchone()
-        if not exists:
-            c.execute('INSERT OR IGNORE INTO retention_offers VALUES(?,?,?,?,?,?,?,?)',(secrets.token_urlsafe(18),actor,uid,tier,scope,reason,started,deadline))
+    bind_actor(c,uid,actors)
+    w=_window(c,uid,actors,now,start=True)
+    if w and now<w['expires_at'] and tier=='concierge' and on:
+        tiers=sorted({*json.loads(w['tiers']),tier});c.execute('UPDATE retention_windows SET tiers=? WHERE id=?',(json.dumps(tiers),w['id']))
     return catalog(c,uid,actors,lid,now,on)
 
 
@@ -119,7 +175,7 @@ def bind_actor(c,uid,actors):
 
 def order_quote(c,uid,actors,lid,plan,now,on,expected,offer_id,version):
     if version!=VERSION:raise ValueError('Plans have been updated. Reload contact options to see the current price and terms.')
-    q=catalog(c,uid,actors,lid,now,on).get(plan)
+    q=catalog(c,uid,actors,lid,now,on,renew=False).get(plan)
     if not q:raise ValueError('That offer has ended or you already have access. Please refresh your options.')
     if q['amount']!=expected or (q['offer_id'] or '')!=(offer_id or ''):raise ValueError('Your price has changed or the offer ended. Review the current price before paying.')
     if q['total']<FLOOR[q['tier']]:raise ValueError('This offer is below the allowed price.')

@@ -36,8 +36,8 @@ class RetentionTests(unittest.TestCase):
         self.user(2);self.client.cookies.delete('hf_d')
         with closing(api.db()) as c:
             with self.assertRaises(ValueError):retention.order_quote(c,2,['unrelated'],'b','month_x',int(time.time()),True,q['amount'],q['offer_id'],retention.VERSION)
-    def test_expired_window_never_restarts(self):
-        self.user();self.retain();self.sql('UPDATE retention_offers SET expires_at=?',(int(time.time())-1,));self.retain();self.assertNotIn('month_x',self.cat())
+    def test_expired_cycle_does_not_restart_before_cooldown(self):
+        self.user();self.retain();self.sql('UPDATE retention_windows SET expires_at=?,next_at=?',(int(time.time())-1,int(time.time())+3600));self.retain();self.assertNotIn('month_x',self.cat())
     def test_discounted_single_upgrade_total_is_499(self):
         self.user();self.paid();q=self.cat()['up_all'];self.assertEqual((q['amount'],q['total'],q['credit']),(25000,49900,24900))
     def test_regular_single_upgrade_total_is_699(self):
@@ -154,16 +154,16 @@ class RetentionTests(unittest.TestCase):
         self.user();self.order();self.assertFalse(self.client.get('/api/me').json()['has_paid'])
         self.sql("UPDATE payments SET status='refunded'");self.assertTrue(self.client.get('/api/me').json()['has_paid'])
 
-    def test_offer_is_one_shared_ten_minute_window_across_listings_and_tiers(self):
+    def test_offer_is_one_shared_three_minute_window_across_listings_and_tiers(self):
         self.user();first=self.retain(lid='a').json();expiry=first['quotes']['month_x']['expires_at']
-        self.assertEqual(expiry-first['server_time'],600)
-        with patch.object(api.time,'time',return_value=first['server_time']+300):
+        self.assertEqual(expiry-first['server_time'],180)
+        with patch.object(api.time,'time',return_value=first['server_time']+90):
             again=self.retain(lid='b',tier='concierge').json()['quotes']
         for q in again.values():
-            if q['offer_id']:self.assertEqual(q['expires_at'],expiry);self.assertEqual(q['offer_window_seconds'],600)
+            if q['offer_id']:self.assertEqual(q['expires_at'],expiry);self.assertEqual(q['offer_window_seconds'],180)
     def test_expired_window_cannot_be_recreated_for_another_listing_or_browser(self):
         self.user();first=self.retain(lid='a').json();self.client.cookies.delete('hf_d')
-        with patch.object(api.time,'time',return_value=first['server_time']+601):
+        with patch.object(api.time,'time',return_value=first['server_time']+181):
             q=self.retain(lid='b').json()['quotes'];self.assertFalse(any(x['offer_id'] for x in q.values()))
     def test_anonymous_window_binds_to_account_before_browser_cookie_is_cleared(self):
         first=self.retain(lid='a').json()['quotes']['month_x'];self.user();self.cat('a');self.client.cookies.delete('hf_d')
@@ -171,17 +171,29 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(self.cat('b')['month_x']['expires_at'],first['expires_at'])
     def test_expired_quote_cannot_create_an_order_at_the_discounted_price(self):
         self.user();first=self.retain().json();q=first['quotes']['month_x']
-        with patch.object(api.time,'time',return_value=first['server_time']+601):
+        with patch.object(api.time,'time',return_value=first['server_time']+181):
             r=self.client.post('/api/pay/order',json={'plan':q['plan'],'listing_id':'b','expected_amount':q['amount'],'offer_id':q['offer_id'],'pricing_version':q['pricing_version']})
         self.assertEqual(r.status_code,409);self.assertFalse(Provider.calls);self.assertEqual(self.cat()['month']['amount'],69900)
-    def test_previously_promised_offer_deadline_is_preserved(self):
-        self.user();first=self.retain(lid='a').json();end=first['server_time']+86400
-        self.sql('UPDATE retention_offers SET expires_at=?',(end,));q=self.retain(lid='b',tier='concierge').json()['quotes']
-        self.assertEqual(q['concierge_x']['expires_at'],end);self.assertEqual(q['concierge_x']['offer_window_seconds'],86400)
+    def test_old_twenty_four_hour_quotes_reset_to_a_new_three_minute_window(self):
+        self.user();now=int(time.time());self.sql('INSERT INTO retention_offers VALUES(?,?,?,?,?,?,?,?)',('old-offer','old-device',1,'concierge','','checkout',now-100,now+86400))
+        e=self.client.get('/api/offers',params={'listing_id':'b'}).json();q=e['quotes']
+        self.assertEqual(q['concierge_x']['expires_at']-e['server_time'],180)
+        self.assertEqual(q['concierge_x']['offer_window_seconds'],180);self.assertNotEqual(q['concierge_x']['offer_id'],'old-offer')
+        self.assertEqual(q['one_x']['amount'],47900);self.assertEqual(q['month_x']['amount'],49900)
+        old=q['concierge_x']['expires_at'];self.assertEqual(self.cat()['concierge_x']['expires_at'],old)
+    def test_quote_cannot_exceed_the_window_even_if_an_old_row_has_a_long_deadline(self):
+        self.user();e=self.retain().json();expiry=e['quotes']['month_x']['expires_at'];self.sql('UPDATE retention_offers SET expires_at=?',(e['server_time']+86400,))
+        q=self.cat()['month_x'];self.assertEqual(q['expires_at'],expiry);self.assertEqual(q['offer_window_seconds'],180)
+    def test_rollout_expires_legacy_quotes_without_changing_payment_records(self):
+        self.user();self.order();now=int(time.time());self.sql('INSERT INTO retention_offers VALUES(?,?,?,?,?,?,?,?)',('legacy','old-device',1,'month','','dismiss',now-60,now+86400))
+        before=self.sql('SELECT * FROM payments')
+        with closing(api.db()) as c:retention.init(c)
+        self.assertLessEqual(self.sql("SELECT expires_at FROM retention_offers WHERE id='legacy'")[0]['expires_at'],now+1)
+        self.assertEqual(self.sql('SELECT * FROM payments'),before)
 
     def test_quote_is_rechecked_when_pending_payment_lookup_crosses_deadline(self):
         self.user();first=self.retain().json();q=first['quotes']['month_x'];self.order();Provider.calls=[]
-        clock=[first['server_time']+599]
+        clock=[first['server_time']+179]
         async def delayed_status(*args):clock[0]+=2;return {'status':'unpaid'}
         with patch.object(api.time,'time',side_effect=lambda:clock[0]),patch.object(api,'pay_status',delayed_status):
             r=self.client.post('/api/pay/order',json={'plan':q['plan'],'listing_id':'b','expected_amount':q['amount'],'offer_id':q['offer_id'],'pricing_version':q['pricing_version']})
@@ -190,8 +202,8 @@ class RetentionTests(unittest.TestCase):
     def test_default_offer_only_grants_all_access(self):
         self.user();q=self.retain('dismiss').json()['quotes']
         self.assertEqual([v['tier'] for v in q.values() if v['offer_id']],['month'])
-        self.assertEqual([r['tier'] for r in self.sql('SELECT * FROM retention_offers')],['month'])
-        self.assertNotIn('one_x',self.cat())
+        self.assertEqual({r['tier'] for r in self.sql('SELECT * FROM retention_offers')},{'one','month'})
+        self.assertEqual(self.cat()['one_x']['amount'],47900)
     def test_secondary_concierge_offer_requires_an_existing_offer_and_keeps_deadline(self):
         self.user();self.assertEqual(self.retain(tier='concierge').status_code,400)
         first=self.retain().json()['quotes']['month_x']
@@ -202,13 +214,78 @@ class RetentionTests(unittest.TestCase):
         self.user();self.order(plan='concierge')
         q=self.retain('checkout','a','order-fixture').json()
         self.assertEqual(q['offer_tier'],'concierge');self.assertIn('concierge_x',q['quotes']);self.assertNotIn('month_x',q['quotes']);self.assertNotIn('one_x',q['quotes'])
-    def test_issued_single_offer_is_honoured_but_never_promoted_or_renewed(self):
-        self.user();self.retain();row=self.sql('SELECT * FROM retention_offers')[0]
-        self.sql('INSERT INTO retention_offers VALUES(?,?,?,?,?,?,?,?)',('legacy-single',row['actor'],1,'one','b','dismiss',row['created_at'],row['expires_at']))
-        self.assertEqual(self.cat()['one_x']['amount'],24900);self.assertNotIn('one_x',self.retain().json()['quotes'])
+    def test_single_is_479_only_inside_the_discovered_window(self):
+        self.user();self.assertNotIn('one_x',self.cat());e=self.retain().json();q=self.cat()
+        self.assertEqual((q['one_x']['amount'],q['month_x']['amount']),(47900,49900))
+        self.assertNotIn('one_x',e['quotes'])
+        with patch.object(api.time,'time',return_value=e['server_time']+181):
+            self.assertNotIn('one_x',self.cat());self.assertEqual(self.cat()['one']['amount'],49900)
 
     def test_main_picker_exit_still_defaults_to_all_access_with_an_old_unpaid_concierge_order(self):
         self.user();self.order(plan='concierge');e=self.retain('dismiss').json()
         self.assertEqual(e['offer_tier'],'month');self.assertIn('month_x',e['quotes']);self.assertNotIn('concierge_x',e['quotes'])
+
+
+    def test_legacy_checkout_can_finish_after_quote_reset_at_its_agreed_amount(self):
+        self.user();self.order(plan='month');self.sql("UPDATE payments SET amount=49900,pricing_version='retention-2026-11-v3',offer_id='legacy'")
+        with closing(api.db()) as c:retention.init(c)
+        Provider.payment={'id':'captured-legacy','order_id':'order-fixture','amount':49900,'currency':'INR','status':'captured'}
+        result=self.client.get('/api/pay/status/order-fixture').json();self.assertTrue(result['ok'])
+        self.assertEqual(self.sql('SELECT amount FROM payments')[0]['amount'],49900);self.assertEqual(self.sql('SELECT COUNT(*) n FROM entitlements')[0]['n'],1)
+
+    def test_cooldowns_alternate_hour_day_hour_day_and_start_on_return(self):
+        self.user();e=self.retain().json();now=e['server_time'];expiry=e['quotes']['month_x']['expires_at'];previous=e['quotes']['month_x']['offer_id']
+        for cycle,delay in enumerate((3600,86400,3600,86400)):
+            ready=expiry+delay
+            with patch.object(api.time,'time',return_value=ready-1):
+                self.assertFalse(any(q['offer_id'] for q in self.cat().values()))
+                self.assertFalse(any(q['offer_id'] for q in self.retain().json()['quotes'].values()))
+            with patch.object(api.time,'time',return_value=ready+37):
+                renewed=self.client.get('/api/offers',params={'listing_id':'b'}).json();q=renewed['quotes']['month_x']
+                self.assertEqual(q['expires_at'],ready+37+180);self.assertNotEqual(q['offer_id'],previous)
+                self.assertEqual(renewed['offer_state']['cycle'],cycle+1)
+                self.assertEqual(self.cat()['month_x']['expires_at'],q['expires_at'])
+                self.assertEqual(renewed['quotes']['one_x']['amount'],47900)
+            previous=q['offer_id'];expiry=q['expires_at']
+    def test_renewal_keeps_concierge_discovery_and_cannot_replay_old_quote(self):
+        self.user();e=self.retain().json();self.retain(tier='concierge');q=e['quotes']['month_x'];ready=q['expires_at']+3600
+        with patch.object(api.time,'time',return_value=ready):
+            new=self.cat();self.assertIn('concierge_x',new);self.assertEqual(new['concierge_x']['expires_at'],new['month_x']['expires_at'])
+            response=self.client.post('/api/pay/order',json={'plan':q['plan'],'listing_id':'b','expected_amount':q['amount'],'offer_id':q['offer_id'],'pricing_version':q['pricing_version']})
+        self.assertEqual(response.status_code,409);self.assertFalse(Provider.calls)
+    def test_clearing_browser_cookie_does_not_bypass_the_hour_cooldown(self):
+        self.user();e=self.retain().json();self.client.cookies.delete('hf_d')
+        with patch.object(api.time,'time',return_value=e['server_time']+181):
+            self.assertNotIn('month_x',self.cat())
+        with patch.object(api.time,'time',return_value=e['server_time']+180+3600):
+            q=self.cat();self.assertEqual(q['month_x']['expires_at'],e['server_time']+180+3600+180)
+    def test_read_only_background_catalog_cannot_restart_a_cycle(self):
+        self.user();e=self.retain().json();later=e['server_time']+180+3600
+        with closing(api.db()) as c:
+            q=retention.catalog(c,1,['user:1'],'b',later,True,renew=False);self.assertNotIn('month_x',q)
+            self.assertEqual(c.execute('SELECT cycle FROM retention_windows').fetchone()['cycle'],0)
+    def test_discovery_does_not_start_for_a_new_visitor_on_the_pricing_page(self):
+        self.assertFalse(any(q['offer_id'] for q in self.cat().values()));self.assertEqual(self.sql('SELECT * FROM retention_windows'),[])
+    def test_public_single_price_matches_actual_existing_buyer_eligibility(self):
+        self.user();self.paid();self.retain();e=self.client.get('/api/offers',params={'listing_id':'b'}).json()
+        self.assertEqual(e['offer_state']['single_total'],e['quotes']['one']['total']);self.assertNotIn('one_x',e['quotes'])
+    def test_simultaneous_returns_share_one_new_cycle(self):
+        import concurrent.futures
+        from fastapi.testclient import TestClient
+        self.user();e=self.retain().json();later=e['server_time']+180+3600
+        def visit(_):
+            with TestClient(api.app,base_url='https://testserver') as client:
+                client.cookies.set('hf_s','session-1');return client.get('/api/offers',params={'listing_id':'b'}).json()['quotes']['month_x']
+        with patch.object(api.time,'time',return_value=later),concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:quotes=list(pool.map(visit,range(4)))
+        self.assertEqual(len({q['offer_id'] for q in quotes}),1);self.assertEqual({q['expires_at'] for q in quotes},{later+180})
+        self.assertEqual(self.sql('SELECT cycle FROM retention_windows')[0]['cycle'],1)
+    def test_linking_two_offer_identities_keeps_the_more_advanced_cooldown(self):
+        with closing(api.db()) as c:
+            retention.grant_offers(c,None,'a',['a'],'a',1000,'dismiss',True);retention.grant_offers(c,None,'b',['b'],'b',1100,'dismiss',True)
+            retention.catalog(c,None,['a'],'a',4780,True) # first repeat, then a full-day cooldown
+            a=retention.offer_state(c,None,['a'],4780)
+            retention.catalog(c,1,['b'],'b',4800,True);retention.catalog(c,1,['a'],'a',4801,True)
+            joined=retention.offer_state(c,1,['b'],4801);self.assertEqual(joined['cycle_key'],a['cycle_key']);self.assertEqual(joined['expires_at'],a['expires_at'])
+            self.assertEqual(joined['next_eligible_at'],a['expires_at']+86400)
 
 if __name__=='__main__':unittest.main()

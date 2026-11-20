@@ -356,7 +356,7 @@ def grant(c, uid, plan, lid, order_id):
 
 def offers_for(uid, lid=None):
     # Compatibility for older callers; monetary quotes always come from /api/offers.
-    with closing(db()) as c: q=retention.catalog(c,uid,['user:'+str(uid)],lid or '',int(time.time()),E('CONCIERGE_ON')=='1')
+    with closing(db()) as c: q=retention.catalog(c,uid,['user:'+str(uid)],lid or '',int(time.time()),E('CONCIERGE_ON')=='1',renew=False)
     return {p:p in q for p in PLANS}
 
 def quote_actor(req,response):
@@ -368,11 +368,13 @@ def quote_actor(req,response):
 def offers(req: Request,response:Response,listing_id: str = ''):
     response.headers['Cache-Control']='no-store'
     u=user(req);actor=quote_actor(req,response)
-    now=int(time.time())
     with closing(db()) as c:
-        retention.bind_actor(c,u['id'] if u else None,[actor]);c.commit()
+        c.execute('BEGIN IMMEDIATE')
+        now=int(time.time())
+        retention.bind_actor(c,u['id'] if u else None,[actor])
         q=retention.catalog(c,u['id'] if u else None,[actor],listing_id,now,E('CONCIERGE_ON')=='1')
-    return dict({p:p in q for p in PLANS},quotes=q,pricing_version=retention.VERSION,server_time=now)
+        state=retention.offer_state(c,u['id'] if u else None,[actor],now);c.commit()
+    return dict({p:p in q for p in PLANS},quotes=q,offer_state=state,pricing_version=retention.VERSION,server_time=now)
 
 @app.post('/api/offers/retain')
 async def retain(req:Request,response:Response):
@@ -404,10 +406,11 @@ async def retain(req:Request,response:Response):
             q=retention.grant_offers(c,uid,actor,[actor],lid,now,reason,E('CONCIERGE_ON')=='1',focus)
             concierge_available=any(x['tier']=='concierge' for x in q.values())
             month_available=any(x['tier']=='month' for x in q.values())
+            state=retention.offer_state(c,uid,[actor],now)
             q={p:x for p,x in q.items() if not x['offer_id'] or x['tier']==focus};c.commit()
     except ValueError as ex:raise HTTPException(400,str(ex))
     ph('retention_offer_eligible',uid or actor,{'reason':reason,'tiers':list({x['tier'] for x in q.values() if x['offer_id']})})
-    return {'quotes':q,'offer_tier':focus,'concierge_available':concierge_available,'month_available':month_available,'pricing_version':retention.VERSION,'server_time':int(time.time())}
+    return {'quotes':q,'offer_state':state,'offer_tier':focus,'concierge_available':concierge_available,'month_available':month_available,'pricing_version':retention.VERSION,'server_time':int(time.time())}
 
 @app.post('/api/pay/order')
 async def pay_order(req: Request):

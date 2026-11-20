@@ -39,6 +39,8 @@ def merge_users(c, keep, other):
     c.execute('DELETE FROM contact_outcomes WHERE user_id=?', (other,))
     for table in ('sessions', 'payments', 'entitlements', 'alerts', 'reports', 'concierge', 'survey', 'rescue_mail', 'followup_mail', 'free_unlocks', 'contact_attempts', 'retention_offers'):
         c.execute(f'UPDATE {table} SET user_id=? WHERE user_id=?', (keep, other))
+    import retention
+    retention.merge_identities(c,keep,other)
     # Release the source row's UNIQUE identities only after all dependent rows have moved.
     c.execute('DELETE FROM users WHERE id=?', (other,))
     c.execute('UPDATE users SET phone=?,google_sub=?,email=?,name=?,phone_verified=?,google_verified=?,src=? WHERE id=?',

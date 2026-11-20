@@ -164,3 +164,7 @@ body.hfj-checkout-open .sh-foot,body.hfj-checkout-open [data-hfj-sticky],body.hf
 @keyframes hfj-ticket-twinkle{0%,100%{transform:scale(1)}45%{transform:scale(1.18);fill:#fff5c4}}
 @media(max-width:520px){.hfj-layer--offers:has(.hfj-focused-offer){padding:56px 12px 16px}.hfj-dialog.hfj-focused-offer{border-radius:24px;border:0}.hfj-offer-scroll{padding:72px 18px calc(22px + env(safe-area-inset-bottom,0px));max-height:calc(100dvh - 88px);border-radius:24px}.hfj-offer-photos{max-height:136px}.hfj-deadline.hfj-coupon-row{gap:10px}.hfj-ticket{width:170px;height:73px}.hfj-ticket>div{inset:14px 36px 11px 12px}.hfj-deadline .hfj-ticket strong{font-size:25px}.hfj-coupon-clock{width:84px;padding:9px 7px}.hfj-deadline .hfj-coupon-clock [data-hfj-clock]{font-size:23px}.hfj-offer-footnote{gap:6px}.hfj-focused-offer .hfj-plan-terms{text-align:left}}
 @media(prefers-reduced-motion:reduce){.hfj-ticket,.hfj-ticket-star,.hfj-ticket-shine::after{animation:none!important}.hfj-ticket-shine{display:none}}
+
+/* The discovered price returns in the chooser; Single stays visually quiet. */
+.hfj-deadline.hfj-picker-deadline{display:flex;align-items:center;gap:8px;width:fit-content;background:#fff0cf;border:1px solid #e6c47e;border-radius:9px;margin:7px 0 8px;padding:6px 9px;color:#674716}
+.hfj-picker-deadline small{font-size:10px}.hfj-deadline.hfj-picker-deadline strong{padding:0;margin:0;background:none;color:inherit;font-size:16px;letter-spacing:0}
