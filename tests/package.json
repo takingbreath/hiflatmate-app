@@ -1,6 +1,6 @@
 {
   "name": "hiflatmate-ui-regression",
   "private": true,
-  "scripts": {"test": "node --test journey.test.cjs"},
+  "scripts": {"test": "node --test *.test.cjs"},
   "devDependencies": {"jsdom": "26.1.0"}
 }

@@ -23,11 +23,11 @@ class RetentionTests(unittest.TestCase):
         with closing(api.db()) as c:api.grant(c,1,plan,'a',oid);c.commit()
     def cat(self,lid='b'):
         return self.client.get('/api/offers',params={'listing_id':lid}).json()['quotes']
-    def retain(self,reason='price',lid='b',oid=None):
-        return self.client.post('/api/offers/retain',json={'reason':reason,'listing_id':lid,'order_id':oid})
+    def retain(self,reason='price',lid='b',oid=None,tier=None):
+        return self.client.post('/api/offers/retain',json={'reason':reason,'listing_id':lid,'order_id':oid,'offer_tier':tier})
     def test_all_three_floors_and_fixed_expiry(self):
         self.user();a=self.retain().json()['quotes'];b=self.retain().json()['quotes']
-        for p,t in [('one_x','one'),('month_x','month'),('concierge_x','concierge')]:
+        for p,t in [('month_x','month')]:
             self.assertEqual(a[p]['amount'],retention.FLOOR[t]);self.assertEqual(a[p]['expires_at'],b[p]['expires_at']);self.assertEqual(a[p]['offer_id'],b[p]['offer_id'])
     def test_anonymous_offer_survives_signup_same_browser(self):
         offered=self.retain().json()['quotes']['month_x'];self.user();self.assertEqual(self.cat()['month_x']['offer_id'],offered['offer_id'])
@@ -43,7 +43,7 @@ class RetentionTests(unittest.TestCase):
     def test_regular_single_upgrade_total_is_699(self):
         self.user();self.paid('one',49900);q=self.cat()['up_all'];self.assertEqual((q['amount'],q['total']),(20000,69900))
     def test_assisted_upgrade_uses_actual_699_credit_and_floor(self):
-        self.user();self.paid('month',69900);e=self.retain().json()['quotes'];self.assertEqual(e['up_concierge']['amount'],180000);self.assertEqual((e['up_concierge_x']['amount'],e['up_concierge_x']['total']),(130000,199900))
+        self.user();self.paid('month',69900);self.order(oid='concierge-unpaid',plan='up_concierge');e=self.retain('checkout',oid='concierge-unpaid').json()['quotes'];self.assertEqual(e['up_concierge']['amount'],180000);self.assertEqual((e['up_concierge_x']['amount'],e['up_concierge_x']['total']),(130000,199900))
     def test_legacy_449_upgrade_credit_is_not_invented_as_699(self):
         self.user();self.paid(modern=False);self.paid('up_all',20000,'upgrade',modern=False);q=self.cat()['up_concierge'];self.assertEqual(q['credit'],44900);self.assertEqual(q['amount'],205000)
     def test_credit_is_chain_not_sum_of_multiple_single_purchases(self):
@@ -134,7 +134,7 @@ class RetentionTests(unittest.TestCase):
 
     def test_plan_picker_dismissal_gets_offer_with_unchanged_floors_and_expiry(self):
         self.user();first=self.retain('dismiss').json()['quotes'];again=self.retain('dismiss').json()['quotes']
-        for plan,tier in [('one_x','one'),('month_x','month'),('concierge_x','concierge')]:
+        for plan,tier in [('month_x','month')]:
             self.assertEqual(first[plan]['total'],retention.FLOOR[tier]);self.assertEqual(first[plan]['expires_at'],again[plan]['expires_at'])
     def test_price_or_picker_exit_cannot_offer_while_previous_payment_is_pending(self):
         self.user();self.order();Provider.payment={'id':'provider-created','order_id':'order-fixture','amount':49900,'currency':'INR','status':'created'}
@@ -155,10 +155,10 @@ class RetentionTests(unittest.TestCase):
         self.sql("UPDATE payments SET status='refunded'");self.assertTrue(self.client.get('/api/me').json()['has_paid'])
 
     def test_offer_is_one_shared_ten_minute_window_across_listings_and_tiers(self):
-        self.user();first=self.retain(lid='a').json();expiry=first['quotes']['one_x']['expires_at']
+        self.user();first=self.retain(lid='a').json();expiry=first['quotes']['month_x']['expires_at']
         self.assertEqual(expiry-first['server_time'],600)
         with patch.object(api.time,'time',return_value=first['server_time']+300):
-            again=self.retain(lid='b').json()['quotes']
+            again=self.retain(lid='b',tier='concierge').json()['quotes']
         for q in again.values():
             if q['offer_id']:self.assertEqual(q['expires_at'],expiry);self.assertEqual(q['offer_window_seconds'],600)
     def test_expired_window_cannot_be_recreated_for_another_listing_or_browser(self):
@@ -176,8 +176,8 @@ class RetentionTests(unittest.TestCase):
         self.assertEqual(r.status_code,409);self.assertFalse(Provider.calls);self.assertEqual(self.cat()['month']['amount'],69900)
     def test_previously_promised_offer_deadline_is_preserved(self):
         self.user();first=self.retain(lid='a').json();end=first['server_time']+86400
-        self.sql('UPDATE retention_offers SET expires_at=?',(end,));q=self.retain(lid='b').json()['quotes']
-        self.assertEqual(q['month_x']['expires_at'],end);self.assertEqual(q['one_x']['expires_at'],end);self.assertEqual(q['one_x']['offer_window_seconds'],86400)
+        self.sql('UPDATE retention_offers SET expires_at=?',(end,));q=self.retain(lid='b',tier='concierge').json()['quotes']
+        self.assertEqual(q['concierge_x']['expires_at'],end);self.assertEqual(q['concierge_x']['offer_window_seconds'],86400)
 
     def test_quote_is_rechecked_when_pending_payment_lookup_crosses_deadline(self):
         self.user();first=self.retain().json();q=first['quotes']['month_x'];self.order();Provider.calls=[]
@@ -186,5 +186,29 @@ class RetentionTests(unittest.TestCase):
         with patch.object(api.time,'time',side_effect=lambda:clock[0]),patch.object(api,'pay_status',delayed_status):
             r=self.client.post('/api/pay/order',json={'plan':q['plan'],'listing_id':'b','expected_amount':q['amount'],'offer_id':q['offer_id'],'pricing_version':q['pricing_version']})
         self.assertEqual(r.status_code,409);self.assertFalse(Provider.calls)
+
+    def test_default_offer_only_grants_all_access(self):
+        self.user();q=self.retain('dismiss').json()['quotes']
+        self.assertEqual([v['tier'] for v in q.values() if v['offer_id']],['month'])
+        self.assertEqual([r['tier'] for r in self.sql('SELECT * FROM retention_offers')],['month'])
+        self.assertNotIn('one_x',self.cat())
+    def test_secondary_concierge_offer_requires_an_existing_offer_and_keeps_deadline(self):
+        self.user();self.assertEqual(self.retain(tier='concierge').status_code,400)
+        first=self.retain().json()['quotes']['month_x']
+        q=self.retain(tier='concierge').json()['quotes']
+        self.assertEqual([x['tier'] for x in q.values() if x['offer_id']],['concierge'])
+        self.assertEqual(q['concierge_x']['expires_at'],first['expires_at']);self.assertNotIn('one_x',q)
+    def test_concierge_checkout_exit_gets_only_concierge_discount(self):
+        self.user();self.order(plan='concierge')
+        q=self.retain('checkout','a','order-fixture').json()
+        self.assertEqual(q['offer_tier'],'concierge');self.assertIn('concierge_x',q['quotes']);self.assertNotIn('month_x',q['quotes']);self.assertNotIn('one_x',q['quotes'])
+    def test_issued_single_offer_is_honoured_but_never_promoted_or_renewed(self):
+        self.user();self.retain();row=self.sql('SELECT * FROM retention_offers')[0]
+        self.sql('INSERT INTO retention_offers VALUES(?,?,?,?,?,?,?,?)',('legacy-single',row['actor'],1,'one','b','dismiss',row['created_at'],row['expires_at']))
+        self.assertEqual(self.cat()['one_x']['amount'],24900);self.assertNotIn('one_x',self.retain().json()['quotes'])
+
+    def test_main_picker_exit_still_defaults_to_all_access_with_an_old_unpaid_concierge_order(self):
+        self.user();self.order(plan='concierge');e=self.retain('dismiss').json()
+        self.assertEqual(e['offer_tier'],'month');self.assertIn('month_x',e['quotes']);self.assertNotIn('concierge_x',e['quotes'])
 
 if __name__=='__main__':unittest.main()

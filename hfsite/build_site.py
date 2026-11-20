@@ -439,7 +439,7 @@ def place_page(r):
 <aside class="lock" id="lock" data-n="{len(LIVE)}">
 <h2>{contact_label(r)}</h2>
 <p>Talk to the person who posted this place. No broker in between.</p>{locked_preview(r)}
-<div data-journey-id="{r['id']}" data-journey-title="{esc(h1)}" data-journey-label="{esc(contact_label(r))}"><a class="btn pri" href="/app/?open={r['id']}">See contact options</a></div>
+<div data-journey-id="{r['id']}" data-journey-title="{esc(h1)}" data-journey-photos="{esc(json.dumps(['/p/'+p for p in (r.get('photos') or [])[:3]]))}" data-journey-label="{esc(contact_label(r))}"><a class="btn pri" href="/app/?open={r['id']}">See contact options</a></div>
 <p class="note">Never pay a deposit or token money before you see the place.</p>
 <p class="note" style="margin-top:12px"><button class="linkbtn" data-save="{r['id']}" type="button">Save this place</button> · <button class="linkbtn" data-report="{r['id']}" type="button">Report</button> · <button class="linkbtn" data-claim="{r['id']}" type="button">I posted this: remove it</button></p>
 </aside>

@@ -392,13 +392,22 @@ async def retain(req:Request,response:Response):
     if pending:
         state=await pay_status(pending['order_id'],req)
         if state['status']!='unpaid':return JSONResponse({'detail':'We are checking your earlier payment. Please do not pay again yet.','code':'payment_unresolved','order_id':pending['order_id']},status_code=409)
+    focus=b.get('offer_tier') or ('concierge' if reason in ('checkout','return') and pending and retention.FAMILY.get(pending['plan'])=='concierge' else 'month')
+    if focus not in ('month','concierge'):raise HTTPException(400,'Choose All Access or Concierge.')
     try:
         with closing(db()) as c:
             c.execute('BEGIN IMMEDIATE')
-            q=retention.grant_offers(c,uid,actor,[actor],lid,int(time.time()),reason,E('CONCIERGE_ON')=='1');c.commit()
+            now=int(time.time());current=retention.catalog(c,uid,[actor],lid,now,E('CONCIERGE_ON')=='1')
+            direct_concierge=bool(pending and retention.FAMILY.get(pending['plan'])=='concierge' and reason in ('checkout','return'))
+            prior_offer=any(q['offer_id'] and q['tier'] in ('month','concierge') for q in current.values())
+            if focus=='concierge' and not (direct_concierge or prior_offer):raise ValueError('Open your All Access offer, or review your unfinished Concierge checkout first.')
+            q=retention.grant_offers(c,uid,actor,[actor],lid,now,reason,E('CONCIERGE_ON')=='1',focus)
+            concierge_available=any(x['tier']=='concierge' for x in q.values())
+            month_available=any(x['tier']=='month' for x in q.values())
+            q={p:x for p,x in q.items() if not x['offer_id'] or x['tier']==focus};c.commit()
     except ValueError as ex:raise HTTPException(400,str(ex))
     ph('retention_offer_eligible',uid or actor,{'reason':reason,'tiers':list({x['tier'] for x in q.values() if x['offer_id']})})
-    return {'quotes':q,'pricing_version':retention.VERSION,'server_time':int(time.time())}
+    return {'quotes':q,'offer_tier':focus,'concierge_available':concierge_available,'month_available':month_available,'pricing_version':retention.VERSION,'server_time':int(time.time())}
 
 @app.post('/api/pay/order')
 async def pay_order(req: Request):

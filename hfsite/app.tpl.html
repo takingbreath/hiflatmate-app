@@ -98,6 +98,9 @@ a{color:inherit}
 .media{position:relative;aspect-ratio:4/3;background:var(--lav-2);border-bottom:2px solid var(--edge);overflow:hidden;z-index:1}
 .track{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
 .track::-webkit-scrollbar{display:none}
+.track>.vibe-slide,.track>.nophoto{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;position:relative;margin:0}
+.track>.vibe-slide{background:#151a33}.track>.vibe-slide picture img{object-fit:contain}.vibe-slide figcaption{position:absolute;left:10px;right:10px;bottom:43px;z-index:3;padding:7px 10px;border-radius:10px;background:#151a33e8;color:white;line-height:1.3;pointer-events:none}.vibe-slide figcaption b{display:block;font-size:12px}.vibe-slide figcaption span{display:block;font-size:10px;margin-top:3px}.vibe-slide figcaption a{pointer-events:auto;color:white;text-decoration:underline}
+
 .track img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:start;display:block}
 .track picture{flex:0 0 100%;width:100%;height:100%;scroll-snap-align:start;display:block}.track picture img{width:100%;height:100%;object-fit:cover;display:block}
 .nophoto{height:100%;display:grid;place-items:center;text-align:center;padding:18px;color:var(--muted);font-weight:600;background:var(--lav-2)}
@@ -584,18 +587,22 @@ const activeCount=()=>(S.by!=='any'?1:0)+(S.areas.size?1:0)+(S.max?1:0)+(S.forG!
 const tog=(set,v)=>set.has(v)?set.delete(v):set.add(v);
 
 function media(r,big){
-  if(r.photos.length){
+  const g=!big&&GIFS[r.gif];
+  if(r.photos.length||g){
     const sz=big?'(max-width:700px) 100vw, 560px':'(max-width:600px) 92vw, 320px';
-    const imgs=r.photos.map((p,i)=>{ const b=p.slice(0,-4), set=`/p/${b}-360.webp 360w, /p/${b}.webp 640w, /p/${b}-1280.webp 1280w`, alt=esc((r.captions&&r.captions[i])||'Photo of the home');
-      if(!big&&i>0) return `<picture data-wait><source type="image/webp" data-srcset="${set}" sizes="${sz}"><img data-src="/p/${p}" alt="${alt}" decoding="async" width="640" height="480"></picture>`;
-      return `<picture><source type="image/webp" srcset="${set}" sizes="${sz}"><img src="/p/${p}" alt="${alt}" loading="lazy" decoding="async" width="640" height="480"${!big&&i===0?` data-first="${r.id}"`:''}></picture>`; }).join('');
-    const dots=r.photos.length>1?`<div class="dots">${r.photos.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:'';
-    const count=r.photos.length>1&&big?`<div class="pcount"><span class="pc-i">1</span> / ${r.photos.length}</div>`:'';
-    const arrows=r.photos.length>1?`<button class="arrow l" data-act="slide" data-v="-1" aria-label="Previous photo">${ic('caret-left','s')}</button><button class="arrow r" data-act="slide" data-v="1" aria-label="Next photo">${ic('caret-right','s')}</button>`:'';
-    return `<div class="track">${imgs}</div>${dots}${count}${arrows}`;
+    const slides=r.photos.map((p,i)=>{const b=p.slice(0,-4),set=`/p/${b}-360.webp 360w, /p/${b}.webp 640w, /p/${b}-1280.webp 1280w`,alt=esc((r.captions&&r.captions[i])||'Photo of the home');
+      if(!big&&i>0)return `<picture data-wait><source type="image/webp" data-srcset="${set}" sizes="${sz}"><img data-src="/p/${p}" alt="${alt}" decoding="async" width="640" height="480"></picture>`;
+      return `<picture><source type="image/webp" srcset="${set}" sizes="${sz}"><img src="/p/${p}" alt="${alt}" loading="lazy" decoding="async" width="640" height="480"${!big&&i===0?` data-first="${r.id}"`:''}></picture>`;});
+    if(g){
+      if(!slides.length)slides.push('<div class="nophoto"><div>No photos shared</div></div>');
+      slides.splice(1,0,`<figure class="vibe-slide"><picture data-wait><source media="(prefers-reduced-motion: reduce)" data-srcset="https://media.giphy.com/media/${esc(g.id)}/480w_s.jpg"><img data-src="https://media.giphy.com/media/${esc(g.id)}/giphy.webp" alt="Vibe check: ${esc(g.line)}" decoding="async" width="640" height="480"></picture><figcaption><b>Vibe check · ${esc(g.line)}</b><span>${esc(g.src)} · <a href="https://giphy.com/gifs/${esc(g.id)}" target="_blank" rel="noopener">via GIPHY</a></span></figcaption></figure>`);
+    }
+    const n=slides.length,dots=n>1?`<div class="dots">${slides.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:'',count=n>1&&big?`<div class="pcount"><span class="pc-i">1</span> / ${n}</div>`:'',arrows=n>1?`<button class="arrow l" data-act="slide" data-v="-1" aria-label="Previous photo">${ic('caret-left','s')}</button><button class="arrow r" data-act="slide" data-v="1" aria-label="Next photo">${ic('caret-right','s')}</button>`:'';
+    return `<div class="track">${slides.join('')}</div>${dots}${count}${arrows}`;
   }
   return `<div class="nophoto"><div><b>${esc(r.bhk||KIND_S[r.kind])}</b>No photos in the post</div></div>`;
 }
+window.hfListingPreview=id=>{const r=DATA.find(x=>x.id===id);return r?{id,title:title(r)+' · '+place(r),photos:(r.photos||[]).slice(0,3).map(p=>'/p/'+p)}:null;};
 const sticker=r=>r.vtag?`<span class="sticker"><em>${esc(r.vemoji||'')}</em>${esc(r.vtag)}</span>`:'';
 const money=n=>n>=100000?'₹'+(Math.round(n/10000)/10)+'L':kfmt(n);
 function moneyLine(r){ const p=[]; if(r.depositAmt) p.push('Deposit '+money(r.depositAmt)); else if(S.max||S.dep) p.push('Deposit not given'); if(r.maint) p.push('Maintenance '+money(r.maint)); else if(r.maint===0) p.push('Maintenance included'); return p.length?`<div class="money">${p.join(' · ')}</div>`:''; }

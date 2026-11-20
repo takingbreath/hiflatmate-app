@@ -1,7 +1,7 @@
 """Server-priced retention offers and auditable Concierge delivery. No provider calls or automatic refunds."""
 import json, secrets, time
 
-VERSION = 'retention-2026-11-v2'
+VERSION = 'retention-2026-11-v3'
 OFFER_SECONDS = 10 * 60
 POLICY = 'assisted-2026-11-v1'
 BASE = {'one':49900, 'month':69900, 'concierge':249900}
@@ -91,11 +91,12 @@ def catalog(c,uid,actors,lid,now,on):
     return quotes
 
 
-def grant_offers(c,uid,actor,actors,lid,now,reason,on):
+def grant_offers(c,uid,actor,actors,lid,now,reason,on,tier="month"):
     if reason not in ('price','dismiss','checkout','return'):raise ValueError('Choose a valid offer moment.')
     bind_actor(c,uid,actors)
     current=catalog(c,uid,actors,lid,now,on)
-    tiers={q['tier'] for q in current.values()}
+    if tier not in ('month','concierge'):raise ValueError('Choose All Access or Concierge.')
+    tiers={tier} if any(q['tier']==tier for q in current.values()) else set()
     placeholders=','.join('?' for _ in actors)
     prior=c.execute(f'SELECT MIN(created_at) started, MIN(expires_at) deadline FROM retention_offers WHERE user_id=? OR actor IN ({placeholders})',(uid or -1,*actors)).fetchone()
     # One shared lifetime window, across tiers/listings/login. Preserve deadlines already promised by older releases.
