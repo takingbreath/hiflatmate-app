@@ -56,7 +56,7 @@ Meet them in the flat, in daylight if you can. Tell a friend where you are going
 - How do you handle late nights and deliveries?
 - Is the deposit paid to the owner or to the person leaving?
 
-Only 8 of 323 live posts were tagged "guests OK" by our reader, so most posts do not state guest rules. Agree on them before you move in, not after.
+Only 8 of 323 live posts were marked "guests OK", so most posts do not state guest rules. Agree on them before you move in, not after.
 
 ## How do I read a "women only" or "female flatmate wanted" post?
 
@@ -109,7 +109,7 @@ For online harassment or money lost to a scam, you can also file a complaint at 
 
 ## What does HiFlatmate do, and not do, for women's safety?
 
-HiFlatmate shows posts that say they are for women on the [female flatmate page](https://hiflatmate.com/bangalore/female/). It leaves out most posts that look like broker posts. It does not verify identities, does not visit flats and does not check that a flat is safe. An AI model reads each post and can make mistakes, including about who a room is for. Browsing is free; the contact link costs ₹499 for one place or ₹699 for all places for 3 months, and it takes you to the original post. Do every check in this guide yourself.
+HiFlatmate shows posts that say they are for women on the [female flatmate page](https://hiflatmate.com/bangalore/female/). It leaves out most posts that look like broker posts. It does not verify identities, does not visit flats and does not check that a flat is safe. Details can be wrong, including who a room is for, so check them with the poster before you pay any deposit. Browsing is free; the poster's contact costs ₹499 for one place or ₹699 for every place for 3 months, including new places added each day, and you then talk to the poster directly. Do every check in this guide yourself.
 
 ## How we got these numbers
 

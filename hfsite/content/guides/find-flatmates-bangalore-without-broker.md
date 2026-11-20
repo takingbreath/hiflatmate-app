@@ -19,7 +19,7 @@ sources:
   - https://support.google.com/websearch/answer/1325808?hl=en
 ---
 
-You find flatmates in Bangalore without a broker by going where people who already live in a flat post their spare room: Facebook "Flat and Flatmates" groups, WhatsApp and office groups, Reddit, and flatmate listing sites. Search near your office first, visit the flat, meet the people you will live with, and pay nothing until you have seen the room.
+You find flatmates in Bangalore without a broker by going where people who already live in a flat post their spare room: HiFlatmate, Facebook "Flat and Flatmates" groups, WhatsApp and office groups, Reddit, and other flatmate listing sites. Search near your office first, visit the flat, meet the people you will live with, and pay nothing until you have seen the room.
 
 Many of these posts come from a person who is leaving a shared flat or from the flatmates who stay on. They want someone who fits in, not a commission. In our live data, only 3 of 323 posts mentioned a brokerage amount (19 Nov 2026).
 
@@ -27,12 +27,12 @@ Many of these posts come from a person who is leaving a shared flat or from the 
 
 Flatmate posts are spread across many places. No single place has all of them, so check three or four.
 
+- **HiFlatmate.** One search for Bangalore rooms and flats, with filters by area, rent, gender and office distance. New places come in every day, and posts that look like broker posts are left out. Browsing is free. To see a poster's contact you pay ₹499 for one place (30 days) or ₹699 for every place for 3 months, including new places added each day ([pricing](https://hiflatmate.com/pricing/)).
 - **Facebook groups.** Search Facebook for "Flat and Flatmates Bangalore". Several groups use this name, and some are for one area, such as Koramangala or HSR Layout. Join the groups for the areas near your office and sort by new posts.
 - **WhatsApp groups.** Many apartment societies and areas have flat and flatmate WhatsApp groups. You usually get in through a friend or a colleague who lives there. Ask around in your first week.
 - **Reddit.** Google lists Bangalore rental subreddits such as r/BangaloreFlatsRental and r/bangalorerentals. Read the rules of each one before you post. Reddit's search also finds threads where people compare areas and rents.
 - **Office and alumni groups.** Your company Slack or Teams channel, your college alumni group and your batch WhatsApp group are often the best leads. You already share something with the person posting, and it is easy to ask a mutual contact about them.
 - **Flatmate apps and listing sites.** These include NoBroker, Flatmate.in and FindMyRoom. Each one works differently and some charge for contact details or plans. Read their current pricing page before you pay.
-- **HiFlatmate.** We collect public flatmate posts in Bangalore and posts made on HiFlatmate, and put them in one place you can filter by area, rent and gender. Browsing is free. To see the contact link you pay ₹499 for one place (30 days) or ₹699 for all places for 3 months ([pricing](https://hiflatmate.com/pricing/)). The contact link takes you to the original post, which you could also find yourself if you search the groups.
 
 Be careful with Telegram "rent house" groups. In January 2026, Bengaluru police told Deccan Herald that cyber criminals use Telegram groups to post fake rental listings and then ask for booking and processing fees ([Deccan Herald, 2 Jan 2026](https://www.deccanherald.com/india/karnataka/bengaluru/house-hunters-in-bengaluru-trapped-in-new-telegram-rental-fraud-3849007)).
 
@@ -148,12 +148,12 @@ Real flatmates do not charge for a visit and do not need a fee to show you the f
 
 ## How we got these numbers
 
-All own numbers come from HiFlatmate's live data on 19 Nov 2026. That set has 323 places in Bangalore (213 rooms in shared flats, 109 whole flats, 1 PG), posted between 20 Oct and 19 Nov 2026. Posts that were filled, deleted or reposted were left out. Most posts come from public online posts; an AI model reads each post and pulls out rent, deposit and costs, and it can make mistakes. We use medians, so one very expensive or cheap room does not move the figure much. HiFlatmate does not verify posters or visit flats.
+All own numbers come from HiFlatmate's live data on 19 Nov 2026. That set has 323 places in Bangalore (213 rooms in shared flats, 109 whole flats, 1 PG), posted between 20 Oct and 19 Nov 2026. Posts that were filled, deleted or reposted were left out. Rent, deposit and costs come from what each post states, and some details can be wrong. We use medians, so one very expensive or cheap room does not move the figure much. HiFlatmate does not verify posters or visit flats.
 
 ## Quick answers
 
 **Can I find a flatmate in Bangalore without paying a broker?**
-Yes. Most flatmate rooms are posted by the people who live in the flat, in Facebook groups, WhatsApp groups, Reddit and listing sites, with no brokerage.
+Yes. Most flatmate rooms are posted by the people who live in the flat, with no brokerage. Look on HiFlatmate, in Facebook groups and WhatsApp groups, on Reddit and on other listing sites.
 
 **What is the typical rent for a room in a shared flat in Bangalore?**
 A median of ₹19,500 a month, from 203 room posts on HiFlatmate dated 20 Oct to 19 Nov 2026. Most rooms were between ₹16,000 and ₹23,500.

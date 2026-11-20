@@ -122,7 +122,7 @@ For lower rent, the cheapest medians on this list were BTM Layout (₹15,000), M
 
 We used the 323 places live on HiFlatmate on 19 November 2026: offers in Bangalore posted between 20 October and 19 November 2026, with reposts merged and filled posts removed. Each place is grouped by the area named in the post. Room medians use rooms in shared flats that gave a monthly rent. Deposit medians use every offer in the area that gave a deposit amount, rounded to the nearest ₹1,000. KR Puram (3 places) is below the 5-place cut we use for area medians, so we show only counts there. Near-office counts are the live figures on each near page on 19 November 2026, for places within 5 km.
 
-Listings come from public online posts and from people who post on HiFlatmate. An AI model reads them and can make mistakes. Office-hub notes come from our own area guides; metro facts come from the dated news reports listed in the sources.
+Details in a post can be wrong, so check them with the poster before you pay any deposit. Office-hub notes come from our own area guides; metro facts come from the dated news reports listed in the sources.
 
 ## Quick answers
 

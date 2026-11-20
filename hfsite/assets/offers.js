@@ -60,9 +60,10 @@
     bump: function (plan, n) {
       if (plan !== 'one' && plan !== 'one_x') return Promise.resolve(plan);
       var to = plan === 'one' ? 'month' : 'month_x', a = PRICE[plan], b = PRICE[to];
-      return ask({ title: 'All ' + n + ' places for ₹' + (b - a) + ' more?',
-        body: '<p>This place: ₹' + a + ' for 30 days.</p><p><b>All ' + n + ' places: ₹' + b + ' for 3 months.</b> New places that come in during these 3 months open for you too.</p>',
-        yes: 'Yes, all places for ₹' + b, no: 'No, just this place for ₹' + a })
+      return ask({ title: 'Every place for ₹' + (b - a) + ' more?',
+        body: '<p>This place only: ₹' + a + ' for 30 days.</p><p><b>Every place: ₹' + b + ' for 3 months.</b> That is the ' + n + ' places open today and every new one that comes in during the 3 months.</p>' +
+          '<p>Good rooms go fast. If this one is already taken, you can call the next one at once.</p>',
+        yes: 'Yes, every place for ₹' + b, no: 'No, just this place for ₹' + a })
         .then(function (ok) { T('offer_bump', { from_plan: plan, to_plan: ok ? to : plan, accepted: ok }); return ok ? to : plan; });
     },
     // the payment window closed without a payment: this place for ₹249 (24 hours, once)
@@ -85,9 +86,9 @@
       eligible().then(function (e) {
         if (!e.up_all) return;
         T('offer_view', { offer: 'up_all' });
-        return ask({ title: 'Add all ' + n + ' places for ₹200',
-          body: '<p>You have this place now. For ₹200 more, you get every place for 3 months, and every new one that comes in.</p><p>This price holds for 24 hours.</p>',
-          yes: 'Yes, add all places for ₹200', no: 'No, thanks' })
+        return ask({ title: 'Add every place for ₹200',
+          body: '<p>You have this place now. For ₹200 more, you get every place for 3 months: the ' + n + ' open today and every new one that comes in.</p><p>If this place is taken or does not fit, you can call the next one at once. This price holds for 24 hours.</p>',
+          yes: 'Yes, add every place for ₹200', no: 'No, thanks' })
           .then(function (ok) { T('offer_upgrade', { accepted: ok }); if (ok) pay('up_all'); });
       });
     },

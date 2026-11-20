@@ -114,13 +114,13 @@ Also report the post in the group or on the site where you found it, so others d
 
 ## Does HiFlatmate check for scams?
 
-Partly, and it is important to be clear about what we do not do. HiFlatmate collects public online posts and posts made on our site. An AI model reads each post, and posts that look like broker posts are left out. That filter is not perfect: on 19 Nov 2026, 3 of 323 live posts still mentioned a brokerage amount.
+Partly, and it is important to be clear about what we do not do. Posts that look like broker posts are left out. That filter is not perfect: on 19 Nov 2026, 3 of 323 live posts still mentioned a brokerage amount.
 
-HiFlatmate does not verify identities and does not visit flats. The contact link we show is the original post, so every check in this guide still applies. You can report any post with the Report button or at support@hiflatmate.com; reports are reviewed within 2 working days. If a contact link does not work or a listing is clearly fake, you can ask for a refund within 7 days ([refund policy](https://hiflatmate.com/refund/)). See [how HiFlatmate works](https://hiflatmate.com/how-it-works/) and our [safety rules](https://hiflatmate.com/safety/).
+HiFlatmate does not verify identities and does not visit flats. You talk to the poster directly, so every check in this guide still applies. You can report any post with the Report button or at support@hiflatmate.com; reports are reviewed within 2 working days. If the poster's contact does not work or a listing is clearly fake, you can ask for a refund within 7 days ([refund policy](https://hiflatmate.com/refund/)). See [how HiFlatmate works](https://hiflatmate.com/how-it-works/) and our [safety rules](https://hiflatmate.com/safety/).
 
 ## How we got these numbers
 
-The scam cases above come from the news reports linked in each section, with their dates. We do not have figures for how common each scam is. The one HiFlatmate number (3 of 323 live posts mentioning a brokerage amount) comes from our live data on 19 Nov 2026: 323 places in Bangalore posted 20 Oct to 19 Nov 2026, read by an AI model that can make mistakes.
+The scam cases above come from the news reports linked in each section, with their dates. We do not have figures for how common each scam is. The one HiFlatmate number (3 of 323 live posts mentioning a brokerage amount) comes from our live data on 19 Nov 2026: 323 places in Bangalore posted 20 Oct to 19 Nov 2026.
 
 ## Quick answers
 

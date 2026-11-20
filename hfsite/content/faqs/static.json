@@ -6,12 +6,12 @@
       {
         "id": "pricing-what-get",
         "q": "What do I get when I unlock a place?",
-        "a": "You get the contact link (the original post), the full post text and the exact location when the post gives one. You then talk to the poster directly."
+        "a": "You get the poster's contact (phone or WhatsApp when the poster shared one, or a way to message them), the full post text and the exact location when the poster gave one. You then talk to the poster directly."
       },
       {
         "id": "pricing-which-plan",
         "q": "Which plan should I choose?",
-        "a": "Pay ₹499 if you already know the one place you want to contact; it unlocks that place for 30 days. Pay ₹699 if you want to contact several places; it unlocks all places in the city for 3 months."
+        "a": "Pay ₹499 if you already know the one place you want to contact; it unlocks that place for 30 days. Pay ₹699 if you want to contact several places; it unlocks every place in the city for 3 months, including new places added each day."
       },
       {
         "id": "pricing-renew",
@@ -26,7 +26,7 @@
       {
         "id": "pricing-refund",
         "q": "Can I get a refund?",
-        "a": "You get a full refund if you did not get access, if you paid twice, or if within 7 days the contact link does not work or the listing was clearly fake. You can also cancel within 24 hours if you have not opened any unlocked contact link.",
+        "a": "You get a full refund if you did not get access, if you paid twice, or if within 7 days the poster's contact does not work or the listing was clearly fake. You can also cancel within 24 hours if you have not opened any unlocked contact.",
         "link": {
           "href": "/refund/",
           "text": "Refund and cancellation policy"

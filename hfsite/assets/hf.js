@@ -171,7 +171,7 @@
         (d.maps || []).forEach((u, i) => b.push(`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">📍 Exact location${d.maps.length > 1 ? ' ' + (i + 1) : ''}</a>`));
         (d.forms || []).forEach(u => b.push(`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener">📝 Poster’s form</a>`));
         (d.links || []).forEach(u => b.push(`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener nofollow">🔗 ${esc(host(u))}</a>`));
-        out.innerHTML = `<p>✅ Unlocked. Message the person who posted it.</p>${people}${b.length ? `<div class="contacts">${b.join('')}</div>` : ''}<p><a class="btn pri" data-contact="${esc(id)}" href="${esc(d.link)}" target="_blank" rel="noopener nofollow">${esc(ph.length ? 'Open the original post' : (main.dataset.contact || 'Contact the poster'))}</a></p>${d.society ? `<p><b>Society:</b> ${esc(d.society)}</p>` : ''}${d.text ? `<h3>Full post</h3><div class="posttext">${md(d.text)}</div>` : ''}`;
+        out.innerHTML = `<p>✅ Unlocked. Message the person who posted it.</p>${people}${b.length ? `<div class="contacts">${b.join('')}</div>` : ''}<p><a class="btn pri" data-contact="${esc(id)}" href="${esc(d.link)}" target="_blank" rel="noopener nofollow">${esc(ph.length ? 'Open the full post' : (main.dataset.contact || 'Contact the poster'))}</a></p>${d.society ? `<p><b>Society:</b> ${esc(d.society)}</p>` : ''}${d.text ? `<h3>Full post</h3><div class="posttext">${md(d.text)}</div>` : ''}`;
         out.innerHTML += `<p class="note"><button class="linkbtn" data-taken type="button">Already taken? Tell us</button></p>`;
         out.hidden = false;
         $('[data-taken]', out).addEventListener('click', async e => {

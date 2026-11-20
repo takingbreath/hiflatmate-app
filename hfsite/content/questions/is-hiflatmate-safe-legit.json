@@ -6,18 +6,18 @@
   "title": "Is HiFlatmate Legit and Safe to Use?",
   "h1": "Is HiFlatmate legit and safe to use?",
   "description": "Who runs HiFlatmate, what is free, what you pay for, when you get a refund, and what HiFlatmate does not check, so you know what to check yourself.",
-  "answer": "HiFlatmate is a service of Peereve Technologies Private Limited. Browsing all {n} live places is free, and you pay only to unlock a poster's contact: ₹499 for one place for 30 days or ₹699 for all places for 3 months. We do not verify identities or visit flats, so check every place yourself before you pay anyone.",
+  "answer": "HiFlatmate is a service of Peereve Technologies Private Limited. Browsing all {n} live places is free, and you pay only to unlock a poster's contact: ₹499 for one place for 30 days or ₹699 for every place for 3 months, including new places added each day. We do not verify identities or visit flats, so check every place yourself before you pay anyone.",
   "needs": {
     "n": 50
   },
   "sections": [
     {
       "h2": "What is free and what you pay for",
-      "md": "Free, with no login: photos, rent, area, move-in date and a summary of every place, plus search and filters.\n\nPaid: the contact link (the original post), the full post text and the exact location when the post gives one. ₹499 unlocks one place for 30 days; ₹699 unlocks all places for 3 months. Both are one-time payments that never renew, and prices include taxes. Payments go through Razorpay, and HiFlatmate does not store card details. We are not a broker and take no brokerage."
+      "md": "Free, with no login: photos, rent, area, move-in date and a summary of every place, plus search and filters.\n\nPaid: the poster's contact (phone or WhatsApp when the poster shared one, or a way to message them), the full post text and the exact location when the poster gave one. ₹499 unlocks one place for 30 days; ₹699 unlocks every place for 3 months, including new places added each day. Both are one-time payments that never renew, and prices include taxes. Payments go through Razorpay, and HiFlatmate does not store card details. We are not a broker and take no brokerage."
     },
     {
-      "h2": "Where the places come from",
-      "md": "From public online posts and from people who post on HiFlatmate. Every place was posted in the last 30 days. We leave out posts that look like broker posts and remove phone numbers from the text. An AI model helps us read the posts, and it can make mistakes."
+      "h2": "Who posts the places",
+      "md": "Owners, tenants and flatmates. Every place was posted in the last 30 days. We leave out posts that look like broker posts and keep phone numbers behind the unlock. Details can be wrong, so check them with the poster before you pay any deposit."
     },
     {
       "h2": "What we do not do",
@@ -25,7 +25,7 @@
     },
     {
       "h2": "When you get a refund",
-      "md": "You get a full refund if:\n\n- you paid but did not get access;\n- you paid twice for the same thing;\n- within 7 days of unlocking, the contact link does not work or the listing is clearly fake;\n- you cancel within 24 hours of paying and have not opened any unlocked contact link.\n\nWrite to support@hiflatmate.com with your order ID. Refunds reach the original payment method in 5 to 7 working days."
+      "md": "You get a full refund if:\n\n- you paid but did not get access;\n- you paid twice for the same thing;\n- within 7 days of unlocking, the poster's contact does not work or the listing is clearly fake;\n- you cancel within 24 hours of paying and have not opened any unlocked contact.\n\nWrite to support@hiflatmate.com with your order ID. Refunds reach the original payment method in 5 to 7 working days."
     }
   ],
   "listing": {

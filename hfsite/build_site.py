@@ -56,7 +56,8 @@ def alert_box(app_q, where):
     Logged out: login, then the app opens the alert sheet. Logged in: hf.js points the link straight at the alert sheet."""
     app = '/app/?' + app_q + '&alert=1'
     return (f'<section class="sec alertbox"><h2>Get new places {esc(where)} by email</h2><p class="prose">We email you once a day when a new place is posted here. It is free, and you can stop it with one click.</p>'
-            f'<a class="btn pri" href="/login/?next={qs(app)}" data-alert="{esc(app)}">🔔 Email me new places</a></section>')
+            f'<a class="btn pri" href="/login/?next={qs(app)}" data-alert="{esc(app)}">🔔 Email me new places</a>'
+            '<p class="note" style="margin-top:12px">Moving soon and no time to call around? With <a href="/pricing/#find">We find it for you</a> (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours.</p></section>')
 def kfmt(n): return ('₹%gk' % round(n / 1000, 1)).replace('.0k', 'k') if n else ''
 def ic(name, cls=''): return ICONS.get(name, '').replace('<svg ', f'<svg class="i {cls}" width="18" height="18" aria-hidden="true" ', 1)
 def posted(r):
@@ -116,7 +117,8 @@ def url_of(r):
     a = AREA.get(r.get('loc'))
     return f"/bangalore/{a}/r/{r['id']}-{slug_of(r)}/" if a else f"/bangalore/r/{r['id']}-{slug_of(r)}/"
 for r in LIVE + GONE: r['_url'] = url_of(r) if r.get('loc') in AREA or not r.get('loc') else f"/bangalore/{slug(r['loc'])}/r/{r['id']}-{slug_of(r)}/"
-HEAT = sorted((r.get('cc', 0) or 0) + (r.get('rc', 0) or 0) for r in LIVE)
+NEW7 = sum(1 for r in LIVE if (NOW - posted(r)).total_seconds() < 7 * 86400)   # sales copy (20 Nov): the pass sells "new places every day", not a fixed count
+HEAT =sorted((r.get('cc', 0) or 0) + (r.get('rc', 0) or 0) for r in LIVE)
 HOT = max(5, HEAT[int(len(HEAT) * .85)] if HEAT else 5)
 BY_AREA = defaultdict(list)
 for r in LIVE:
@@ -430,12 +432,14 @@ def place_page(r):
 </div>
 <aside class="lock" id="lock" data-n="{len(LIVE)}">
 <h2>🔒 {contact_label(r)}</h2>
-<p>Unlock to see these details. Then message the person who posted it.</p>{locked_preview(r)}
-<div class="plans"><button class="plan best" data-pay="month" type="button"><em>Best value</em><b>₹699</b><span>All {len(LIVE)} places for 3 months</span></button>
+<p>Unlock it and talk to the poster directly. No broker in between.</p>{locked_preview(r)}
+<div class="plans"><button class="plan best" data-pay="month" type="button"><em>Best value</em><b>₹699</b><span>Every place for 3 months, new ones included</span></button>
 <button class="plan" data-pay="one" type="button"><b>₹499</b><span>Only this place, 30 days</span></button>
 <button class="plan conc" data-pay="concierge" type="button" hidden><b>₹2,499</b><span>We find it for you: a shortlist of free places in 48 hours, plus all places</span></button></div>
-{f'<p class="note anchor">Brokers in Bangalore often charge one month’s rent: {money(r["rent"])} for this place. HiFlatmate charges ₹699 for all {len(LIVE)} places, for 3 months.</p>' if r.get('rent') else ''}
-<p class="note">One-time payment, taxes included, no auto-renewal. <a href="/refund/">Refund policy</a>. Never pay a deposit or token money before you see the place.</p>
+<p class="note stock">{len(LIVE)} places open now · {NEW7} new in the last 7 days. With the pass, every new place opens for you too.</p>
+{f'<p class="note anchor">Brokers in Bangalore often charge one month’s rent: {money(r["rent"])} for this place. HiFlatmate charges ₹699 for every place, for 3 months.</p>' if r.get('rent') else ''}
+<p class="note">✅ The contact does not work, or the post is fake? You get a full refund within 7 days.</p>
+<p class="note">One-time payment by UPI or card, taxes included, no auto-renewal. The contact opens within a minute. <a href="/refund/">Refund policy</a>. Never pay a deposit or token money before you see the place.</p>
 <p class="note">Questions before you pay? <a href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>Chat with us on WhatsApp</a></p>
 <div id="unlocked" hidden></div>
 <p class="note" style="margin-top:12px"><button class="linkbtn" data-save="{r['id']}" type="button">Save this place</button> · <button class="linkbtn" data-report="{r['id']}" type="button">Report</button> · <button class="linkbtn" data-claim="{r['id']}" type="button">I posted this: remove it</button></p>
@@ -716,7 +720,7 @@ landing = f'''{head('Flats and Flatmates in Bangalore: Rooms, PGs, No Brokerage 
 <div class="endart" aria-hidden="true">{end_art}</div>
 <div class="endbody"><h2 id="h-end">Your next room is one search away.</h2>
 <ol class="steps"><li><span>1</span>Search by office, college or area</li><li><span>2</span>Compare photos, rent and metro</li><li><span>3</span>Unlock and message the poster</li></ol>
-<p class="free"><b>Searching is free.</b> The poster's contact unlocks from ₹499.</p>
+<p class="free"><b>Searching is free.</b> The poster's contact unlocks from ₹499. No time to call around? <a href="/pricing/#find">We find it for you</a>.</p>
 <a class="btn pri lg" href="#top" data-focus-search>Search {len(LIVE)} places {ARROW}</a></div>
 </div></section>
 </main>
@@ -732,8 +736,9 @@ def simple(path, h1, title, desc, inner):
 simple('/how-it-works/', 'How HiFlatmate works', 'How HiFlatmate works | HiFlatmate', 'Search rooms and flatmates in Bangalore for free. See photos, rent and move-in date. Unlock the contact from ₹499.',
        '''<p><b>1. Search for free.</b> Type your office, college or area. You see every matching place with photos, rent, deposit, move-in date, who lives there and the nearest metro. No login needed.</p>
 <p><b>2. Shortlist.</b> Log in with your phone or Google to save places and get an email when a new place matches.</p>
-<p><b>3. Unlock and message.</b> Pay ₹499 for one place for 30 days, or ₹699 for all places for 3 months. You get the poster's contact and the full post. You talk to the person directly. We charge no brokerage and take nothing from the rent.</p>
-<p>Listings may come from third-party sources. Private contact details are available through the app.</p>
+<p><b>3. Unlock and message.</b> Pay ₹499 for one place for 30 days, or ₹699 for every place for 3 months, including the new ones that come in. You get the poster's contact and the full post. You talk to the person directly. We charge no brokerage and take nothing from the rent.</p>
+<p><b>New places every day.</b> Owners, tenants and flatmates post new places every day. We show each one in the same format: rent, deposit, move-in date, area, photos and who lives there. Posts that look like broker posts are left out, and a place leaves the site 30 days after it was posted.</p>
+<p><b>Too busy to call?</b> With "We find it for you" (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours. <a href="/pricing/#find">See how it works</a>.</p>
 <p><b>Is this your post?</b> Open it and choose "I posted this: remove it". We remove it within 2 working days.</p>''')
 simple('/safety/', 'Safety when you look for a room', 'Safety tips for finding flatmates in Bangalore | HiFlatmate', 'How to avoid rent and token-money scams when you look for a room or flatmates in Bangalore.',
        '''<p>Most people who post a room are real flatmates. A few are not. These rules keep you safe.</p>

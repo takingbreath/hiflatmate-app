@@ -142,13 +142,13 @@ A shared spreadsheet works too. What matters is that everyone can see the same n
 
 ## Where can I compare room rents?
 
-Before you agree a split, check what similar rooms cost nearby. You can browse [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/), [rooms under ₹15,000](https://hiflatmate.com/bangalore/under-15000/) or an area like [Whitefield](https://hiflatmate.com/bangalore/whitefield/) on HiFlatmate. Browsing is free; the contact link costs ₹499 for one place or ₹699 for all places for 3 months. Listings come from public posts read by an AI model, which can make mistakes, and we do not visit flats.
+Before you agree a split, check what similar rooms cost nearby. You can browse [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/), [rooms under ₹15,000](https://hiflatmate.com/bangalore/under-15000/) or an area like [Whitefield](https://hiflatmate.com/bangalore/whitefield/) on HiFlatmate. Browsing is free; a poster's contact costs ₹499 for one place or ₹699 for every place for 3 months, including new places added each day. Details can be wrong, so check them with the poster before you pay any deposit. We do not visit flats.
 
 ## How we got these numbers
 
 All own numbers come from places listed on HiFlatmate in Bangalore. The live set is 323 places (rooms in shared flats, whole flats and one PG) posted between 20 October and 19 November 2026, with reposts folded together and filled or deleted posts removed. We computed the figures on 19 November 2026.
 
-Room rents use the 203 rooms in shared flats that state a rent. The attached and common bath medians use rooms where the post states the bath type. Bill medians use only posts that state a non-zero amount; most of those amounts are each person's share. An AI model reads the posts and can make mistakes. The worked example uses made-up round numbers, not a real flat.
+Room rents use the 203 rooms in shared flats that state a rent. The attached and common bath medians use rooms where the post states the bath type. Bill medians use only posts that state a non-zero amount; most of those amounts are each person's share. Some details in posts can be wrong. The worked example uses made-up round numbers, not a real flat.
 
 ## Quick answers
 

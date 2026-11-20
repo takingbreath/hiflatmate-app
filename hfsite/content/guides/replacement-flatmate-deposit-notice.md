@@ -124,13 +124,13 @@ Pay a deposit share or setup cost only after you have seen the flat and met the 
 
 ## Where do replacement rooms get posted?
 
-In WhatsApp groups, Facebook groups, Reddit and on listing sites. HiFlatmate collects public posts and posts made on HiFlatmate for Bangalore, and an AI model reads them, so details can be wrong. We do not verify identities or visit flats. Browsing [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/) is free; seeing the contact link costs ₹499 for one place or ₹699 for all places for 3 months ([how it works](https://hiflatmate.com/how-it-works/)).
+On HiFlatmate, in WhatsApp groups and Facebook groups, on Reddit and on other listing sites. HiFlatmate gives you one search for Bangalore, with filters by area, rent, gender and office distance, and new places every day. Details can be wrong, so check them with the poster before you pay any deposit. We do not verify identities or visit flats. Browsing [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/) is free; seeing the poster's contact costs ₹499 for one place or ₹699 for every place for 3 months, including new places added each day ([how it works](https://hiflatmate.com/how-it-works/)).
 
 ## How we got these numbers
 
 All own numbers come from places listed on HiFlatmate in Bangalore. The live set is 323 places posted between 20 October and 19 November 2026, with reposts folded together and filled or deleted posts removed. We computed the figures on 19 November 2026.
 
-Word counts ("replacement", notice periods) come from searching the post text and the fields our AI reader extracted. Deposit figures use only the 187 rooms that state both rent and deposit. Setup cost figures use the 96 posts that give a non-zero amount; the "half a month" figure is the median of setup cost divided by that room's monthly rent. Our AI reader can make mistakes, so treat small counts as rough.
+Word counts ("replacement", notice periods) come from searching the post text and the listing details. Deposit figures use only the 187 rooms that state both rent and deposit. Setup cost figures use the 96 posts that give a non-zero amount; the "half a month" figure is the median of setup cost divided by that room's monthly rent. Details in a post can be wrong, so treat small counts as rough.
 
 ## Quick answers
 

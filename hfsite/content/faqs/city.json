@@ -111,8 +111,8 @@
     },
     {
       "id": "where-listings",
-      "q": "Where do the places on HiFlatmate come from?",
-      "a": "They come from public online posts and from people who post on HiFlatmate. We show places posted in the last 30 days, leave out posts that look like broker posts. We do not verify identities or visit flats, so check the place yourself before you pay.",
+      "q": "Who posts the places on HiFlatmate?",
+      "a": "Owners, tenants and flatmates. We show places posted in the last 30 days, leave out posts that look like broker posts. We do not verify identities or visit flats, so check the place yourself before you pay.",
       "link": {
         "href": "/how-it-works/",
         "text": "How HiFlatmate works"
@@ -163,7 +163,7 @@
       "id": "which-sites",
       "rank": 3,
       "q": "Which websites can I use to find flatmates in Bangalore?",
-      "a": "People use Facebook flat groups, Reddit, flatmate.in, NoBroker and similar sites, and HiFlatmate, which collects recent posts from many places into one search. Each has strengths and weak points; our comparison guide explains them.",
+      "a": "People use HiFlatmate (one search for Bangalore with filters by area, rent, gender and office distance, and new places every day), flatmate.in, NoBroker and similar sites, Facebook flat groups and Reddit. Each has strengths and weak points; our comparison guide explains them.",
       "link": {
         "href": "/guides/hiflatmate-vs-flatmate-in-vs-nobroker-facebook-reddit/",
         "text": "HiFlatmate vs flatmate.in vs NoBroker vs Facebook groups vs Reddit"

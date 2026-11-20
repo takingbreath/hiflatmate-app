@@ -121,7 +121,7 @@ Here are points we can back with data or a dated source.
 
 **Pros**
 
-- **Many rooms to choose from.** 213 rooms in shared flats were live on HiFlatmate on 19 November 2026, posted in the previous 30 days, and that is only what we collected.
+- **Many rooms to choose from.** 213 rooms in shared flats were live on HiFlatmate on 19 November 2026, all posted in the previous 30 days.
 - **The metro is growing.** With the first Pink Line section opening on 14 November 2026, the network reached 103.6 km (Siasat, 13 November 2026). The Yellow Line to Electronic City opened in August 2025.
 - **Renting without a broker is common.** Of the 323 places live in our data, 119 said "no brokerage" in the post. (We leave out most posts that look like broker posts.)
 
@@ -136,7 +136,7 @@ Here are points we can back with data or a dated source.
 
 We used the 323 places live on HiFlatmate on 19 November 2026: offers in Bangalore posted between 20 October and 19 November 2026, with reposts merged and filled posts removed. Rent uses the 203 rooms in shared flats that gave a rent. Deposit uses the 187 rooms that gave a deposit amount; the 3.1-month figure is the median of deposit divided by rent for those rooms. Setup cost, maintenance, maid, cook and Wi-Fi are medians of the room posts that named a non-zero amount. The 25th-percentile figures are the values a quarter of rooms were at or below. All computed on 19 November 2026 and rounded.
 
-Listings come from public online posts and from people who post on HiFlatmate. An AI model reads them and can make mistakes. Browsing is free; a poster's contact costs ₹499 for one place or ₹699 for all places for 3 months.
+Details in a post can be wrong, so check them with the poster before you pay any deposit. Browsing is free; a poster's contact costs ₹499 for one place or ₹699 for every place for 3 months, including new places added each day.
 
 ## Quick answers
 

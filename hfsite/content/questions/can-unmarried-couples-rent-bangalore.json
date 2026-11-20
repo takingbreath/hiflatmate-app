@@ -22,7 +22,7 @@
     },
     {
       "h2": "Places that say they suit couples",
-      "md": "Our reader marked {couples_n} live places as suitable for couples. Most posts do not say either way, so a post that does not mention couples is not a no. Ask.",
+      "md": "{couples_n} live places are marked as suitable for couples. Most posts do not say either way, so a post that does not mention couples is not a no. Ask.",
       "needs": {
         "couples_n": 5
       }

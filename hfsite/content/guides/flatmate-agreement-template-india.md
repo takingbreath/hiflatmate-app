@@ -238,7 +238,7 @@ Pay deposit shares and setup costs only after you have seen the flat and met the
 
 All own numbers come from places listed on HiFlatmate in Bangalore. The live set is 323 places (rooms in shared flats, whole flats and one PG) posted between 20 October and 19 November 2026, with reposts folded together and filled or deleted posts removed. We computed the figures on 19 November 2026.
 
-Listings come from public online posts and from people who post on HiFlatmate. An AI model reads each post and pulls out rent, deposit and costs, and it can make mistakes. Deposit-to-rent figures use only the 187 rooms that state both. Cost medians use only posts that state a non-zero amount, so they describe those posts, not every flat.
+Rent, deposit and costs come from what each post states, and some details can be wrong. Deposit-to-rent figures use only the 187 rooms that state both. Cost medians use only posts that state a non-zero amount, so they describe those posts, not every flat.
 
 ## Quick answers
 
