@@ -678,7 +678,7 @@ function update(){
     ?`<h1>${n} ${n===1?'place':'places'}</h1><span class="sub">${S.savedOnly?'you saved':'posted in the last '+SPAN+' days in '+S.city}</span>${S.near&&!S.savedOnly?bestAreas():''}${S.widened?`<p class="widened">No places within ${S.widened} km of ${esc(S.near.name)}, so we show the nearest places, up to ${S.radius} km away.</p>`:''}<div class="ctl"><select class="sort" id="sort" aria-label="Sort">${[['best','Best match'],...(S.near?[['near','Nearest to '+S.near.name]]:[]),['hot','Most interest'],['new','Newest'],['soon','Move-in soonest'],['rent','Lowest rent']].map(([v,t])=>`<option value="${v}" ${S.sort===v?'selected':''}>${t}</option>`).join('')}</select><button class="btn alertb" data-act="alert" title="Get an email when a new place matches your filters">${ic('bell-simple','s')}<span class="t-wide">Email me new places</span><span class="t-narrow">Alerts</span></button><div class="vseg" role="group" aria-label="View"><button data-act="view" data-v="cards" aria-pressed="${S.view==='cards'}" aria-label="Cards">${ic('squares-four')}</button><button data-act="view" data-v="list" aria-pressed="${S.view==='list'}" aria-label="List">${ic('list-bullets')}</button></div></div>`
     :`<h1>${n} people looking for a place</h1><span class="sub">Useful when you have a room to fill</span>`;
   const res=document.getElementById('r-results');
-  if(!n) res.innerHTML=`<div class="empty"><b>No place matches all of that</b>Try a later move-in date or a higher budget, or search by office or area.<br><br><button class="btn" data-act="clear">Show all places</button></div>`;
+  if(!n) res.innerHTML=`<div class="empty"><b>No place matches all of that</b>Try a later move-in date or a higher budget, or search by office or area.<br><br><button class="btn" data-act="alert">Email me when a match appears</button><br><br><button class="btn" data-act="clear">Show all places</button></div>`;
   else if(S.tab!=='places') res.innerHTML=`<div class="grid">${l.map(seeker).join('')}</div>`;
   else { const sig=JSON.stringify([S.city,S.tab,S.q,S.by,S.noDate,S.max,[...S.areas],S.forG,[...S.kinds],[...S.bhk],[...S.homes],[...S.vibes],[...S.must],S.sort,S.savedOnly,S.view]); if(sig!==lastSig){ S.limit=PAGE; lastSig=sig; }
     const shown=l.slice(0,S.limit), more=l.length>shown.length?`<div class="sentinel" id="sentinel"><button class="btn" data-act="more">Show more places (${l.length-shown.length} left)</button></div>`:'';
@@ -863,11 +863,11 @@ document.addEventListener('click',e=>{
   else if(a==='home') tog(S.homes,v);
   else if(a==='vibe') tog(S.vibes,v);
   else if(a==='must') tog(S.must,v);
-  else if(a==='save'){ if(!ME){ T('login_required',{reason:'save',item_id:v}); toLogin(v); return; } const on=!S.saved.has(v); T('save_place',{item_id:v,on,page:'app'}); tog(S.saved,v); STATS.saves=STATS.saves||{}; STATS.saves[v]=Math.max(0,(STATS.saves[v]||0)+(on?1:-1)); fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v,on})}).catch(()=>{}); }
+  else if(a==='save'){ if(!ME){ T('login_required',{reason:'save',item_id:v}); toLogin(v,'save'); return; } const on=!S.saved.has(v); T('save_place',{item_id:v,on,page:'app'}); tog(S.saved,v); STATS.saves=STATS.saves||{}; STATS.saves[v]=Math.max(0,(STATS.saves[v]||0)+(on?1:-1)); fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v,on})}).catch(()=>{}); }
   else if(a==='pay'){ pay(v,t.dataset.id); return; }
   else if(a==='taken'){ t.disabled=true; T('taken_click',{item_id:t.dataset.id,page:'app'}); (window.hfOffers?hfOffers.taken(t.dataset.id,p=>pay2(p,t.dataset.id)):Promise.resolve(null)).then(j=>toast(j?'Thank you. This helps the next person.':'Could not send. Please try again.')); return; }
-  else if(a==='acct'){ if(!ME){ T('login_required',{reason:'account'}); toLogin(); return; } T('account_opened'); openSheet('acct',acctHTML()); return; }
-  else if(a==='alert'){ if(!ME){ T('login_required',{reason:'alert'}); toLogin(); return; } T('alert_opened'); openSheet('alert',alertHTML()); return; }
+  else if(a==='acct'){ if(!ME){ T('login_required',{reason:'account'}); toLogin('','acct'); return; } T('account_opened'); openSheet('acct',acctHTML()); return; }
+  else if(a==='alert'){ if(!ME){ T('login_required',{reason:'alert'}); toLogin('','alert'); return; } T('alert_opened'); openSheet('alert',alertHTML()); return; }
   else if(a==='alertnarrow'){ closeSheet(); S.panel='where'; window.scrollTo(0,0); }
   else if(a==='alertoff'){ T('alert_deleted'); fetch('/api/alerts/'+v,{method:'DELETE'}).then(loadMe).then(()=>{ if(S.sheet==='acct') sheet.innerHTML=acctHTML(); }); return; }
   else if(a==='logout'){ T('logout'); window.hfReset&&hfReset(); fetch('/api/logout',{method:'POST'}).finally(()=>{ location.href='/'; }); return; }
@@ -911,19 +911,30 @@ document.addEventListener('change',e=>{ if(e.target.id==='sort'){ S.sort=e.targe
 const PLACES=__PLACES__;
 new MutationObserver(()=>avatars()).observe(document.body,{childList:true,subtree:true});
 new MutationObserver(()=>document.body.classList.toggle('sheet-open',!sheet.hidden)).observe(sheet,{attributes:true,attributeFilter:['hidden']});
-const toLogin=id=>{ location.href='/login/?next='+encodeURIComponent(id?'/app/?open='+id:location.pathname+location.search); };
+const searchKeys=['near','radius','dep','ai','city','tab','q','by','noDate','max','forG','sort','view','savedOnly'];
+const setKeys=['areas','kinds','bhk','homes','vibes','must'];
+function persistSearch(){try{const state={at:Date.now(),scroll:window.scrollY};searchKeys.forEach(k=>state[k]=S[k]);setKeys.forEach(k=>state[k]=[...S[k]]);sessionStorage.setItem('hf:search',JSON.stringify(state));}catch(e){}}
+window.hfSearch={persist:persistSearch};
+const toLogin=(id,intent)=>{persistSearch();const u=new URL(location.href);u.searchParams.set('restore','1');if(id)u.searchParams.set('open',id);if(intent)u.searchParams.set(intent,intent==='save'?id:'1');location.href='/login/?next='+encodeURIComponent(u.pathname+u.search);};
+addEventListener('pagehide',persistSearch);
 async function boot(){ await loadMe();
   fetch('/api/stats').then(r=>r.json()).then(j=>{ STATS=j; update(); }).catch(()=>{});
   const P=new URLSearchParams(location.search), K={room:'Room in shared flat',flat:'Whole flat for rent',pg:'PG / co-living'};
+  let restoredSearch=false;
+  if(P.has('restore')||![...P.keys()].some(k=>['area','for','max','kind','now','near','q','open'].includes(k))){try{const v=JSON.parse(sessionStorage.getItem('hf:search')||'null');if(v&&Date.now()-v.at<86400000){searchKeys.forEach(k=>{if(k in v)S[k]=v[k];});setKeys.forEach(k=>{if(Array.isArray(v[k]))S[k]=new Set(v[k]);});restoredSearch=true;T('search_restored',{after_login:P.has('restore')});}}catch(e){}}
+  if(!restoredSearch){
   if(P.get('area')) S.areas.add(P.get('area'));
   if(P.get('for')==='Female'||P.get('for')==='Male') S.forG=P.get('for');
   if(+P.get('max')) S.max=+P.get('max');
   if(K[P.get('kind')]) S.kinds.add(K[P.get('kind')]);
   if(P.get('now')) { S.by='now'; S.noDate=false; }
+  }
   shell(); sizeClass();
-  if(P.get('near')&&P.get('lat')&&P.get('lng')){ S.near={name:P.get('near'),lat:+P.get('lat'),lng:+P.get('lng')}; S.sort='near'; } else if(P.get('near')) await setNear(P.get('near'));
-  const q=P.get('q'); if(q){ document.getElementById('q').value=q; runParse(q); }
+  if(!restoredSearch&&P.get('near')&&P.get('lat')&&P.get('lng')){ S.near={name:P.get('near'),lat:+P.get('lat'),lng:+P.get('lng')}; S.sort='near'; } else if(!restoredSearch&&P.get('near')) await setNear(P.get('near'));
+  const q=P.get('q'); if(q&&!restoredSearch){ document.getElementById('q').value=q; runParse(q); }
   if(P.get('open')){ const b=document.createElement('button'); b.dataset.act='open'; b.dataset.v=P.get('open'); b.hidden=true; document.body.appendChild(b); b.click(); b.remove(); }
+  if(ME&&P.get('save')&&DATA.some(x=>x.id===P.get('save'))&&!S.saved.has(P.get('save'))){const id=P.get('save');try{const r=await fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,on:true})});if(r.ok){S.saved.add(id);toast('Place saved.');T('save_place',{item_id:id,on:true,after_login:true});}}catch(e){toast('Could not save. Please try again.');}}
+  if(P.has('save')||P.has('restore')){const clean=new URL(location.href);clean.searchParams.delete('save');clean.searchParams.delete('restore');history.replaceState(history.state,'',clean.pathname+clean.search);}
   T('app_loaded',{entry_area:P.get('area')||undefined,entry_near:P.get('near')||undefined,entry_q:P.get('q')?P.get('q').slice(0,100):undefined,entry_open:P.get('open')||undefined,results:RES(),widened_from:S.widened||undefined});
   if(P.get('acct')&&ME){ openSheet('acct',acctHTML()); }
   if(P.get('alert')){ if(ME) openSheet('alert',alertHTML()); }

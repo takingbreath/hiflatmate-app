@@ -67,7 +67,7 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
       <button class="pbtn" id="verb" type="submit">Log in</button>
       <p class="small"><button class="linkbtn" type="button" id="resend" disabled>Send a new code</button> · <button class="linkbtn" type="button" id="change">Change number</button></p>
     </form>
-    <p class="msg" id="msg" role="status"></p>
+    <p class="msg" id="msg" role="status"></p><p class="small" id="login-context"></p><p class="small"><a id="browse-back" href="/app/">Continue browsing</a></p>
     <p class="small">Trouble logging in? <a href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>Chat with us on WhatsApp</a></p>
     <p class="small">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>.</p>
   </div>
@@ -79,6 +79,9 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
 <script>
 const params=new URLSearchParams(location.search);
 let next=params.get('next')||'/app/'; if(!next.startsWith('/')||next.startsWith('//')||/[\\|\x00-\x1f]/.test(next)) next='/app/';
+const backUrl=new URL(next,location.origin);['resume','free','brief','service'].forEach(k=>backUrl.searchParams.delete(k));
+document.getElementById('browse-back').href=backUrl.pathname+backUrl.search;
+try{const c=JSON.parse(sessionStorage.getItem('hfj:selection')||'null'),p=JSON.parse(sessionStorage.getItem('hfj:resume')||'null');if(c)document.getElementById('login-context').textContent='Your selection is saved: '+c.title+(p?.selected?' · '+p.selected.label+' ₹'+(p.selected.amount/100).toLocaleString('en-IN')+'. You will review the price before payment.':'. We will bring you back after login.');}catch(e){}
 const $=id=>document.getElementById(id), msg=(t,err)=>{ $('msg').textContent=t||''; $('msg').className='msg'+(err?' err':''); };
 const T=(n,x)=>{ x=Object.assign({next:next.split('?')[0]},x||{}); try{ window.hfTrack?hfTrack(n,x):(window.__hfq=window.__hfq||[]).push([n,x]); }catch(e){} };
 T('login_view',{reason:/open=/.test(next)?'unlock_or_save':'other'});

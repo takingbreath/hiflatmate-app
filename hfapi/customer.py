@@ -32,12 +32,12 @@ def merge_users(c, keep, other):
     for key in ('phone', 'google_sub'):
         if a.get(key) and b.get(key) and a[key] != b[key]:
             raise ValueError('This identity is linked to another account. Please sign in with your original account.')
-    for table, columns in (('saves', 'listing_id,created_at'), ('taken', 'listing_id,at')):
+    for table, columns in (('saves', 'listing_id,created_at'), ('taken', 'listing_id,at'), ('access_views','listing_id,at')):
         c.execute(f'INSERT OR IGNORE INTO {table}(user_id,{columns}) SELECT ?,{columns} FROM {table} WHERE user_id=?', (keep, other))
         c.execute(f'DELETE FROM {table} WHERE user_id=?', (other,))
     c.execute('INSERT OR IGNORE INTO contact_outcomes SELECT ?,listing_id,outcome,attempt_id,updated_at FROM contact_outcomes WHERE user_id=?', (keep, other))
     c.execute('DELETE FROM contact_outcomes WHERE user_id=?', (other,))
-    for table in ('sessions', 'payments', 'entitlements', 'alerts', 'reports', 'concierge', 'survey', 'rescue_mail', 'followup_mail', 'free_unlocks', 'contact_attempts'):
+    for table in ('sessions', 'payments', 'entitlements', 'alerts', 'reports', 'concierge', 'survey', 'rescue_mail', 'followup_mail', 'free_unlocks', 'contact_attempts', 'retention_offers'):
         c.execute(f'UPDATE {table} SET user_id=? WHERE user_id=?', (keep, other))
     # Release the source row's UNIQUE identities only after all dependent rows have moved.
     c.execute('DELETE FROM users WHERE id=?', (other,))

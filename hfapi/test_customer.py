@@ -157,7 +157,9 @@ class JourneyTests(unittest.TestCase):
         self.user(2);Provider.calls=[];self.assertEqual(self.client.get('/api/pay/status/order-fixture').status_code,404);self.assertFalse(Provider.calls)
     def test_payment_pending_and_wrong_amount_never_grant(self):
         self.user();self.order();Provider.payment={'id':'pay-fixture','order_id':'order-fixture','amount':49900,'currency':'INR','status':'authorized'}
-        self.assertEqual(self.client.get('/api/pay/status/order-fixture').json()['status'],'pending')
+        async def unconfirmed_capture(provider,url,**kw):return Reply(dict(provider.payment,status='authorized'))
+        with patch.object(Provider,'post',unconfirmed_capture):
+            self.assertEqual(self.client.get('/api/pay/status/order-fixture').json()['status'],'pending')
         Provider.payment.update(status='captured',amount=1)
         self.assertFalse(self.client.get('/api/pay/status/order-fixture').json()['ok']);self.assertEqual(len(self.sql('SELECT * FROM entitlements')),0)
     def test_contact_attempt_needs_access_and_never_leaks_contacts_in_events(self):

@@ -4,6 +4,7 @@ from html import escape as html_esc
 from contextlib import closing
 import httpx
 from customer import init as customer_init, merge_users, claim_free, feedback
+import retention
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
@@ -16,15 +17,10 @@ E = lambda k, d='': ENV.get(k) or os.environ.get(k) or d
 SITE = os.environ.get('HF_SITE', 'https://hiflatmate.com')
 DB = f'{BASE}/data/hiflatmate.db'
 LOCKED = f'{BASE}/data/locked.json'
-PLANS = {'one': {'amount': 49900, 'days': 30, 'label': 'Single'}, 'month': {'amount': 69900, 'days': 90, 'label': 'All Access'},
-         # upsell ladder (sales plan, 20 Nov 2026): offers_for() decides who may buy each of these
-         'one_x': {'amount': 24900, 'days': 30, 'label': 'Single · 24-hour offer'},
-         'month_x': {'amount': 44900, 'days': 90, 'label': 'All Access · 24-hour offer'},
-         'up_all': {'amount': 20000, 'days': 90, 'label': 'All Access upgrade'},
-         'concierge': {'amount': 249900, 'days': 90, 'label': 'Assisted'},
-         'up_concierge': {'amount': 179900, 'days': 90, 'label': 'Assisted upgrade'}}
-SINGLE = {'one', 'one_x'}           # plans that unlock one place; every other plan unlocks all places
-CONCIERGE = {'concierge', 'up_concierge'}
+# Amounts here describe legacy orders only; new checkout amounts come from retention.order_quote.
+PLANS = {p: {'amount': retention.BASE[t], 'days': 30 if t=='one' else 90, 'label': retention.LABEL[t]} for p,t in retention.FAMILY.items()}
+SINGLE = {'one', 'one_x'}
+CONCIERGE = {p for p,t in retention.FAMILY.items() if t=='concierge'}
 COOKIE = 'hf_s'
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -57,6 +53,7 @@ with closing(db()) as c:
         if 'src' not in {r[1] for r in c.execute(f'PRAGMA table_info({_t})')}: c.execute(f'ALTER TABLE {_t} ADD COLUMN src TEXT')
     c.commit()
     customer_init(c)
+    retention.init(c)
 
 def src_of(req: Request):
     """The hf_src cookie as compact JSON text, or None. Only known keys, short values."""
@@ -166,7 +163,7 @@ def entitled(uid, listing_id=None):
     return any(r['kind'] == 'all' or (listing_id and r['listing_id'] == listing_id) for r in rows), [dict(r) for r in rows]
 
 @app.get('/api/health')
-def health(): return {'ok': True, 'listings_locked': len(locked())}
+def health(): return {'ok': True, 'listings_locked': len(locked()), 'pricing_version':retention.VERSION}
 
 @app.get('/api/me')
 def me(req: Request):
@@ -333,6 +330,8 @@ def listing(lid: str, req: Request):
     if not u: return JSONResponse({'need': 'login'}, status_code=401)
     ok, _ = entitled(u['id'], lid)
     if not ok: return JSONResponse({'need': 'pay', 'plans': PLANS}, status_code=402)
+    with closing(db()) as c:
+        c.execute('INSERT INTO access_views VALUES(?,?,?) ON CONFLICT(user_id,listing_id) DO UPDATE SET at=excluded.at',(u['id'],lid,int(time.time())));c.commit()
     return {k: v for k, v in d.items() if k != 'pid'}
 
 # ---------- payments (Razorpay) ----------
@@ -348,27 +347,42 @@ def grant(c, uid, plan, lid, order_id):
         c.execute('INSERT OR IGNORE INTO concierge VALUES(?,?,?,?,?,?)', (order_id, uid, 'new', None, now, now))
 
 def offers_for(uid, lid=None):
-    """Which upsell plans this person may buy now. The client asks before it shows an offer; pay_order checks it again.
-    one_x/month_x: after an unpaid order in the last 24 hours, once per person. up_all: within 24 hours of a single-place
-    payment, without a live all-places pass. concierge/up_concierge: only while CONCIERGE_ON=1 (someone phones the owners)."""
-    now = int(time.time()); on = E('CONCIERGE_ON') == '1'
-    if not uid: return {'concierge': on}
-    with closing(db()) as c:
-        q = lambda sql, *a: c.execute(sql, a).fetchone() is not None
-        unpaid24 = q("SELECT 1 FROM payments WHERE user_id=? AND status='created' AND created_at>?", uid, now - 86400)
-        used_x = q("SELECT 1 FROM payments WHERE user_id=? AND status='paid' AND plan IN ('one_x','month_x')", uid)
-        single24 = q("SELECT 1 FROM payments WHERE user_id=? AND status='paid' AND plan IN ('one','one_x') AND updated_at>?", uid, now - 86400)
-        has_all = q("SELECT 1 FROM entitlements WHERE user_id=? AND kind='all' AND expires_at>?", uid, now)
-        has_conc = q('SELECT 1 FROM concierge WHERE user_id=?', uid)
-        has_lid = bool(lid) and q("SELECT 1 FROM entitlements WHERE user_id=? AND listing_id=? AND expires_at>?", uid, lid, now)
-    x = unpaid24 and not used_x and not has_all
-    return {'one_x': x and bool(lid) and lid in locked() and not has_lid, 'month_x': x, 'up_all': single24 and not has_all,
-            'concierge': on and not has_conc and not has_all, 'up_concierge': on and has_all and not has_conc}
+    # Compatibility for older callers; monetary quotes always come from /api/offers.
+    with closing(db()) as c: q=retention.catalog(c,uid,['user:'+str(uid)],lid or '',int(time.time()),E('CONCIERGE_ON')=='1')
+    return {p:p in q for p in PLANS}
+
+def quote_actor(req,response):
+    device=trial_device(req) or secrets.token_hex(24)
+    if not trial_device(req):response.set_cookie('hf_d',device+'.'+_trial_key('device-cookie',device),max_age=365*86400,httponly=True,secure=True,samesite='lax',path='/')
+    return _trial_key('offer',device)
 
 @app.get('/api/offers')
-def offers(req: Request, listing_id: str = ''):
-    u = user(req)
-    return offers_for(u['id'] if u else None, listing_id or None)
+def offers(req: Request,response:Response,listing_id: str = ''):
+    response.headers['Cache-Control']='no-store'
+    u=user(req);actor=quote_actor(req,response)
+    with closing(db()) as c: q=retention.catalog(c,u['id'] if u else None,[actor],listing_id,int(time.time()),E('CONCIERGE_ON')=='1')
+    return dict({p:p in q for p in PLANS},quotes=q,pricing_version=retention.VERSION)
+
+@app.post('/api/offers/retain')
+async def retain(req:Request,response:Response):
+    u=user(req);b=await req.json();uid=u['id'] if u else None
+    actor=quote_actor(req,response);lid=str(b.get('listing_id') or '')
+    limit('retain:'+actor,12,3600)
+    if lid and (lid not in live_places() or lid in closed_ids()):raise HTTPException(409,'This place is no longer available. Try another match.')
+    reason=b.get('reason')
+    if reason in ('checkout','return'):
+        if not uid:raise HTTPException(401,'Sign in to check your payment first.')
+        with closing(db()) as c:r=c.execute("SELECT * FROM payments WHERE order_id=? AND user_id=? AND status='created'",(b.get('order_id'),uid)).fetchone()
+        if not r:raise HTTPException(400,'Check an unfinished payment before requesting this offer.')
+        state=await pay_status(r['order_id'],req)
+        if state['status']!='unpaid':raise HTTPException(409,'Your payment is still being checked. Do not pay again yet.')
+    try:
+        with closing(db()) as c:
+            c.execute('BEGIN IMMEDIATE')
+            q=retention.grant_offers(c,uid,actor,[actor],lid,int(time.time()),reason,E('CONCIERGE_ON')=='1');c.commit()
+    except ValueError as ex:raise HTTPException(400,str(ex))
+    ph('retention_offer_eligible',uid or actor,{'reason':reason,'tiers':list({x['tier'] for x in q.values() if x['offer_id']})})
+    return {'quotes':q,'pricing_version':retention.VERSION}
 
 @app.post('/api/pay/order')
 async def pay_order(req: Request):
@@ -377,9 +391,15 @@ async def pay_order(req: Request):
     if lid and (lid not in live_places() or lid in closed_ids()): raise HTTPException(409, 'This place is no longer available. Please choose another place.')
     if plan in SINGLE and entitled(u['id'],lid)[0]: raise HTTPException(409,'You already have access to this place.')
     if plan in SINGLE and lid not in locked(): raise HTTPException(400, 'Pick a place to unlock.')
-    if plan not in ('one', 'month') and not offers_for(u['id'], lid or None).get(plan): raise HTTPException(400, 'This offer is not open for you now. Please pick another plan.')
+    with closing(db()) as c:
+        try:q=retention.order_quote(c,u['id'],[quote_actor(req,Response())],lid,plan,int(time.time()),E('CONCIERGE_ON')=='1',b.get('expected_amount'),b.get('offer_id'),b.get('pricing_version'))
+        except ValueError as ex:raise HTTPException(409,str(ex))
+        pending=c.execute("SELECT order_id FROM payments WHERE user_id=? AND status='created' AND created_at>? ORDER BY created_at DESC LIMIT 1",(u['id'],int(time.time())-86400)).fetchone()
+    if pending:
+        state=await pay_status(pending['order_id'],req)
+        if state['status'] not in ('unpaid',):raise HTTPException(409,'Your previous payment needs checking. Open your account before paying again.')
     if not E('RAZORPAY_KEY_ID'): raise HTTPException(503, 'Payments open very soon. Please check back in a little while.')
-    amt = PLANS[plan]['amount']
+    amt = q['amount']
     async with httpx.AsyncClient(timeout=15) as h:
         r = await h.post('https://api.razorpay.com/v1/orders', auth=rz_auth(), json={'amount': amt, 'currency': 'INR', 'receipt': f'hf-{u["id"]}-{int(time.time())}', 'notes': {'user_id': str(u['id']), 'plan': plan, 'listing_id': lid, 'site': 'hiflatmate.com'}})
     if r.status_code != 200: raise HTTPException(502, 'Payment could not start. Please try again.')
@@ -388,9 +408,9 @@ async def pay_order(req: Request):
     if not src:   # no ad cookie in this browser (cleared, other device): fall back to the source saved when the user signed up
         with closing(db()) as c: src = (c.execute('SELECT src FROM users WHERE id=?', (u['id'],)).fetchone() or [None])[0]
     with closing(db()) as c:
-        c.execute('INSERT INTO payments(order_id, user_id, plan, listing_id, amount, status, payment_id, created_at, updated_at, src) VALUES(?,?,?,?,?,?,?,?,?,?)', (o['id'], u['id'], plan, lid or None, amt, 'created', None, now, now, src)); c.commit()
+        c.execute('INSERT INTO payments(order_id,user_id,plan,listing_id,amount,status,payment_id,created_at,updated_at,src,policy_version,product_total,credit_order_id,offer_id,pricing_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(o['id'],u['id'],plan,lid or None,amt,'created',None,now,now,src,q['policy_version'],q['total'],q['credit_order_id'],q['offer_id'],q['pricing_version']));c.commit()
     ph('order_created', u['id'], {'order_id': o['id'], 'plan': plan, 'item_id': lid or None, 'value': amt / 100, 'currency': 'INR', **src_props(src)})
-    return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'prefill': {'contact': u.get('phone') or '', 'email': u.get('email') or '', 'name': u.get('name') or ''}}
+    return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'quote':q,'policy':retention.policy_summary(dict(plan=plan,policy_version=q['policy_version'])),'prefill': {'contact': u.get('phone') or '', 'email': u.get('email') or '', 'name': u.get('name') or ''}}
 
 @app.post('/api/pay/verify')
 async def pay_verify(req: Request):
@@ -418,7 +438,7 @@ def complete_payment(oid,pid,via,req=None):
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
         row = c.execute('SELECT * FROM payments WHERE order_id=?',(oid,)).fetchone()
-        if not row: return
+        if not row or row['status']=='refunded': return
         first = row['status'] != 'paid'
         acquired = not c.execute("SELECT 1 FROM payments WHERE user_id=? AND status='paid'",(row['user_id'],)).fetchone()
         if first:
@@ -443,21 +463,28 @@ def payment_summary(oid,uid):
         if not r: raise HTTPException(404,'Order not found.')
         ent=c.execute('SELECT expires_at FROM entitlements WHERE order_id=?',(oid,)).fetchone()
     return {'ok':r['status']=='paid','status':r['status'],'order_id':oid,'plan':r['plan'],'label':PLANS[r['plan']]['label'],
-            'amount':r['amount'],'listing_id':r['listing_id'],'expires_at':ent['expires_at'] if ent else None,'brief':r['plan'] in CONCIERGE}
+            'amount':r['amount'],'listing_id':r['listing_id'],'expires_at':ent['expires_at'] if ent else None,'brief':r['plan'] in CONCIERGE,'policy':retention.policy_summary(r),'product_total':r['product_total'],'credit_order_id':r['credit_order_id']}
 
 
 @app.get('/api/pay/status/{oid}')
 async def pay_status(oid:str,req:Request):
     u=user(req,need=True); limit('pay-status:'+str(u['id']),120,600)
     result=payment_summary(oid,u['id'])
-    if result['ok']: return result
+    if result['ok'] or result['status']=='refunded': return result
     try:
         async with httpx.AsyncClient(timeout=10) as h:
             response=await h.get(f'https://api.razorpay.com/v1/orders/{oid}/payments',auth=rz_auth())
         if response.status_code != 200: return dict(result,status='unknown')
         items=response.json().get('items',[])
         for p in items:
-            if p.get('order_id')==oid and p.get('amount')==result['amount'] and p.get('currency')=='INR' and p.get('status')=='captured':
+            matches=p.get('order_id')==oid and p.get('amount')==result['amount'] and p.get('currency')=='INR'
+            if matches and p.get('status')=='authorized':
+                # The buyer already authorized this payment. Recover a lost SDK callback using provider evidence.
+                async with httpx.AsyncClient(timeout=10) as h:
+                    captured=await h.post(f"https://api.razorpay.com/v1/payments/{p['id']}/capture",auth=rz_auth(),json={'amount':result['amount'],'currency':'INR'})
+                cp=captured.json() if captured.status_code==200 else {}
+                if cp.get('order_id')==oid and cp.get('amount')==result['amount'] and cp.get('currency')=='INR' and cp.get('status')=='captured':p=cp
+            if matches and p.get('status')=='captured':
                 complete_payment(oid,p['id'],'recovery',req); return payment_summary(oid,u['id'])
         pending=any(p.get('status') in ('authorized','created') for p in items)
         return dict(result,status='pending' if pending else 'unpaid',can_offer=not pending)
@@ -467,9 +494,10 @@ async def pay_status(oid:str,req:Request):
 @app.get('/api/orders')
 def orders(req:Request):
     u=user(req,need=True)
-    with closing(db()) as c: rows=c.execute("SELECT p.order_id,p.plan,p.amount,p.listing_id,p.updated_at,e.expires_at FROM payments p LEFT JOIN entitlements e ON e.order_id=p.order_id WHERE p.user_id=? AND p.status='paid' ORDER BY p.updated_at DESC LIMIT 30",(u['id'],)).fetchall()
-    return {'orders':[dict(r,label=PLANS[r['plan']]['label']) for r in rows]}
-
+    with closing(db()) as c:
+        rows=c.execute("SELECT p.*,e.expires_at FROM payments p LEFT JOIN entitlements e ON e.order_id=p.order_id WHERE p.user_id=? AND p.status IN ('paid','refunded') ORDER BY p.updated_at DESC LIMIT 30",(u['id'],)).fetchall()
+        pending=c.execute("SELECT order_id,listing_id,plan,created_at FROM payments WHERE user_id=? AND status='created' AND created_at>? ORDER BY created_at DESC LIMIT 1",(u['id'],int(time.time())-86400)).fetchone()
+    return {'orders':[dict(order_id=r['order_id'],status=r['status'],plan=r['plan'],amount=r['amount'],listing_id=r['listing_id'],expires_at=r['expires_at'],label=PLANS[r['plan']]['label'],policy=retention.policy_summary(r)) for r in rows],'pending':dict(pending) if pending else None}
 
 @app.post('/api/pay/webhook')
 async def pay_webhook(req:Request):
@@ -509,18 +537,46 @@ def concierge_notify(u, row):
 
 @app.post('/api/concierge/brief')
 async def concierge_brief(req: Request):
-    u = user(req, need=True); b = await req.json()
-    keep = ('office', 'areas', 'budget', 'move_in', 'kind', 'for', 'food', 'phone', 'notes')
-    brief = {k: str(b.get(k) or '')[:400] for k in keep if b.get(k)}
-    if not brief: raise HTTPException(400, 'Please fill at least one field.')
-    now = int(time.time())
+    u=user(req,need=True);b=await req.json();now=int(time.time())
+    keep=('office','areas','budget','move_in','kind','for','food','phone','notes','callback_window')
+    brief={k:str(b.get(k) or '').strip()[:400] for k in keep if b.get(k)}
     with closing(db()) as c:
-        r = c.execute('SELECT order_id FROM concierge WHERE user_id=? ORDER BY created_at DESC LIMIT 1', (u['id'],)).fetchone()
-        if not r: raise HTTPException(404, 'We could not find your order. Please write to support@hiflatmate.com.')
-        c.execute("UPDATE concierge SET brief=?, status='brief', updated_at=? WHERE order_id=?", (json.dumps(brief), now, r['order_id'])); c.commit()
-    ph('concierge_brief', u['id'], {'order_id': r['order_id'], 'fields': len(brief)})
-    _mail_bg(OPS_MAIL, f"We find it for you: brief for {r['order_id']}", f"User: u_{u['id']} {u.get('name') or ''} {u.get('email') or ''} {u.get('phone') or ''}\n\n" + '\n'.join(f'{k}: {v}' for k, v in brief.items()))
-    return {'ok': True}
+        r=c.execute("SELECT p.*,s.brief FROM payments p JOIN concierge s ON s.order_id=p.order_id WHERE s.user_id=? AND (?='' OR s.order_id=?) AND p.status='paid' ORDER BY p.created_at DESC LIMIT 1",(u['id'],str(b.get('order_id') or ''),str(b.get('order_id') or ''))).fetchone()
+        if not r:raise HTTPException(404,'Assisted order not found.')
+        if r['policy_version']==retention.POLICY:
+            if not all(brief.get(k) for k in ('areas','budget','move_in','kind','phone','callback_window')):raise HTTPException(400,'Add your areas, rent budget, move-in date, place type, phone and preferred callback time.')
+            if not re.fullmatch(r'[1-9][0-9]{2,6}',brief['budget']):raise HTTPException(400,'Enter a monthly rent budget in rupees, using digits only.')
+            if not re.fullmatch(r'(?:\+?91)?[6-9][0-9]{9}',re.sub(r'[\s()-]','',brief['phone'])):raise HTTPException(400,'Enter a valid Indian mobile number for your representative.')
+        elif not brief:raise HTTPException(400,'Please add your requirements.')
+        c.execute("UPDATE concierge SET brief=?,status=CASE WHEN status IN ('new','brief') THEN 'brief' ELSE status END,updated_at=? WHERE order_id=?",(json.dumps(brief),now,r['order_id']))
+        retention.complete_brief(c,r['order_id'],now,brief)
+        c.execute('UPDATE assisted_delivery SET callback_window=? WHERE order_id=?',(brief.get('callback_window'),r['order_id']));c.commit()
+    ph('concierge_brief',u['id'],{'order_id':r['order_id'],'fields':len(brief)})
+    _mail_bg(OPS_MAIL,'Assisted brief: '+r['order_id'],'Assign a representative. Call at the preferred time; shortlist within 48 hours. New-policy guarantee: '+retention.GUARANTEE+'\n\n'+ '\n'.join(f'{k}: {v}' for k,v in brief.items()))
+    return {'ok':True,'order_id':r['order_id']}
+
+@app.get('/api/concierge/service')
+def concierge_service(req:Request,order_id:str=''):
+    u=user(req,need=True)
+    with closing(db()) as c:
+        r=c.execute("SELECT p.*,s.brief,s.status FROM payments p JOIN concierge s ON s.order_id=p.order_id WHERE p.user_id=? AND p.status='paid' AND (?='' OR p.order_id=?) ORDER BY p.created_at DESC LIMIT 1",(u['id'],order_id,order_id)).fetchone()
+        if not r:raise HTTPException(404,'Assisted order not found.')
+        return retention.service_state(c,r,int(time.time()))
+
+@app.post('/api/concierge/refund-request')
+async def concierge_refund_request(req:Request):
+    u=user(req,need=True);b=await req.json();now=int(time.time())
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        r=c.execute("SELECT p.*,s.brief,s.status FROM payments p JOIN concierge s ON s.order_id=p.order_id WHERE p.order_id=? AND p.user_id=? AND p.status='paid'",(str(b.get('order_id') or ''),u['id'])).fetchone()
+        if not r:raise HTTPException(404,'Order not found.')
+        state=retention.service_state(c,r,now)
+        if state['refund_requested_at']:return {'ok':True,'already_requested':True}
+        if not state['refund_eligible']:raise HTTPException(409,'The guarantee deadline has not passed, or both milestones are recorded. Contact support if a milestone is incorrect or for any other refund request.')
+        c.execute('UPDATE assisted_delivery SET refund_requested_at=? WHERE order_id=?',(now,r['order_id']));c.commit()
+    _mail_bg(OPS_MAIL,'Assisted guarantee refund request: '+r['order_id'],f"User u_{u['id']} requested the full Assisted payment of Rs {r['amount']/100:g}. Review delivery evidence and arrange the refund. No money has been moved automatically.")
+    ph('assisted_refund_requested',u['id'],{'order_id':r['order_id'],'value':r['amount']/100})
+    return {'ok':True}
 
 @app.post('/api/taken')
 async def mark_taken(req: Request):
@@ -548,7 +604,7 @@ def survey(o: str = '', a: str = '', t: str = ''):
     conc = offers_for(row['user_id']).get('up_concierge')
     return _page(200, 'Sorry, not yet', '<p>Thank you for telling us. New places come in every day, and your pass shows all of them.</p>'
                  + ('<p><b>We can do the calling for you.</b> We check which places are still free, send you a shortlist of up to 5 and help you book visits. '
-                    'You already paid ₹699, so it costs ₹1,799. <a class="btn pri" href="/app/?concierge=1">Ask us to find it</a></p>' if conc else '')
+                    'Your eligible earlier payment is credited. Review the current upgrade price before paying. <a class="btn pri" href="/app/?concierge=1">Ask us to find it</a></p>' if conc else '')
                  + '<p>Tell us what you need: reply to our email, or <a href="https://wa.me/000000000000?text=Hi%20HiFlatmate%2C%20I%20have%20not%20found%20a%20place%20yet." data-wa>message us on WhatsApp</a>.</p>')
 
 def describe(f):
@@ -897,7 +953,9 @@ def send_receipts():
                 from zoneinfo import ZoneInfo
                 expires=datetime.fromtimestamp(row['expires_at'],ZoneInfo('Asia/Kolkata')).strftime('%d %b %Y, %I:%M %p IST')
                 text=f"Your {PLANS[row['plan']]['label']} is active.\nPaid: Rs {row['amount']/100:g} (taxes included).\nOrder: {oid}\nAccess ends: {expires}.\nOpen your account: {SITE}/app/?acct=1\nQuestions: support@hiflatmate.com"
-                if row['plan'] in CONCIERGE: text+=f'\nSend your brief to start your 48-hour shortlist: {SITE}/app/?brief=1'
+                text+='\nTerms for this order: '+retention.policy_summary(row)['summary']
+                if row['plan'] in CONCIERGE: text+=f'\nYour representative and progress: {SITE}/app/?service=1'
+                if row['product_total']:text+=f"\nTier total including eligible prior credit: Rs {row['product_total']/100:g}."
                 if not send_mail(row['email'],'Your HiFlatmate access is active','<pre>'+html_esc(text)+'</pre>',text): raise RuntimeError('mail not configured')
             with closing(db()) as c: c.execute('UPDATE payment_receipts SET sent_at=? WHERE order_id=?',(now,oid));c.commit()
         except Exception:
