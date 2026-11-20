@@ -5,5 +5,9 @@
   "description": "HiFlatmate puts Bangalore rooms, flats, PGs and flatmate posts in one place. Search by area, rent and move-in date for free. We are not a broker.",
   "email": "support@hiflatmate.com",
   "handle": "hiflatmate",
-  "sameAs": []
+  "sameAs": [
+    "https://www.instagram.com/hiflatmate/",
+    "https://x.com/hiflatmate",
+    "https://www.linkedin.com/company/hiflatmate/"
+  ]
 }
