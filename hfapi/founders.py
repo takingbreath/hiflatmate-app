@@ -56,7 +56,7 @@ def quotes(c,uid,now,on):
 
 def reserve(c,uid,now):
     """Caller holds BEGIN IMMEDIATE through eligibility and reservation, before provider creation."""
-    if not eligible(c,uid):raise ValueError('The founding offer is fully allocated. Please review the current plans before paying.')
+    if not eligible(c,uid):raise ValueError('The early-bird offer is fully allocated. Please review the current plans before paying.')
     c.execute('INSERT OR IGNORE INTO founder_seats(user_id,reserved_at,is_internal) VALUES(?,?,?)',(uid,now,int(internal(c,uid))))
     c.execute('UPDATE founder_seats SET reserved_at=? WHERE user_id=? AND paid_at IS NULL',(now,uid))
 

@@ -9,5 +9,21 @@
     "https://www.instagram.com/hiflatmate/",
     "https://x.com/hiflatmate",
     "https://www.linkedin.com/company/hiflatmate/"
-  ]
+  ],
+  "registeredAddress": {
+    "@type": "PostalAddress",
+    "streetAddress": "176F, Sainik Colony",
+    "addressLocality": "Jammu",
+    "addressRegion": "Jammu and Kashmir",
+    "postalCode": "180011",
+    "addressCountry": "IN"
+  },
+  "corporateAddress": {
+    "@type": "PostalAddress",
+    "streetAddress": "Gali 1, Sector 21",
+    "addressLocality": "Noida",
+    "addressRegion": "Uttar Pradesh",
+    "postalCode": "201301",
+    "addressCountry": "IN"
+  }
 }

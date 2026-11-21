@@ -116,7 +116,7 @@ Also report the post in the group or on the site where you found it, so others d
 
 Partly, and it is important to be clear about what we do not do. Posts that look like broker posts are left out. That filter is not perfect: on 19 Nov 2026, 3 of 323 live posts still mentioned a brokerage amount.
 
-HiFlatmate does not verify identities and does not visit flats. You talk to the poster directly, so every check in this guide still applies. You can report any post with the Report button or at support@hiflatmate.com; reports are reviewed within 2 working days. If the poster's contact does not work or a listing is clearly fake, you can ask for a refund within 7 days ([refund policy](https://hiflatmate.com/refund/)). See [how HiFlatmate works](https://hiflatmate.com/how-it-works/) and our [safety rules](https://hiflatmate.com/safety/).
+HiFlatmate does not verify identities and does not visit flats. You talk to the poster directly, so every check in this guide still applies. You can report any post with the Report button or at support@hiflatmate.com; reports are reviewed within 2 working days. Report a broken contact or a listing you believe is fake to support@hiflatmate.com with your order ID. Refund eligibility follows the terms shown at purchase. Under the current terms, Single and All Access do not include a contact-quality or viewing money-back guarantee; Concierge has the specific seven-day money-back guarantee in our [Refund and Cancellation Policy](https://hiflatmate.com/refund/). Earlier purchases keep the refund promises made at purchase. Statutory rights remain unaffected. See [how HiFlatmate works](https://hiflatmate.com/how-it-works/) and our [safety rules](https://hiflatmate.com/safety/).
 
 ## How we got these numbers
 

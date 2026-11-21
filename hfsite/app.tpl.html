@@ -510,7 +510,7 @@ const ICON = __ICONS__;
 const GIFS = __GIFS__;
 const NOW=Date.now(), TODAY=new Date(NOW+19800000).toISOString().slice(0,10);
 const ic=(n,cls='')=>`<span class="i ${cls}" aria-hidden="true">${ICON[n]||''}</span>`;
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s??'').replaceAll(String.fromCharCode(8212),' - ').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const inr=n=>n?'₹'+n.toLocaleString('en-IN'):'';
 const kfmt=n=>n?'₹'+(Math.round(n/100)/10)+'k':'?';
 const dShort=iso=>new Date(iso+'T00:00:00+05:30').toLocaleDateString('en-GB',{day:'numeric',month:'short'});

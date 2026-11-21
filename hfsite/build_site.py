@@ -268,6 +268,8 @@ def write(path, content):
         content=re.sub(r'\b[\d,]+ (?=(?:live )?(?:places|listings)\b)', '', content)
         content=re.sub(r'\b[\d,]+ new today\b', 'New listings added daily', content)
         content=re.sub(r'\b[\d,]+ (?=rooms, flats and PGs\b)', '', content)
+    # Display punctuation consistently without rewriting stored listing descriptions.
+    content = content.replace(chr(8212), ' - ')
     content = PS.stamp(path, content)
     fp = os.path.join(HERE, path.strip('/'), 'index.html') if path.endswith('/') else os.path.join(HERE, path.strip('/'))
     os.makedirs(os.path.dirname(fp), exist_ok=True)
@@ -702,7 +704,8 @@ top_areas = sorted(AREA_PAGES, key=lambda a: (-len(BY_AREA[a]), a))[:8]
 n_new = sum(1 for r in LIVE if (NOW - posted(r)).total_seconds() < 86400)
 org = {'@context': 'https://schema.org', '@type': 'Organization', 'name': 'HiFlatmate', 'legalName': 'Peereve Technologies Private Limited', 'url': SITE + '/', 'logo': SITE + '/assets/logo-512.png',
        'email': 'support@hiflatmate.com',
-       'address': {'@type': 'PostalAddress', 'streetAddress': 'Gali 1, Sector 21', 'addressLocality': 'Noida', 'addressRegion': 'Uttar Pradesh', 'postalCode': '201301', 'addressCountry': 'IN'}}
+       'address': json.load(open(f'{HERE}/content/brand.json'))['registeredAddress'],
+       'location': {'@type': 'Place', 'name': 'Corporate office', 'address': json.load(open(f'{HERE}/content/brand.json'))['corporateAddress']}}
 org.update({'foundingDate': '2026-11', 'areaServed': {'@type': 'City', 'name': 'Bangalore'}})   # company facts; no personal founder details
 if SAME_AS: org['sameAs'] = SAME_AS   # content/brand.json (written by the brand session)
 web = {'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'HiFlatmate', 'alternateName': 'hiflatmate.com', 'url': SITE + '/'}

@@ -12,7 +12,7 @@ FLOOR = {'one':24900, 'month':49900, 'concierge':199900}
 FAMILY = {'one':'one','one_x':'one','month':'month','month_x':'month','up_all':'month',
           'concierge':'concierge','concierge_x':'concierge','up_concierge':'concierge','up_concierge_x':'concierge'}
 LABEL = {'one':'Single','month':'All Access','concierge':'Concierge'}
-GUARANTEE = 'A verified available match and a confirmed viewing slot scheduled within 7 days of your completed brief, or request a full refund of this Concierge payment.'
+GUARANTEE = 'Within 7 calendar days of your first completed brief, we must provide both an availability-checked match that fits your agreed requirements and a viewing slot confirmed with you and the poster and scheduled within that period. If either is missing, request a full refund of this Concierge payment.'
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS retention_offers(id TEXT PRIMARY KEY, actor TEXT NOT NULL, user_id INTEGER, tier TEXT NOT NULL,
  listing_id TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
@@ -182,7 +182,7 @@ def order_quote(c,uid,actors,lid,plan,now,on,expected,offer_id,version):
     if pilot is not None:
         q=pilot.get(plan)
         if not q or version!=q['pricing_version'] or expected!=q['amount'] or offer_id:
-            raise ValueError('Your options changed. Review the current founding price before paying.')
+            raise ValueError('Your options changed. Review the current early-bird price before paying.')
         return q
     if version!=VERSION:raise ValueError('Plans have been updated. Reload contact options to see the current price and terms.')
     q=catalog(c,uid,actors,lid,now,on,renew=False).get(plan)

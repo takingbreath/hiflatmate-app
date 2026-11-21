@@ -9,7 +9,6 @@ SCHEMA = re.compile(r'<script\b[^>]*type=[\"\']application/ld\+json[\"\'][^>]*>(
 FORBIDDEN = {
     'personal founder name': re.compile(r'Akhilesh\s+Khajuria', re.I),
     'private telephone link': re.compile(r'(?:tel:\+?91|wa[.]me/91)[0-9]{10}', re.I),
-    'former home address': re.compile(r'176\s*F\s+Sainik|Sainik\s+Colony|180011', re.I),
     'private email domain': re.compile(r'[0-9a-z._%+-]+@manjulika[.]com', re.I),
 }
 
@@ -80,11 +79,13 @@ class PublicPrivacy(unittest.TestCase):
         contact = (SITE/'contact/index.html').read_text()
         self.assertIn('Corporate office: Gali 1, Sector 21, Noida, 201301, India', contact)
         self.assertIn('mailto:support@hiflatmate.com', contact)
-        self.assertNotIn('Registered office:', contact)
+        self.assertIn('Registered office: 176F, Sainik Colony, Jammu, 180011, India', contact)
         about = (SITE/'about/index.html').read_text()
         about_pages = [json.loads(raw) for raw in SCHEMA.findall(about) if json.loads(raw).get('@type') == 'AboutPage']
         self.assertEqual(len(about_pages), 1, 'Repeated patching must not duplicate AboutPage schema')
         self.assertEqual(about_pages[0]['mainEntity']['legalName'], 'Peereve Technologies Private Limited')
+        self.assertEqual(about_pages[0]['mainEntity']['address']['postalCode'], '180011')
+        self.assertEqual(about_pages[0]['mainEntity']['location']['address']['postalCode'], '201301')
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
