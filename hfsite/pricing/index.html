@@ -21,7 +21,7 @@
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","");</script>
 <script src="/assets/an.js?v=22d47d68" defer></script>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://hiflatmate.com/"}, {"@type": "ListItem", "position": 2, "name": "Pricing", "item": "https://hiflatmate.com/pricing/"}]}</script>
-<link rel="stylesheet" href="/assets/journey.css?v=bb897bf8"><script src="/assets/offers.js?v=bfcc3a75" defer></script><script src="/assets/journey.js?v=bb897bf8" defer></script>
+<link rel="stylesheet" href="/assets/journey.css?v=312e9878"><script src="/assets/offers.js?v=bfcc3a75" defer></script><script src="/assets/journey.js?v=312e9878" defer></script>
 </head>
 <body>
 <header class="hdr gut"><div class="wrap"><a class="logo" href="/"><span class="hi">hi</span>flatmate</a>
@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const ctx={id:'',title:'Your search in Bangalore',label:'Contact the flatmate'},b=document.querySelector('[data-pay="month"]');
   let busy=false,timer,me,founderExposureTracked=false,anchor=Date.now()-performance.now();
   const amount=n=>'₹'+(n/100).toLocaleString('en-IN');
-  function choose(q){if(window.hfTrack)hfTrack('plan_selected',{plan:q.plan,value:q.amount/100,pricing_cohort:q.acquisition_cohort,page:'pricing'});hfJourney.begin(q.plan,ctx,true,q);}
+  function choose(q){if(window.hfTrack)hfTrack('plan_selected',{plan:q.plan,value:q.amount/100,pricing_cohort:q.acquisition_cohort,page:'pricing'});hfJourney.begin(q.plan,ctx,q);}
   async function update(){
     if(busy)return;busy=true;clearInterval(timer);
     try{
