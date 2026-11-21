@@ -3,6 +3,7 @@
    Every event carries page_type (landing, app, city, area, place, need, near, login, pricing, info) and logged_in.
    Verified account contacts go only to PostHog person profiles from the API, never GA4 or ordinary event properties. */
 (function () {
+  if(window.hfLandingRedirecting)return;
   var GA = '', PH = '', PHHOST = 'https://us.i.posthog.com', CL = '';
   var q = [], ready = false;
   function pageType(p) {
@@ -28,13 +29,15 @@
   // Manual QA must opt in before its first event; this flag changes analytics only, never access.
   try { var testMode = new URL(location.href).searchParams.get('hf_test'); if(testMode==='0')localStorage.removeItem('hf_internal_browser'); internalBrowser = testMode === '1'; } catch (e) {}
   try { internalBrowser = internalBrowser || localStorage.getItem('hf_internal_browser') === '1'; if(internalBrowser)localStorage.setItem('hf_internal_browser','1'); } catch (e) {}
-  var base = { page_type: pageType(location.pathname), logged_in: false, identity_class: 'anonymous_unclassified' };
+  var landingContext=window.hfLanding||{};
+  if(!landingContext.landing_experiment){try{var arm=JSON.parse(decodeURIComponent((document.cookie.match(/(?:^|; )hf_city_entry_v1=([^;]*)/)||[])[1]||'null'))||JSON.parse(sessionStorage.getItem('hf_city_entry_v1')||'null');if(arm&&arm.experiment==='city-entry-2026-11-21'&&['app','city'].includes(arm.variant))landingContext={landing_experiment:arm.experiment,landing_variant:arm.variant};}catch(e){}}
+  var base = Object.assign({ page_type: pageType(location.pathname), logged_in: false, identity_class: 'anonymous_unclassified' },landingContext);
   function measurement() {
     try { internalBrowser=internalBrowser||localStorage.getItem('hf_internal_browser')==='1'; } catch (e) {}
     var host = location.hostname.toLowerCase();
     return {measurement_version:MEASUREMENT_VERSION, event_source:'browser', site_host:host,
       environment:/^(www\.)?hiflatmate\.com$/.test(host)?'production':'nonproduction',
-      is_internal_traffic:internalBrowser, traffic_type:internalBrowser?'internal':'external', identity_class:base.identity_class};
+      landing_experiment:base.landing_experiment,landing_variant:base.landing_variant,is_internal_traffic:internalBrowser, traffic_type:internalBrowser?'internal':'external', identity_class:base.identity_class};
   }
   // Also decorate SDK pageviews/autocapture without changing their $-prefixed internal fields.
   window.hfMeasurementEvent = function(event) {
@@ -60,7 +63,7 @@
     try { rf = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) {}
     if (!got && rf && rf !== location.hostname && !/(^|\.)hiflatmate\.com$/.test(rf) && !/(^|\.)razorpay\.com$/.test(rf) && rf !== 'accounts.google.com') { now.ref = rf.slice(0, 80); got = true; }
     if (got) {
-      now.lp = location.pathname.slice(0, 120); now.t = Math.floor(Date.now() / 1000);
+      Object.assign(now,window.hfLanding||{});now.lp = location.pathname.slice(0, 120); now.t = Math.floor(Date.now() / 1000);
       var old = {}; try { old = JSON.parse(decodeURIComponent((document.cookie.match(/(?:^|; )hf_src=([^;]*)/) || [])[1] || '')) || {}; } catch (e) {}
       document.cookie = 'hf_src=' + encodeURIComponent(JSON.stringify({ f: old.f || now, l: now })) + '; Max-Age=2592000; Path=/; SameSite=Lax; Secure';
     }
@@ -118,7 +121,8 @@
     adEvent(name, p);
     send(['capture', name, p]);
   };
-  window.hfTrack('hf_page_view'); // versioned entry event; keep existing SDK pageviews for historical dashboards
+  window.hfTrack('hf_page_view');
+  if(base.landing_experiment&&new URL(location.href).searchParams.get('utm_campaign')==='p6-city-flexible-72h')window.hfTrack('landing_experiment_viewed',{entry_path:location.pathname}); // versioned entry event; keep existing SDK pageviews for historical dashboards
   (window.__hfq || []).forEach(function (x) { window.hfTrack(x[0], x[1]); }); window.__hfq = [];
   window.hfIdentify = function (user, props) {
     window.hfIdentify._known=true;
@@ -181,6 +185,12 @@
   // One page per question: say which question was read (page_type "question" rides on every event).
   if (base.page_type === 'question') { var qm = location.pathname.match(/^\/bangalore\/questions\/([^/]+)\//); if (qm) window.hfTrack('question_view', { question: qm[1] }); }
 
+  var seenCards=new Set(),seenResults=false;
+  var cardObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(function(entries){entries.forEach(function(e){if(!e.isIntersecting||e.intersectionRatio<0.5)return;var id=e.target.getAttribute('data-listing-card');if(!id||seenCards.has(id))return;seenCards.add(id);window.hfTrack('listing_card_seen',{item_id:id});if(!seenResults){seenResults=true;window.hfTrack('listing_results_seen');}});},{threshold:0.5}):null;
+  var observedCards=new WeakSet();
+  function observeCards(){if(!cardObserver)return;document.querySelectorAll('[data-listing-card]').forEach(function(c){if(!observedCards.has(c)){observedCards.add(c);cardObserver.observe(c);}});}
+  observeCards();document.addEventListener('hf:cards-rendered',observeCards);
+  document.addEventListener('submit',function(e){if(e.target.matches('[data-browse-form]'))window.hfTrack('browse_search_clicked',{entry:location.pathname});},true);
   // Clicks that matter on every page.
   document.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target : null; if (!t) return;
@@ -191,6 +201,8 @@
     // Page containers also carry data-contact as a display label; only actionable controls represent contact clicks.
     var c = t.closest('a[data-contact], button[data-contact]');
     if (c) { window.hfTrack('contact_click', { item_id: c.getAttribute('data-contact'), method: c.getAttribute('data-hfj-method') || 'post' }); return; }
+    var card=t.closest('[data-listing-card]');if(card&&!t.closest('[data-act=slide],[data-act=save],.dots,.vibe-slide a'))window.hfTrack('listing_card_clicked',{item_id:card.getAttribute('data-listing-card')});
+    var browse=t.closest('a[data-app-link]');if(browse)window.hfTrack('browse_search_clicked',{entry:location.pathname,filter:browse.getAttribute('data-app-link')||'all'});
     var l = t.closest('a[href]');
     if (l && /^\/login\//.test(l.getAttribute('href') || '')) window.hfTrack('login_click', { from: location.pathname });
   }, true);

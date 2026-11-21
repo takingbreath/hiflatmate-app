@@ -595,7 +595,7 @@ function media(r,big){
       return `<picture><source type="image/webp" srcset="${set}" sizes="${sz}"><img src="/p/${p}" alt="${alt}" loading="lazy" decoding="async" width="640" height="480"${!big&&i===0?` data-first="${r.id}"`:''}></picture>`;});
     if(g){
       if(!slides.length)slides.push('<div class="nophoto"><div>No photos shared</div></div>');
-      slides.splice(1,0,`<figure class="vibe-slide"><picture data-wait><source media="(prefers-reduced-motion: reduce)" data-srcset="https://media.giphy.com/media/${esc(g.id)}/480w_s.jpg"><img data-src="https://media.giphy.com/media/${esc(g.id)}/giphy.webp" alt="Vibe check: ${esc(g.line)}" decoding="async" width="640" height="480"></picture><figcaption><b>Vibe check · ${esc(g.line)}</b><span>${esc(g.src)} · <a href="https://giphy.com/gifs/${esc(g.id)}" target="_blank" rel="noopener">via GIPHY</a></span></figcaption></figure>`);
+      slides.splice(r.photos.length?1:0,0,`<figure class="vibe-slide"><picture ${r.photos.length?'data-wait':''}><source media="(prefers-reduced-motion: reduce)" ${r.photos.length?'data-srcset':'srcset'}="https://media.giphy.com/media/${esc(g.id)}/480w_s.jpg"><img ${r.photos.length?'data-src':'src'}="https://media.giphy.com/media/${esc(g.id)}/giphy.webp" loading="lazy" alt="Vibe check: ${esc(g.line)}" decoding="async" width="640" height="480"></picture><figcaption><b>${r.photos.length?'Vibe check':'Vibe illustration · No photos shared'} · ${esc(g.line)}</b><span>${esc(g.src)} · <a href="https://giphy.com/gifs/${esc(g.id)}" target="_blank" rel="noopener">via GIPHY</a></span></figcaption></figure>`);
     }
     const n=slides.length,dots=n>1?`<div class="dots">${slides.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:'',count=n>1&&big?`<div class="pcount"><span class="pc-i">1</span> / ${n}</div>`:'',arrows=n>1?`<button class="arrow l" data-act="slide" data-v="-1" aria-label="Previous photo">${ic('caret-left','s')}</button><button class="arrow r" data-act="slide" data-v="1" aria-label="Next photo">${ic('caret-right','s')}</button>`:'';
     return `<div class="track">${slides.join('')}</div>${dots}${count}${arrows}`;
@@ -622,18 +622,19 @@ function rowFacts(r){ const d=distTo(r), flat=r.kind==='Whole flat for rent', f=
 const metaLine=r=>{ const st=status(r); return `<div class="meta"><span class="st ${st.cls}">${st.txt}</span>${r.home?`<span>${HOME_S[r.home]}</span>`:''}${who(r)?`<span>${esc(who(r))}</span>`:''}</div>`; };
 function extraLine(r){ const parts=[]; const d=distTo(r); if(d!=null) parts.push(`<span class="dist">${ic('briefcase','s')}${d.toFixed(1)} km from ${esc(S.near.name)}</span>`); if(r.metro) parts.push(`<span>🚇 ${mtxt(r)}</span>`); const n=interested(r); if(n) parts.push(`<span class="intr">👀 ${n} ${n===1?'person':'people'} interested</span>`); return parts.length?`<div class="extra">${parts.join('')}</div>`:''; }
 const rentHTML=r=>r.rent?inr(r.rent)+'<small>/mo</small>':'<small style="font-size:15px">Rent not given</small>';
-const contactLabel=r=>r.kind==='Room in shared flat'?'Contact the flatmate':(r.kind==='PG / co-living'?'Contact the PG':'Contact the owner');
+const contactLabel=r=>r.kind==='Room in shared flat'?'Contact the flatmate':(r.kind==='PG / co-living'?'Contact the PG':'Contact the poster');
 const byHTML=r=>r.by?`<div class="by"><span class="ini" data-p="${r.av?esc(r.poster||''):''}">${esc(r.by[0])}</span>${esc(r.by)}</div>`:'';
 function card(r){
-  return `<article class="card" data-id="${r.id}">
+  return `<article class="card" data-listing-card="${r.id}" data-id="${r.id}">
     <button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r)+' in '+place(r))}"></button>
     <div class="media">${media(r)}${hotBadge(r)}<button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Save">${ic('bookmark-simple')}</button>${sticker(r)}</div>
     <div class="cb"><div class="rrow"><div class="rent">${rentHTML(r)}</div><span class="age">${ago(r.posted)}</span></div>${moneyLine(r)}<div class="ttl">${esc(title(r))} · ${esc(place(r))}</div>${socLine(r)}${metaCard(r)}${extraLine(r)}${r.quote?`<p class="quote">“${esc(r.quote)}”</p>`:''}${byHTML(r)}</div></article>`;
 }
 function row(r){
   const b0=r.photos.length?r.photos[0].slice(0,-4):'';
-  const th=!r.photos.length?`<div class="th">${esc(r.bhk||KIND_S[r.kind])}</div>`:PIC[r.id]?`<img class="th" src="${PIC[r.id]}" alt="" decoding="async" width="96" height="80">`:`<picture class="thp"><source type="image/webp" srcset="/p/${b0}-360.webp"><img class="th" src="/p/${r.photos[0]}" alt="" loading="lazy" decoding="async" width="96" height="80"></picture>`;
-  return `<article class="row"><button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r))}"></button>${th}<div class="a"><div class="rent">${rentHTML(r)}</div><div class="ttl">${esc(title(r))} · ${esc(place(r))}${r.soc?` · ${esc(r.soc)}`:''}</div>${metaCard(r,3)}${byHTML(r)}</div>${rowFacts(r)}<span class="ago">${ago(r.posted)}</span><button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Save">${ic('bookmark-simple')}</button></article>`;
+  const vibe=GIFS[r.gif];
+  const th=!r.photos.length&&vibe?`<picture class="thp"><source media="(prefers-reduced-motion: reduce)" srcset="https://media.giphy.com/media/${esc(vibe.id)}/480w_s.jpg"><img class="th" src="https://media.giphy.com/media/${esc(vibe.id)}/giphy.webp" alt="Vibe illustration, no photos shared · GIPHY" loading="lazy" width="96" height="80"></picture>`:!r.photos.length?`<div class="th">${esc(r.bhk||KIND_S[r.kind])}</div>`:PIC[r.id]?`<img class="th" src="${PIC[r.id]}" alt="" decoding="async" width="96" height="80">`:`<picture class="thp"><source type="image/webp" srcset="/p/${b0}-360.webp"><img class="th" src="/p/${r.photos[0]}" alt="" loading="lazy" decoding="async" width="96" height="80"></picture>`;
+  return `<article class="row" data-listing-card="${r.id}"><button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r))}"></button>${th}<div class="a"><div class="rent">${rentHTML(r)}</div><div class="ttl">${esc(title(r))} · ${esc(place(r))}${r.soc?` · ${esc(r.soc)}`:''}</div>${metaCard(r,3)}${byHTML(r)}</div>${rowFacts(r)}<span class="ago">${ago(r.posted)}</span><button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Save">${ic('bookmark-simple')}</button></article>`;
 }
 function seeker(r){
   return `<article class="seek"><button class="hit" data-act="open" data-v="${r.id}" aria-label="Open"></button><h3>${esc(r.kind==='Looking for flatmates to search together'?'Wants flatmates to rent a new place':'Needs a '+(r.bhk?r.bhk+' ':'')+'place')}${r.loc?' near '+esc(r.loc):''}</h3><p>${esc(r.summary)}</p><div class="meta">${r.rent?`<span>Budget ${kfmt(r.rent)}</span>`:''}${r.avail?`<span>From ${dShort(r.avail)}</span>`:''}<span>${ago(r.posted)}</span></div></article>`;
@@ -690,7 +691,7 @@ function update(){
   else { const sig=JSON.stringify([S.city,S.tab,S.q,S.by,S.noDate,S.max,[...S.areas],S.forG,[...S.kinds],[...S.bhk],[...S.homes],[...S.vibes],[...S.must],S.sort,S.savedOnly,S.view]); if(sig!==lastSig){ S.limit=PAGE; lastSig=sig; }
     const shown=l.slice(0,S.limit), more=l.length>shown.length?`<div class="sentinel" id="sentinel"><button class="btn" data-act="more">Explore more places</button></div>`:'';
     res.innerHTML=(S.view==='list'?`<div class="list">${shown.map(row).join('')}</div>`:`<div class="grid">${shown.map(card).join('')}</div>`)+more; watchMore(); }
-  document.getElementById('r-more').innerHTML='';
+  document.getElementById('r-more').innerHTML='';document.dispatchEvent(new CustomEvent('hf:cards-rendered'));
   if(S.sheet==='filters'){ sheet.querySelector('.sh-body').innerHTML=filtersHTML(); sheet.querySelector('#fcount').textContent='matching places'; }
   if(S.sheet==='detail'&&S.open){ const b=sheet.querySelector('.sh-body'); const st=b?b.scrollTop:0; renderDetail(); const b2=sheet.querySelector('.sh-body'); if(b2) b2.scrollTop=st; }
   bindTracks(app);
@@ -727,21 +728,21 @@ function renderDetail(){
   <div class="sh-body">
     ${offer?`<div class="d-media media">${media(r,true)}</div>
     <div class="d-top"><div class="rent">${rentHTML(r)}</div><div class="meta" style="font-size:14px"><span class="st ${st.cls}">${st.txt}</span>${r.home?`<span>${HOME_S[r.home]}</span>`:''}</div><div class="addr">${esc(addr)}</div><div class="interest">${heat(r)>=HOT?'🔥 In demand · ':''}${interest(r)?interest(r)+' · ':''}posted ${ago(r.posted)}${r.metro?` · 🚇 ${mtxt(r)}`:''}${d!=null?` · ${d.toFixed(1)} km from ${esc(S.near.name)}`:''}</div></div>
-    ${r.by?`<div class="poster"><span class="ini" data-p="${r.av?esc(r.poster||''):''}">${esc(r.by[0])}</span><div><b>Posted by ${esc(r.by)}</b><span>${esc(history_(r))} · last name hidden for privacy</span></div></div>`:''}
+    ${r.by?`<div class="poster"><span class="ini" data-p="${r.av?esc(r.poster||''):''}">${esc(r.by[0])}</span><div><b>Posted by ${esc(r.by)}</b><span>Last name hidden for privacy</span></div></div>`:''}
     ${shareBox(r)}
-    <div class="key"><div><small>Move in</small><b>${nz(esc(r.availText))}</b></div><div><small>Deposit</small><b>${nz(esc(r.deposit))}</b></div><div><small>Your room</small><b>${nz(esc(room))}</b></div><div><small>Furnishing</small><b>${nz(esc(r.furn))}</b></div></div>`
+    <div class="key"><div><small>Move in</small><b>${nz(esc(r.availText))}</b></div><div><small>Deposit</small><b>${nz(esc(r.deposit))}</b></div><div><small>${r.kind==='Whole flat for rent'?'Home':'Your room'}</small><b>${nz(esc(r.kind==='Whole flat for rent'?r.bhk:room))}</b></div><div><small>Furnishing</small><b>${nz(esc(r.furn))}</b></div></div>`
     :`<div class="sec"><p>${esc(r.summary)}</p></div>`}
     ${offer&&(r.alsoAs||[]).length?`<p class="note alsoas">The same person also offers this flat as ${r.alsoAs.map(esc).join(' or ')}.</p>`:''}
+    ${offer?lockBlock(r):''}
     ${offer?moreBlocks(r):''}
     ${offer&&r.kind!=='Whole flat for rent'?`<div class="sec"><h4>Who you will live with</h4><p>${esc(matesLong(r))}${r.for?` They want ${r.for==='Female'?'a woman':r.for==='Male'?'a man':'anyone'}.`:''}</p>${r.quote?`<p class="bigq">“${esc(r.quote)}”</p>`:''}</div>`:(r.quote?`<div class="sec"><h4>In their words</h4><p class="bigq">“${esc(r.quote)}”</p></div>`:'')}
     ${good.length?`<div class="sec"><h4>Good to know</h4><div class="tags">${good.map(t=>`<span class="tag">${ic(TAG_I[t]||'info')}${esc(t)}</span>`).join('')}</div></div>`:''}
     ${offer?gifBlock(r):''}
-    ${offer?lockBlock(r):''}
     <details><summary>${ic('caret-right','s')}More details</summary><dl class="facts">${more.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>
     <p class="note">Check these details with the poster before you pay any deposit.</p>
     ${offer?`<button class="linkbtn" data-act="hide" data-v="${r.id}">Hide this place from my results</button>`:''}
   </div>
-  <div class="sh-foot"><span data-hfj-sticky="${r.id}">${offer?`<button class="btn pri" data-act="contact-options">${contactLabel(r)}</button>`:''}</span><button class="btn" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}">${ic('bookmark-simple')}${S.saved.has(r.id)?'Saved':'Save'}</button></div>`;
+  <div class="sh-foot"><span data-hfj-sticky="${r.id}">${offer?`<button class="btn pri" disabled>Checking access…</button>`:''}</span><button class="btn" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}">${ic('bookmark-simple')}${S.saved.has(r.id)?'Saved':'Save'}</button></div>`;
   bindTracks(sheet);
 }
 function history_(r){ return ''; }
@@ -764,19 +765,19 @@ const chips=(arr)=>`<div class="chips">${arr.map(a=>`<span class="chip2">${AMEN_
 const ZERO_NONE=new Set(['brokerage','setup_cost','deposit']);
 const COST_L=[['rent','Rent'],['maintenance','Maintenance'],['deposit','Deposit (refundable)'],['setup_cost','One-time setup share'],['brokerage','Brokerage'],['electricity','Electricity'],['wifi','Wi-Fi'],['cook','Cook'],['maid','Maid'],['food','Food']];
 function moreBlocks(r){ const out=[];
-  if((r.highlights||[]).length) out.push(`<div class="sec"><h4>Why you may like it</h4><ul class="hl">${r.highlights.map(h=>`<li>${esc(h)}</li>`).join('')}</ul></div>`);
+  if((r.highlights||[]).length) out.push(`<div class="sec"><h4>Why you may like it</h4><ul class="hl">${r.highlights.slice(0,3).map(h=>`<li>${esc(h)}</li>`).join('')}</ul></div>`);
   const mates=(r.mates||[]).filter(m=>m&&(m.gender||m.age||m.work||m.about));
-  if(mates.length) out.push(`<div class="sec"><h4>Your flatmates</h4><ul class="mates">${mates.map(m=>`<li><b>${m.gender==='Female'?'👩':m.gender==='Male'?'👨':'🧑'} ${esc([m.gender==='Female'?'Woman':m.gender==='Male'?'Man':'Flatmate',m.age?m.age+' yrs':''].filter(Boolean).join(', '))}</b>${m.work?` · ${esc(m.work)}`:''}${m.about?`<span>${esc(m.about)}</span>`:''}</li>`).join('')}</ul></div>`);
+  if(mates.length&&r.kind!=='Whole flat for rent') out.push(`<div class="sec"><h4>Your flatmates</h4><ul class="mates">${mates.map(m=>`<li><b>${m.gender==='Female'?'👩':m.gender==='Male'?'👨':'🧑'} ${esc([m.gender==='Female'?'Woman':m.gender==='Male'?'Man':'Flatmate',m.age?m.age+' yrs':''].filter(Boolean).join(', '))}</b>${m.work?` · ${esc(m.work)}`:''}${m.about?`<span>${esc(m.about)}</span>`:''}</li>`).join('')}</ul></div>`);
   if((r.amen||[]).length) out.push(`<div class="sec"><h4>In the society</h4>${chips(r.amen)}</div>`);
   if((r.inHome||[]).length) out.push(`<div class="sec"><h4>In the home</h4>${chips(r.inHome)}</div>`);
   if((r.extras||[]).length) out.push(`<div class="sec"><h4>Also</h4>${chips(r.extras)}</div>`);
-  const c=r.costs||{}; const rows=COST_L.filter(([k])=>c[k]!=null).map(([k,l])=>`<dt>${l}</dt><dd>${c[k]===0?(ZERO_NONE.has(k)?'None':'Included in rent'):inr(c[k])}</dd>`);
+  const c=r.costs||{}; const rows=COST_L.filter(([k])=>c[k]!=null&&!['rent','deposit'].includes(k)).map(([k,l])=>`<dt>${l}</dt><dd>${c[k]===0?(ZERO_NONE.has(k)?'None':'Included in rent'):inr(c[k])}</dd>`);
   if(c.other) rows.push(`<dt>Other</dt><dd>${esc(c.other)}</dd>`);
-  if(rows.length>=2) out.push(`<div class="sec"><h4>Costs</h4><dl class="facts">${rows.join('')}</dl></div>`);
+  if(rows.length) out.push(`<div class="sec"><h4>Costs</h4><dl class="facts">${rows.join('')}</dl></div>`);
   const L=r.lease||{}; const lease=[['Notice period',L.notice],['Lock-in',L.lock_in],['Minimum stay',L.min_stay],['Available until',L.until]].filter(x=>x[1]);
   if((r.rules||[]).length||lease.length) out.push(`<div class="sec"><h4>House rules and terms</h4>${(r.rules||[]).length?`<ul class="hl">${r.rules.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${lease.length?`<dl class="facts">${lease.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:''}</div>`);
   if((r.nearby||[]).length) out.push(`<div class="sec"><h4>Nearby</h4><ul class="hl">${r.nearby.map(n=>`<li>📍 ${esc(n.place)}${n.distance?` · ${esc(n.distance)}`:''}</li>`).join('')}</ul></div>`);
-  return out.join(''); }
+  const primary=out.filter(x=>/<h4>(Why you may like it|Costs|Your flatmates)/.test(x)),secondary=out.filter(x=>!primary.includes(x));return primary.join('')+(secondary.length?'<details class="listing-more"><summary>Amenities, house rules & nearby</summary>'+secondary.join('')+'</details>':''); }
 const fmtPh=p=>p.slice(0,5)+' '+p.slice(5);
 const ROLE={owner:'Owner',flatmate:'Flatmate',poster:'Posted it',caretaker:'Caretaker',contact:'Contact'};
 function peopleHTML(L,id){ const ppl=L.people||(L.phones||[]).map(p=>({phone:p}));
@@ -792,7 +793,7 @@ function lockedPreview(r){ const k=r.lock||{}, ppl=k.people||[], rows=[];
   if(k.words) li.push(`📝 The full post (${k.words} words)`);
   return `<div class="preview">${rows.join('')}${li.length?`<ul class="hl">${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`; }
 function mdLite(t){ return esc(t||'').replace(/^#{1,6}\s*(.+)$/gm,'<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^[ \t]*[*\-][ \t]+/gm,'• '); }
-function lockBlock(r){return `<div class="pay"><h4>${contactLabel(r)}</h4>${lockedPreview(r)}<div data-journey-id="${esc(r.id)}" data-journey-rent="${Number(r.rent)||0}" data-journey-title="${esc(title(r)+' · '+place(r))}" data-journey-label="${esc(contactLabel(r))}"><p class="note">Checking your access…</p></div></div>`;}
+function lockBlock(r){return `<div class="pay"><h4>${contactLabel(r)}</h4><div data-journey-id="${esc(r.id)}" data-journey-rent="${Number(r.rent)||0}" data-journey-title="${esc(title(r)+' · '+place(r))}" data-journey-label="${esc(contactLabel(r))}"><p class="note">Checking your access…</p></div></div>`;}
 async function fetchLock(id){if(window.hfJourney) hfJourney.scan();}
 const PRICE=(window.hfOffers&&hfOffers.PRICE)||{one:499,month:699}; let CONC=false;
 async function pay(plan,id){const item=id||S.open,r=DATA.find(x=>x.id===item);return window.hfJourney.begin(plan,{id:item||'',title:r?title(r):'Every place in Bangalore',label:r?contactLabel(r):'Contact the flatmate'});}

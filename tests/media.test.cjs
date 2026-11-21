@@ -17,8 +17,8 @@ test('opened listing carousel retains photo-only order and the real photo count'
 test('a one-photo card gets a second vibe slide and working navigation controls',()=>{
  const d=render(['first.jpg']);assert.equal(d.querySelector('.track').children.length,2);assert.equal(d.querySelectorAll('[data-act="slide"]').length,2);
 });
-test('missing photos keep an honest placeholder before the vibe; no unselected GIF is invented',()=>{
- const d=render([]);assert(d.querySelector('.track').firstElementChild.classList.contains('nophoto'));assert(d.querySelector('.track').children[1].classList.contains('vibe-slide'));const plain=render(['first.jpg'],false,'missing');assert.equal(plain.querySelector('.vibe-slide'),null);assert.equal(plain.querySelector('.track').children.length,1);
+test('missing photos show the selected illustration first and the honest placeholder second',()=>{
+ const d=render([]);assert(d.querySelector('.track').firstElementChild.classList.contains('vibe-slide'));assert(d.querySelector('.track').children[1].classList.contains('nophoto'));assert.match(d.querySelector('.vibe-slide img').getAttribute('src'),/fixtureGif/);assert.match(d.querySelector('.vibe-slide').textContent,/No photos shared/);const plain=render(['first.jpg'],false,'missing');assert.equal(plain.querySelector('.vibe-slide'),null);assert.equal(plain.querySelector('.track').children.length,1);
 });
 test('vibe slides defer loading, offer a reduced-motion still, and preserve attribution',()=>{
  const d=render(['first.jpg']),v=d.querySelector('.vibe-slide');assert.equal(v.querySelector('img').getAttribute('src'),null);assert.match(v.querySelector('source').media,/prefers-reduced-motion/);assert.match(v.querySelector('source').dataset.srcset,/480w_s.jpg/);assert.equal(v.querySelector('a').href,'https://giphy.com/gifs/fixtureGif');assert.match(v.textContent,/Sunny and social/);

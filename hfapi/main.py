@@ -63,7 +63,7 @@ def src_of(req: Request):
     try: d = json.loads(urllib.parse.unquote(raw)) if raw else None
     except Exception: return None
     if not isinstance(d, dict): return None
-    keep = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'gbraid', 'wbraid', 'fbclid', 'rdt_cid', 'msclkid', 'ref', 'lp', 't')
+    keep = ('utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'gclid', 'gbraid', 'wbraid', 'fbclid', 'rdt_cid', 'msclkid', 'ref', 'lp', 't', 'landing_experiment', 'landing_variant')
     out = {w: {k: str(v)[:160] for k, v in d[w].items() if k in keep} for w in ('f', 'l') if isinstance(d.get(w), dict)}
     return json.dumps(out, separators=(',', ':')) if out else None
 
@@ -80,7 +80,7 @@ def src_props(src):
     try: d = json.loads(src) if src else {}
     except Exception: d = {}
     l, f = d.get('l') or {}, d.get('f') or {}
-    return {'src_last': channel(l), 'src_first': channel(f), 'src_campaign': l.get('utm_campaign'), 'src_term': l.get('utm_term'), 'src_content': l.get('utm_content')}
+    return {'src_last': channel(l), 'src_first': channel(f), 'src_campaign': l.get('utm_campaign'), 'src_term': l.get('utm_term'), 'src_content': l.get('utm_content'), 'landing_experiment':l.get('landing_experiment'), 'landing_variant':l.get('landing_variant')}
 
 def capi_purchase(uid, row, req: Request = None):
     """Meta Conversions API: one Purchase per paid order, same event id as the browser pixel (the order id). Off until
@@ -380,12 +380,15 @@ def listing(lid: str, req: Request):
     d = locked().get(lid)
     if not d: raise HTTPException(404, 'Unknown place.')
     u = user(req)
-    if not u: return JSONResponse({'need': 'login'}, status_code=401)
+    if not u:
+        if lid in withheld_listings(): return JSONResponse({'need':'review','review_hold':True},status_code=503)
+        return JSONResponse({'need': 'login'}, status_code=401)
     ok, _ = entitled(u['id'], lid)
+    if lid in withheld_listings() and not ok:return JSONResponse({'need':'review','review_hold':True},status_code=503)
     if not ok: return JSONResponse({'need': 'pay', 'plans': PLANS}, status_code=402)
     with closing(db()) as c:
         c.execute('INSERT INTO access_views VALUES(?,?,?) ON CONFLICT(user_id,listing_id) DO UPDATE SET at=excluded.at',(u['id'],lid,int(time.time())));c.commit()
-    return {k: v for k, v in d.items() if k != 'pid'}
+    return {**{k: v for k, v in d.items() if k != 'pid'}, 'review_hold':lid in withheld_listings()}
 
 # ---------- payments (Razorpay) ----------
 def rz_auth(): return (E('RAZORPAY_KEY_ID'), E('RAZORPAY_KEY_SECRET'))
@@ -456,6 +459,7 @@ async def retain(req:Request,response:Response):
     u=user(req);b=await req.json();uid=u['id'] if u else None
     actor=quote_actor(req,response);lid=str(b.get('listing_id') or '')
     limit('retain:'+actor,12,3600)
+    if lid in withheld_listings():raise HTTPException(409,'This listing is under review. Please choose another place.')
     if lid and (lid not in live_places() or lid in closed_ids()):raise HTTPException(409,'This place is no longer available. Try another match.')
     reason=b.get('reason')
     pending=None
@@ -866,6 +870,7 @@ def _page(status, title, body):
 def short_link(sid: str):
     """The link people copy and share: /r/<id> opens the place page (or the place it moved to, or the app)."""
     sid = sid.strip('/').lower()[:6]
+    if sid in withheld_listings(): return review_page()
     live = _json_cached(f'{BASE}/data/places_live.json'); gone = _json_cached(f'{BASE}/data/gone.json')
     if sid in live: return RedirectResponse(live[sid], status_code=301)
     g = gone.get(sid) or {}
@@ -889,6 +894,7 @@ def old_place(rest: str):
     live = _json_cached(f'{BASE}/data/places_live.json'); gone = _json_cached(f'{BASE}/data/gone.json')
     if m:
         sid = m.group(1)
+        if sid in withheld_listings(): return review_page()
         if sid in live: return _place_redirect_or_refresh(live[sid], '/bangalore/' + rest)
         g = gone.get(sid)
         if g and g.get('moved'): return _place_redirect_or_refresh(g['moved'], '/bangalore/' + rest)
@@ -956,6 +962,13 @@ async def parse(req: Request):
 # ---------- conversion journey: one free unlock, linked identities, contact outcomes ----------
 def live_places(): return _json_cached(f'{BASE}/data/places_live.json')
 
+def withheld_listings(): return set(_json_cached(f'{BASE}/data/withheld_listings.json').get('held', {}))
+
+def review_page():
+    response = _page(503, 'This listing is under review', '<p>We are checking the details of this listing. Explore other available places while we review it.</p><p><a class="btn pri" href="/app/">Explore places</a></p>')
+    response.headers.update({'Retry-After':'3600','Cache-Control':'no-store','X-Robots-Tag':'noindex'})
+    return response
+
 def closed_ids():
     with closing(db()) as c: return [r[0] for r in c.execute("SELECT listing_id FROM listing_status WHERE status='closed'")]
 
@@ -984,10 +997,11 @@ def free_status(req:Request):
     u=user(req);nonce=trial_device(req) or secrets.token_hex(24)
     enabled=E('FREE_UNLOCK_ON','1')=='1'
     result={'enabled':enabled,'eligible':False,'needs_login':not bool(u),'needs_phone':False,'needs_google':False}
+    with closing(db()) as c:
+        device_used=c.execute('SELECT 1 FROM free_unlocks WHERE device_key=?',(_trial_key('device',nonce),)).fetchone()
+        used=c.execute('SELECT listing_id FROM free_unlocks WHERE user_id=?',(u['id'],)).fetchone() if u else None
+    result['device_used']=bool(device_used)
     if u:
-        with closing(db()) as c:
-            used=c.execute('SELECT listing_id FROM free_unlocks WHERE user_id=?',(u['id'],)).fetchone()
-            device_used=c.execute('SELECT 1 FROM free_unlocks WHERE device_key=?',(_trial_key('device',nonce),)).fetchone()
         result.update(eligible=enabled and not bool(used or device_used),used_listing=used['listing_id'] if used else None,
                       needs_phone=not bool(u['phone_verified']),needs_google=False)
     resp=JSONResponse(result,headers={'Cache-Control':'no-store'})
@@ -1003,6 +1017,7 @@ async def free_claim(req:Request):
     nonce=trial_device(req)
     if not nonce: raise HTTPException(409,'Please reload the contact options and try again. Cookies are needed for the free unlock.')
     b=await req.json();lid=str(b.get('listing_id') or '')
+    if lid in withheld_listings():raise HTTPException(409,'This listing is under review. Please choose another place.')
     if lid not in live_places() or lid in closed_ids(): raise HTTPException(409,'This place is no longer available. Choose another place for your free unlock.')
     ok,access=entitled(u['id'],lid)
     if ok:

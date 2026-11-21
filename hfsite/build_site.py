@@ -81,7 +81,7 @@ def avail_label(r):
 KSHORT = {'Room in shared flat': 'Room', 'Whole flat for rent': 'Whole flat', 'PG / co-living': 'PG'}
 FOR = {'Female': 'women', 'Male': 'men'}
 def contact_label(r):
-    return {'Room in shared flat': 'Contact the flatmate', 'PG / co-living': 'Contact the PG'}.get(r['kind'], 'Contact the owner')
+    return {'Room in shared flat': 'Contact the flatmate', 'PG / co-living': 'Contact the PG'}.get(r['kind'], 'Contact the poster')
 def title_of(r):
     k = r['kind']; b = r.get('bhk') or ''
     if k == 'Room in shared flat': t = f'Room in {b}' if b else 'Room in a shared flat'
@@ -151,6 +151,7 @@ def head(title, desc, path, robots='index,follow', og_img='/assets/og/bangalore.
 {('<style>' + HF_CSS + '</style><link rel="prefetch" href="/assets/hf.css?v=' + VER + '" as="style">') if inline_css else '<link rel="stylesheet" href="/assets/hf.css?v=' + VER + '">'}
 <link rel="stylesheet" href="/assets/journey.css?v={VER}">
 {lds}
+<script src="/assets/landing.js?v={VER}"></script>
 {ANALYTICS}
 <script src="/assets/an.js?v={VER}" defer></script>{extra}
 </head>
@@ -187,11 +188,14 @@ def crumbs(items):
     ld = {'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [{'@type': 'ListItem', 'position': i + 1, 'name': n, 'item': SITE + p} for i, (n, p) in enumerate(items)]}
     return '<nav class="crumbs wrap" aria-label="Breadcrumb">' + ' › '.join(out) + '</nav>', ld
 
-def card(r, dist_from=None, eager=False, sizes=None):
+def card(r, dist_from=None, eager=False, sizes=None, browse=False):
     ph = (r.get('photos') or [])[:1]
     title = title_of(r) + (' · ' + r['loc'] if r.get('loc') else '')
     alt = photo_alt(r)
     img = pic(ph[0], alt, eager, sizes or CARD_SIZES, card=True) if ph else f'<div class="none">{esc(r.get("bhk") or KSHORT[r["kind"]])}<small>No photos in the post</small></div>'
+    if not ph and r.get('gif') in GIFS:
+        g=GIFS[r['gif']]
+        img=(f'<figure class="card-vibe"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://media.giphy.com/media/{esc(g["id"])}/480w_s.jpg"><img src="https://media.giphy.com/media/{esc(g["id"])}/giphy.webp" alt="Vibe illustration, no property photos shared" width="640" height="480" loading="lazy"></picture><figcaption>Vibe illustration · No photos shared · GIPHY</figcaption></figure>')
     heat = (r.get('cc') or 0) + (r.get('rc') or 0)
     new = (NOW - posted(r)).total_seconds() < 86400
     badge = '<span class="badge">New today</span>' if new else ('<span class="badge hot">🔥 In demand</span>' if heat >= HOT else '')
@@ -208,7 +212,7 @@ def card(r, dist_from=None, eager=False, sizes=None):
     if heat: ex.append(f'👀 {heat} interested')
     by = r.get('by') or 'Anonymous'
     rent = f'{money(r["rent"])}<small>/month</small>' if r.get('rent') else '<small>Rent not given</small>'
-    return f'''<a class="card" href="{r['_url']}" data-id="{r['id']}">
+    return f'''<a class="card" href="{('/app/?open='+r['id']) if browse else r['_url']}" data-id="{r['id']}" data-listing-card="{r['id']}">
 <div class="ph">{img}{badge}{stk}</div>
 <div class="bd"><div class="rent">{rent}</div><div class="t">{esc(title)}</div>{('<div class="soc">🏢 ' + esc(r['soc']) + '</div>') if r.get('soc') else ''}<div class="st">{st_}</div><div class="ex">{' · '.join(ex)}</div>
 <div class="by"><span class="ini"{av_attr(r)}>{esc(by[0])}</span>{esc(by)} · {ago(r)}</div></div></a>'''
@@ -245,12 +249,12 @@ def stats_for(rs):
             'median': int(round(st.median(rooms), -2)) if rooms else None, 'dep': int(round(st.median(deps), -3)) if deps else None,
             'women': sum(r.get('for') == 'Female' for r in rs), 'men': sum(r.get('for') == 'Male' for r in rs), 'any': min((r['rent'] for r in rs if r.get('rent')), default=None)}
 
-def stat_boxes(s):
-    b = ['<div class="stat"><b>Fresh listings</b><span>Added daily</span></div>']
-    if s['median']: b.append(f'<div class="stat"><b>{money(s["median"])}</b><span>typical single room</span></div>')
-    if s['dep']: b.append(f'<div class="stat"><b>{money(s["dep"])}</b><span>typical deposit</span></div>')
-    if s['women']: b.append('<div class="stat"><b>Women welcome</b><span>Explore matching rooms</span></div>')
-    return '<div class="stats">' + ''.join(b) + '</div>'
+def stat_boxes(s, query=''):
+    base=dict(urllib.parse.parse_qsl(query))
+    def tile(text, filters):
+        href='/app/?'+urllib.parse.urlencode({**base,**filters})
+        return f'<a class="stat" data-app-link="quick_filter" href="{esc(href)}"><b>{text}</b><span>Explore places ↗</span></a>'
+    return '<div class="stats">'+''.join([tile('Shared flats',{'kind':'room'}),tile('Whole flats',{'kind':'flat'}),tile('For women',{'for':'Female'}),tile('Under ₹15,000',{'max':'15000'})])+'</div>'
 
 def faq_block(faqs):
     if not faqs: return ''
@@ -276,7 +280,7 @@ shutil.rmtree(f'{HERE}/bangalore', ignore_errors=True)
 from page_state import PageState, UPD   # honest dates + 7-day index hold (20 Nov 2026)
 PS = PageState(HERE, TODAY)
 UPDATED = UPD   # each page's own date replaces this marker in write()
-VER = hashlib.sha1(open(f'{HERE}/assets/hf.css', 'rb').read() + open(f'{HERE}/assets/hf.js', 'rb').read() + open(f'{HERE}/assets/an.js', 'rb').read() + open(f'{HERE}/assets/offers.js', 'rb').read() + open(f'{HERE}/assets/journey.js', 'rb').read() + open(f'{HERE}/assets/journey.css', 'rb').read()).hexdigest()[:8] if os.path.exists(f'{HERE}/assets/hf.js') else '1'
+VER = hashlib.sha1(open(f'{HERE}/assets/hf.css', 'rb').read() + open(f'{HERE}/assets/hf.js', 'rb').read() + open(f'{HERE}/assets/an.js', 'rb').read() + open(f'{HERE}/assets/offers.js', 'rb').read() + open(f'{HERE}/assets/journey.js', 'rb').read() + open(f'{HERE}/assets/journey.css', 'rb').read() + open(f'{HERE}/assets/landing.js', 'rb').read()).hexdigest()[:8] if os.path.exists(f'{HERE}/assets/hf.js') else '1'
 def lastmod(rs): return max((posted(r) for r in rs), default=NOW).strftime('%Y-%m-%d')
 
 # which pages exist (needed by footer and links before pages are written)
@@ -366,9 +370,9 @@ ROLE = {'owner': 'Owner', 'flatmate': 'Flatmate', 'poster': 'Posted it', 'careta
 def chips(arr): return '<div class="chips">' + ''.join(f'<span class="chip2">{("<i>" + AMEN_E[a] + "</i>") if a in AMEN_E else ""}{esc(a)}</span>' for a in arr) + '</div>'
 def more_blocks(r):
     out = []
-    if r.get('highlights'): out.append('<div class="sec"><h2>Why you may like it</h2><ul class="hl">' + ''.join(f'<li>{esc(h)}</li>' for h in r['highlights']) + '</ul></div>')
+    if r.get('highlights'): out.append('<div class="sec"><h2>Why you may like it</h2><ul class="hl">' + ''.join(f'<li>{esc(h)}</li>' for h in r['highlights'][:3]) + '</ul></div>')
     mates = [m for m in r.get('mates') or [] if isinstance(m, dict) and any(m.get(k) for k in ('gender', 'age', 'work', 'about'))]
-    if mates:
+    if mates and r['kind'] != 'Whole flat for rent':
         li = []
         for m in mates:
             g = {'Female': ('👩', 'Woman'), 'Male': ('👨', 'Man')}.get(m.get('gender'), ('🧑', 'Flatmate'))
@@ -379,16 +383,18 @@ def more_blocks(r):
     if r.get('inHome'): out.append('<div class="sec"><h2>In the home</h2>' + chips(r['inHome']) + '</div>')
     if r.get('extras'): out.append('<div class="sec"><h2>Also</h2>' + chips(r['extras']) + '</div>')
     c = r.get('costs') or {}
-    rows = [f'<div><dt>{l}</dt><dd>{("None" if k in ("brokerage", "setup_cost", "deposit") else "Included in rent") if c[k] == 0 else money(c[k])}</dd></div>' for k, l in COST_L if c.get(k) is not None]
+    rows = [f'<div><dt>{l}</dt><dd>{("None" if k in ("brokerage", "setup_cost", "deposit") else "Included in rent") if c[k] == 0 else money(c[k])}</dd></div>' for k, l in COST_L if k not in ("rent","deposit") and c.get(k) is not None]
     if c.get('other'): rows.append(f'<div><dt>Other</dt><dd>{esc(c["other"])}</dd></div>')
-    if len(rows) >= 2: out.append('<div class="sec"><h2>Costs</h2><dl class="facts">' + ''.join(rows) + '</dl></div>')
+    if rows: out.append('<div class="sec"><h2>Costs</h2><dl class="facts">' + ''.join(rows) + '</dl></div>')
     L = r.get('lease') or {}
     lease = [(k, L.get(f)) for k, f in (('Notice period', 'notice'), ('Lock-in', 'lock_in'), ('Minimum stay', 'min_stay'), ('Available until', 'until')) if L.get(f)]
     if r.get('rules') or lease:
         out.append('<div class="sec"><h2>House rules and terms</h2>' + (('<ul class="hl">' + ''.join(f'<li>{esc(x)}</li>' for x in r['rules']) + '</ul>') if r.get('rules') else '')
                    + (('<dl class="facts">' + ''.join(f'<div><dt>{k}</dt><dd>{esc(v)}</dd></div>' for k, v in lease) + '</dl>') if lease else '') + '</div>')
     if r.get('nearby'): out.append('<div class="sec"><h2>Nearby</h2><ul class="hl">' + ''.join(f'<li>📍 {esc(n["place"])}{(" · " + esc(n["distance"])) if n.get("distance") else ""}</li>' for n in r['nearby']) + '</ul></div>')
-    return ''.join(out)
+    primary=[x for x in out if '<h2>Why you may like it' in x or '<h2>Costs' in x or '<h2>Your flatmates' in x]
+    secondary=[x for x in out if x not in primary]
+    return ''.join(primary)+(('<details class="listing-more"><summary>Amenities, house rules & nearby</summary>'+''.join(secondary)+'</details>') if secondary else '')
 WA_SVG = ICONS.get('whatsapp-logo-fill', '')
 def locked_preview(r):
     k = r.get('lock') or {}; ppl = k.get('people') or []
@@ -415,7 +421,7 @@ def place_page(r):
     photos = r.get('photos') or []
     gal = ('<div class="galw"><div class="gal">' + ''.join(pic(p, photo_alt(r, i + 1, len(photos)), i == 0, '(max-width:600px) 86vw, 520px') for i, p in enumerate(photos)) + '</div>'
            + (f'<button class="garrow l" type="button" aria-label="Previous photo">‹</button><button class="garrow r" type="button" aria-label="Next photo">›</button><div class="pcount"><span class="pc-i">1</span> / {len(photos)}</div>' if len(photos) > 1 else '') + '</div>') if photos else ''
-    facts = '<dl class="facts">' + ''.join(f'<div><dt>{k}</dt><dd>{esc(f(r))}</dd></div>' for k, f in FACT_ROWS if f(r)) + '</dl>'
+    facts = '<dl class="facts">' + ''.join(f'<div><dt>{k}</dt><dd>{esc(f(r))}</dd></div>' for k, f in FACT_ROWS if k in ('Rent','Deposit','Area','Furnishing','Home','For') and f(r)) + '</dl>'
     tags = '<div class="tags">' + ''.join(f'<span class="tag">{esc(x)}</span>' for x in (r.get('tags') or [])) + '</div>' if r.get('tags') else ''
     quote = f'<p class="prose">“{esc(r["quote"])}”</p>' if r.get('quote') else ''
     about_mates = f'<p class="prose">{esc(r["mabout"])}</p>' if r.get('mabout') else ''
@@ -436,13 +442,13 @@ def place_page(r):
 {('<p class="note alsoas">The same person also offers this flat as ' + ' or '.join(esc(x) for x in r['alsoAs']) + '.</p>') if r.get('alsoAs') else ''}
 {facts}
 {more_blocks(r)}
-{('<div class="sec" style="padding-top:18px"><h2>Who you will live with</h2>' + about_mates + quote + tags + '</div>') if (about_mates or quote) else (('<div class="sec" style="padding-top:18px"><h2>Good to know</h2>' + tags + '</div>') if tags else '')}
-<div class="who"><span class="ini"{av_attr(r)}>{esc(by[0])}</span><div><b>Posted by {esc(by)}</b><div class="note">{esc(poster_history(r))} · last name hidden for privacy</div></div></div>
+{('<div class="sec" style="padding-top:18px"><h2>Who you will live with</h2>' + about_mates + quote + tags + '</div>') if r['kind'] != 'Whole flat for rent' and (about_mates or quote) else (('<div class="sec" style="padding-top:18px"><h2>Good to know</h2>' + tags + '</div>') if tags else '')}
+<div class="who"><span class="ini"{av_attr(r)}>{esc(by[0])}</span><div><b>Posted by {esc(by)}</b><div class="note">Last name hidden for privacy</div></div></div>
 <div class="share"><label for="shl">Link to this place</label><div class="shrow"><input id="shl" readonly value="{SITE}/r/{r['id']}"><button class="btn" type="button" data-copy="{SITE}/r/{r['id']}">🔗 Copy</button><button class="btn" type="button" data-share="{SITE}/r/{r['id']}" hidden>Share</button></div></div>
 </div>
 <aside class="lock" id="lock" data-n="{len(LIVE)}">
-<h2>{contact_label(r)}</h2>
-<p>Talk to the person who posted this place. No broker in between.</p>{locked_preview(r)}
+<h2>Like this place?</h2>
+<p>Get in touch and arrange a viewing.</p>
 <div data-journey-id="{r['id']}" data-journey-rent="{r.get('rent') or 0}" data-journey-title="{esc(h1)}" data-journey-photos="{esc(json.dumps(['/p/'+p for p in (r.get('photos') or [])[:3]]))}" data-journey-label="{esc(contact_label(r))}"><a class="btn pri" href="/app/?open={r['id']}">See contact options</a></div>
 <p class="note">Never pay a deposit or token money before you see the place.</p>
 <p class="note" style="margin-top:12px"><button class="linkbtn" data-save="{r['id']}" type="button">Save this place</button> · <button class="linkbtn" data-report="{r['id']}" type="button">Report</button> · <button class="linkbtn" data-claim="{r['id']}" type="button">I posted this: remove it</button></p>
@@ -576,7 +582,7 @@ for a in sorted(AREA_PAGES):
 <p class="answer">{esc(answer)}</p>
 {(lambda t: f'<p class="prose asof">{esc(t)} <a href="/bangalore/rent-report/">Bangalore rent report</a></p>' if t else '')(as_of_area(a, rs))}
 <p class="updated">Updated {UPDATED}</p>
-{stat_boxes(s)}
+{stat_boxes(s, "area="+urllib.parse.quote(a))}
 <div class="chips" style="margin-top:10px">{sub}<a class="chip" href="/app/?area={qs(a)}">Filter these places</a></div>
 {area_listings(a, rs) or f'<section class="sec"><h2>Places in {esc(a)}, newest first</h2><div class="grid">' + ''.join(card(r, eager=i < 2) for i, r in enumerate(rs)) + '</div></section>'}
 {alert_box('area=' + qs(a), 'in ' + a)}
@@ -626,9 +632,9 @@ for sl, h1, noun, f, q in NEEDS:
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1>
 <p class="answer">Explore {esc(noun)} in Bangalore. New listings added every day.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
-<div class="chips">{''.join(f'<a class="chip" href="/bangalore/{AREA[a]}/">{esc(a)} <span aria-hidden="true">↗</span></a>' for a, n in by_a.most_common(10))}</div>
+<div class="chips">{''.join(f'<a class="chip" href="/app/?{q}&amp;area={urllib.parse.quote(a)}" data-app-link="area">{esc(a)} <span aria-hidden="true">↗</span></a>' for a, n in by_a.most_common(10))}</div>
 <p class="prose" style="margin-top:14px">{esc(NEED_TEXT.get(sl, ('', []))[0])}</p>
-<section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(rs[:PER_PAGE]))}</div>
+<section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2, browse=True) for i, r in enumerate(rs[:PER_PAGE]))}</div>
 {pager(path, npg, 1)}<p><a class="more" href="/app/?{q}">Explore matching places →</a></p></section>
 {(lambda fq: '<section class="sec"><h2>Questions</h2>' + faq_block(fq) + '</section>' if fq else '')(page_faqs('filter', rs, 'Bangalore', [{'q': a, 'a': b} for a, b in (NEED_TEXT.get(sl) or ('', []))[1]], 'filters', sl, {}))}
 </div></main>{footer()}'''
@@ -660,20 +666,33 @@ s = stats_for(LIVE)
 city_tx = TX.get('city', {})
 cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/')])
 area_tiles = ''.join(f'<a class="tile" href="/bangalore/{AREA[a]}/">{esc(a)}<span aria-hidden="true">↗</span></a>' for a in sorted(AREA_PAGES, key=lambda a: (-len(BY_AREA[a]), a)))
-need_tiles = ''.join(f'<a class="tile" href="/bangalore/{sl}/">{esc(h1.replace(" in Bangalore", ""))}<span aria-hidden="true">↗</span></a>' for sl, (h1, n) in NEED_PAGES.items())
-hub_tiles = ''.join(f'<a class="tile" href="/bangalore/near/{sl}/">{esc(NEAR[sl][0][0])}<span aria-hidden="true">↗</span></a>' for sl in sorted(NEAR_PAGES))
-body = f'''{head(f'Flats and Flatmates in Bangalore: {s["n"]} rooms, no brokerage | HiFlatmate', f'All {s["n"]} live rooms, flats and PGs in Bangalore by area, office, metro station and budget. A single room typically costs {money(s["median"])} a month. Updated {UPDATED}.', '/bangalore/', 'index,follow', '/assets/og/bangalore.png', [ld])}
+need_tiles = ''.join(f'<a class="tile" href="/app/?{dict((x[0],x[4]) for x in NEEDS)[sl]}" data-app-link="need">{esc(h1.replace(" in Bangalore", ""))}<span aria-hidden="true">↗</span></a>' for sl, (h1, n) in NEED_PAGES.items())
+hub_tiles = ''.join(f'<a class="tile" href="/app/?near={urllib.parse.quote(NEAR[sl][0][0])}&amp;lat={NEAR[sl][1][0]}&amp;lng={NEAR[sl][1][1]}" data-app-link="near">{esc(NEAR[sl][0][0])}<span aria-hidden="true">↗</span></a>' for sl in sorted(NEAR_PAGES))
+city_archive_pages=extra_pages('/bangalore/', 'Flats and flatmates in Bangalore', 'Fresh rooms, flats and flatmates in Bangalore, newest first.', 'All places in Bangalore', LIVE, 20, lambda r,e:card(r,eager=e), [('Home','/'),('Bangalore','/bangalore/')])
+area_options=''.join(f'<option value="{esc(a)}">{esc(a)}</option>' for a in sorted(BY_AREA))
+area_app_tiles=''.join(f'<a class="chip" href="/app/?area={urllib.parse.quote(a)}" data-app-link="area">{esc(a)} ↗</a>' for a in sorted(BY_AREA,key=lambda a:-len(BY_AREA[a]))[:8])
+city_quick=[('👩 For women','for=Female'),('👨 For men','for=Male'),('🏠 Shared flats','kind=room'),('🔑 Whole flats','kind=flat'),('💸 Under ₹15,000','max=15000')]
+body = f'''{head('Flats and Flatmates in Bangalore | HiFlatmate', 'Find a flat or flatmate in Bangalore. Browse photos, rent and move-in dates. New listings added every day. No brokerage.', '/bangalore/', 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
-<main class="page gut"><div class="wrap"><h1>Flats and flatmates in Bangalore</h1>
-<p class="answer">HiFlatmate lists {s["n"]} rooms, flats and PGs in Bangalore, posted in the last 30 days. Single rooms in shared flats cost {money(s["min"])} to {money(s["max"])} a month, typically {money(s["median"])}.</p>
-<p class="updated">Updated {UPDATED}</p>{stat_boxes(s)}
-<section class="sec"><h2>Pick an area</h2><div class="tiles">{area_tiles}</div></section>
-<section class="sec"><h2>Near your office</h2><div class="tiles">{hub_tiles}</div></section>
-{hub_links()}
-<section class="sec"><h2>By need</h2><div class="tiles">{need_tiles}</div></section>
-<section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(LIVE[:20]))}</div>{pager('/bangalore/', extra_pages('/bangalore/', 'Flats and flatmates in Bangalore', f'All {s["n"]} rooms, flats and PGs in Bangalore, newest first.', 'All places in Bangalore', LIVE, 20, lambda r, e: card(r, eager=e), [('Home', '/'), ('Bangalore', '/bangalore/')]), 1)}<p><a class="more" href="/app/">Find your match →</a></p></section>
-{f'<section class="sec"><h2>Finding a room in Bangalore</h2><div class="prose"><p>{esc(city_tx["about"])}</p></div></section>' if city_tx.get('about') else ''}
-{(lambda fq: f'<section class="sec"><h2>Questions</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('city', LIVE, 'Bangalore', [], 'city', None, {}, tail=[] if FAQ.get('city') else (city_tx.get('faqs') or [])))}{'<p><a class="more" href="/bangalore/questions/">All questions and answers →</a></p>' if FAQ.get('city') else ''}
+<main class="page gut city-entry"><div class="wrap">
+<section class="city-intro"><span class="browse-kicker">YOUR NEXT MOVE</span><h1>Find your place in Bangalore.</h1><p class="answer">No brokerage. New listings added every day.</p>
+<form action="/app/" method="get" class="city-search" data-browse-form>
+<label>Area<select name="area"><option value="">Anywhere in Bangalore</option>{area_options}</select></label>
+<label>Budget<select name="max"><option value="">Any budget</option><option value="10000">Up to ₹10,000</option><option value="15000">Up to ₹15,000</option><option value="20000">Up to ₹20,000</option><option value="30000">Up to ₹30,000</option></select></label>
+<label>Looking for<select name="kind"><option value="">Room or whole flat</option><option value="room">Room in a shared flat</option><option value="flat">Whole flat</option></select></label>
+<label>Preference<select name="for"><option value="">For anyone</option><option value="Female">For women</option><option value="Male">For men</option></select></label>
+<button class="btn pri" type="submit">View places ↗</button></form>
+<div class="browse-quick">{''.join(f'<a href="/app/?{q}" data-app-link="quick_filter">{label}</a>' for label,q in city_quick)}</div>
+</section>
+<section class="sec city-preview"><div class="browse-section-head"><h2>Take a look around</h2><a href="/app/" data-app-link="all" class="more">See all ↗</a></div><div class="grid">{''.join(card(r,eager=i<2,browse=True) for i,r in enumerate(LIVE[:6]))}</div></section>
+<section class="sec"><h2>Have an area in mind?</h2><div class="chips">{area_app_tiles}</div></section>
+<details class="browse-directory"><summary>Explore areas, offices & Bangalore guides</summary>
+<section class="sec"><h2>Area guides</h2><div class="tiles">{area_tiles}</div></section>
+<section class="sec"><h2>Near your office</h2><div class="tiles">{hub_tiles}</div></section>{hub_links()}
+<section class="sec"><h2>More listing pages</h2>{pager('/bangalore/',city_archive_pages,1)}</section>
+{f'<section class="sec"><h2>Finding a room in Bangalore</h2><p class="prose">{esc(city_tx["about"])}</p></section>' if city_tx.get('about') else ''}
+</details>
+<details class="browse-directory"><summary>Questions about finding a place</summary>{faq_block(page_faqs('city',LIVE,'Bangalore',[],'city',None,{},tail=city_tx.get('faqs') or []))}</details>
 </div></main>{footer()}'''
 write('/bangalore/', body); SITEMAP_PAGES.append(('/bangalore/', lastmod(LIVE)))
 

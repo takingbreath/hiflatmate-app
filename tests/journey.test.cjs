@@ -6,9 +6,9 @@ const {JSDOM,VirtualConsole}=require('jsdom');
 const source=fs.readFileSync(__dirname+'/../hfsite/assets/journey.js','utf8');
 const BASE={one:49900,month:69900,concierge:249900},FLOOR={one:47900,month:49900,concierge:199900};
 const flush=async()=>{for(let i=0;i<12;i++)await new Promise(r=>setImmediate(r));await new Promise(r=>setTimeout(r,5));};
-function harness(initialStorage={}){
+function harness(initialStorage={},url='https://fixture.invalid/app/?open=a'){
  const vc=new VirtualConsole();
- const dom=new JSDOM('<!doctype html><body><button id="start">Contact</button><div data-journey-id="a" data-journey-title="A room in Bangalore"></div></body>',{url:'https://fixture.invalid/app/?open=a',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
+ const dom=new JSDOM('<!doctype html><body><button id="start">Contact</button><div data-journey-id="a" data-journey-title="A room in Bangalore"></div></body>',{url,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:vc});
  const w=dom.window,state={offers:false,offeredTiers:[],conciergeAvailable:true,status:'unpaid',user:true,has_paid:false,free:{enabled:false},events:[],calls:[],orders:[],open:0,sdkClosed:0,elapsed:0,offerStart:null,cycle:0,base:Math.floor(Date.now()/1000),holdOffer:null};
  const intervals=new Map();let timerId=0;w.setInterval=fn=>{intervals.set(++timerId,fn);return timerId;};w.clearInterval=id=>intervals.delete(id);Object.defineProperty(w.performance,'now',{value:()=>state.elapsed});
  const now=()=>state.base+Math.floor(state.elapsed/1000);
@@ -21,7 +21,8 @@ function harness(initialStorage={}){
   if(path==='/api/me')return reply({user:state.user?{id:999}:null,has_paid:state.has_paid,closed:[]});
   if(path==='/api/orders')return reply({orders:[],pending:null});
   if(path==='/api/free/status')return reply(state.free);
-  if(path.startsWith('/api/listing/'))return reply({},402);
+  if(path.startsWith('/api/listing/'))return state.freeClaimed?reply({text:'Fixture details',phones:['9999999999']}):reply({},402);
+  if(path==='/api/free/claim'){state.freeClaimed=true;return reply({ok:true,plan:'free',label:'Free listing',listing_id:b.listing_id,expires_at:now()+2592000});}
   if(path.startsWith('/api/offers?'))return reply(quotes());
   if(path==='/api/offers/retain'){
    if(state.holdOffer)await state.holdOffer;
@@ -86,8 +87,8 @@ test('checkout hides optional contact collection and keeps only known prefill',a
  const h=harness();try{await h.show();h.w.document.querySelector('[data-hfj-plan="month"]').click();await flush();assert.equal(h.state.checkout.hidden.contact,true);assert.equal(h.state.checkout.hidden.email,true);assert.equal(h.state.checkout.prefill.email,'qa@example.invalid');assert.equal(h.state.checkout.prefill.contact,'');assert.equal(h.state.checkout.modal.backdropclose,false);
  }finally{h.close();}
 });
-test('free unlock is discoverable on the listing and stays outside paid plan dialogs',async()=>{
- const h=harness();try{h.state.free={enabled:true,eligible:true};await h.show();assert(h.w.document.querySelector('[data-hfj-free]'));assert.equal(h.w.document.querySelector('.hfj-dialog [data-hfj-free]'),null);h.w.document.querySelector('.hfj-x').click();await flush();assert.equal(h.w.document.querySelector('.hfj-dialog [data-hfj-free]'),null);h.w.document.querySelector('.hfj-x').click();await flush();assert.equal(h.heading(),undefined);assert(h.w.document.querySelector('.hfj-trial-rescue'));assert.equal(h.state.orders.length,0);h.w.document.querySelector('.hfj-trial-rescue').click();await flush();assert.equal(h.heading(),'Choose your free unlock');
+test('eligible listing has one free primary action and unlocks without a second confirmation',async()=>{
+ const h=harness();try{h.state.free={enabled:true,eligible:true};await flush();await h.w.hfJourney.refresh();await flush();const b=h.w.document.querySelector('[data-hfj-free]');assert(b);assert.equal(b.textContent,'Unlock details for free');assert.equal(h.w.document.querySelector('[data-hfj-options]'),null);b.click();b.click();await flush();assert.equal(h.state.calls.filter(x=>x.path==='/api/free/claim').length,1);assert.equal(h.state.orders.length,0);assert.equal(h.heading(),'Your free unlock is ready');assert.equal(h.w.document.querySelector('[data-claim]'),null);
  }finally{h.close();}
 });
 for(const reason of ['paid','used'])test('no trial rescue for '+reason+' visitors',async()=>{
@@ -156,3 +157,7 @@ test('ordinary visits never rediscover an old unpaid account order',async()=>{co
 for(const kind of ['old','never_opened'])test(kind+' local payment does not produce a surprise recovery popup',async()=>{const h=harness({'hfj:pending':{order_id:'old-fixture',ctx:{id:'a'},at:Date.now()-(kind==='old'?86400000:100),checkout_opened:kind==='old'}});try{await flush();assert.equal(h.heading(),undefined);assert.equal(h.state.calls.filter(x=>x.path.startsWith('/api/pay/status/')).length,0);}finally{h.close();}});
 test('dismissed genuine unpaid checkout stays dismissed on another page load',async()=>{const h=harness();let saved;try{h.state.founder=true;await h.show();h.w.document.querySelector('[data-hfj-plan=month]').click();await flush();h.state.checkout.modal.ondismiss();await flush();assert.equal(h.heading(),'Your payment did not finish');h.w.document.querySelector('.hfj-x').click();saved=Object.fromEntries(Object.keys(h.w.localStorage).map(k=>[k,h.w.localStorage.getItem(k)]));}finally{h.close();}const again=harness(saved);try{await flush();assert.equal(again.heading(),undefined);assert.equal(again.state.calls.filter(x=>x.path==='/api/orders').length,0);}finally{again.close();}});
 test('paid success offers an optional founder call without automatic booking or messaging',async()=>{const h=harness();try{h.state.founder=true;await h.show();h.w.document.querySelector('[data-hfj-plan=month]').click();await flush();await h.state.checkout.handler({razorpay_order_id:'fixture-order'});await flush();assert.equal(h.heading(),'You’re in!');const form=h.w.document.querySelector('.hfj-founder-call');assert(form);assert.equal(form.method,'post');assert.equal(form.elements.order_id.value,'fixture-order');assert.equal(h.state.calls.filter(x=>x.path==='/api/founder-call').length,0);}finally{h.close();}});
+
+test('a browser known to have used free access is never labelled free while signed out',async()=>{const h=harness();try{h.state.user=false;h.state.free={enabled:true,needs_login:true,eligible:false,device_used:true};h.w.hfJourney.refresh();await flush();assert.equal(h.w.document.querySelector('[data-hfj-free]'),null);assert(h.w.document.querySelector('[data-hfj-options]'));assert.equal(h.state.calls.filter(x=>x.path==='/api/free/claim').length,0);}finally{h.close();}});
+
+test('an arbitrary free URL does not consume the allowance without a prior explicit click',async()=>{const h=harness({},'https://fixture.invalid/app/?open=a&free=1');try{h.state.free={enabled:true,eligible:true};await flush();assert.equal(h.state.calls.filter(x=>x.path==='/api/free/claim').length,0);}finally{h.close();}});

@@ -129,7 +129,7 @@ def area_links(a):
 def hub_links():
     ms = sorted(((sl, x) for sl, x in NP.items() if x['type'] == 'metro' and x['state'] == 'index'), key=lambda y: -len(y[1]['near']))
     offs = sorted(((sl, x) for sl, x in NP.items() if x['type'] == 'office' and x['state'] == 'index'), key=lambda y: -len(y[1]['near']))
-    t = lambda sl, x: f'<a class="tile" href="{nurl(sl)}">{esc((x.get("where") or x["name"]))}<span>{len(x["near"])}</span></a>'
+    t = lambda sl, x: f'<a class="tile" href="/app/?near={qs(x.get("where") or x["name"])}&amp;lat={x["pt"][0]}&amp;lng={x["pt"][1]}" data-app-link="near"><span>{esc(x.get("where") or x["name"])}</span></a>'
     out = ''
     if ms: out += '<section class="sec"><h2>Near a metro station</h2><div class="tiles">' + ''.join(t(*y) for y in ms) + '</div></section>'
     if offs: out += ('<section class="sec"><h2>More offices and tech parks</h2><div class="tiles">' + ''.join(t(*y) for y in offs[:24]) + '</div>'
@@ -465,7 +465,7 @@ def near_page(sl, x):
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1>{info}
 <p class="answer">{esc(answer)}</p>{f'<p class="prose asof">As of {UPDATED}: {esc(as_of_near(rs, rad))} <a href="/bangalore/rent-report/">Bangalore rent report</a></p>' if rs else ''}<p class="updated">Updated {UPDATED}</p>
-{stat_boxes(s_) if rs else ''}
+{stat_boxes(s_, "near="+qs(label if is_m else name)+"&lat="+str(pt[0])+"&lng="+str(pt[1])) if rs else ''}
 {lst}
 {alert_box(f'near={qs(label if is_m else name)}&lat={pt[0]}&lng={pt[1]}', 'near ' + short) if rs else ''}
 {f'<section class="sec"><h2>{"Best areas near " + esc(short) if rs else "Nearest areas with places"}</h2><div class="tiles">{_area_tiles(best)}</div><p class="note">Straight-line distances. Travel time depends on traffic.</p></section>' if best else ''}

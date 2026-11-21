@@ -46,7 +46,7 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>.help{font-family:Figtree,system-ui,sans-serif}</style>
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","");</script>
-<script src="/assets/an.js?v=22d47d68" defer></script>
+<script src="/assets/an.js?v=997a1a7a" defer></script>
 </head>
 <body>
 <header class="hdr gut"><div class="wrap"><a class="logo" href="/"><span class="hi">hi</span>flatmate</a><nav><a href="/bangalore/">Bangalore</a><a href="/pricing/">Pricing</a><a href="/about/">About</a></nav></div></header>
@@ -79,22 +79,26 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
 <script>
 const params=new URLSearchParams(location.search);
 let next=params.get('next')||'/app/'; if(!next.startsWith('/')||next.startsWith('//')||/[\\|\x00-\x1f]/.test(next)) next='/app/';
-const backUrl=new URL(next,location.origin);['resume','free','brief','service'].forEach(k=>backUrl.searchParams.delete(k));
+const backUrl=new URL(next,location.origin);
+const freeJourney=backUrl.searchParams.has('free');
+if(freeJourney){document.querySelector('h1').textContent='Unlock these details';document.querySelector('.sub').textContent='Verify your mobile number to continue.';}
+['resume','free','brief','service'].forEach(k=>backUrl.searchParams.delete(k));
 document.getElementById('browse-back').href=backUrl.pathname+backUrl.search;
 try{const c=JSON.parse(sessionStorage.getItem('hfj:selection')||'null'),p=JSON.parse(sessionStorage.getItem('hfj:resume')||'null');if(c)document.getElementById('login-context').textContent='Your selection is saved: '+c.title+(p?.selected?' · '+p.selected.label+' ₹'+(p.selected.amount/100).toLocaleString('en-IN')+'. We’ll take you to secure checkout after login.':'. We will bring you back after login.');}catch(e){}
 const $=id=>document.getElementById(id), msg=(t,err)=>{ $('msg').textContent=t||''; $('msg').className='msg'+(err?' err':''); };
 const T=(n,x)=>{ x=Object.assign({next:next.split('?')[0]},x||{}); try{ window.hfTrack?hfTrack(n,x):(window.__hfq=window.__hfq||[]).push([n,x]); }catch(e){} };
-T('login_view',{reason:/open=/.test(next)?'unlock_or_save':'other'});
+T('login_view',{reason:freeJourney?'free_unlock':/open=/.test(next)?'unlock_or_save':'other'});
 $('google').addEventListener('click',()=>T('login_started',{method:'google'}));
 let linking=false;
 $('google').href='/api/auth/google/start?next='+encodeURIComponent(next);
+if(freeJourney){$('google').hidden=true;document.querySelector('.or').hidden=true;$('verb').textContent='Unlock details';}
 const e=params.get('error'); if(e) T('login_error',{method:'google',reason:e}); if(e==='google_not_ready') msg('Google login opens very soon. Please use your phone for now.',true); else if(e==='identity_conflict') msg('That identity belongs to another account. Use your original account or ask support to help.',true); else if(e==='link_session') msg('Your session changed. Please sign in again to finish verification.',true); else if(e) msg('Google verification did not finish. Please try again.',true);
 fetch('/api/me').then(r=>r.json()).then(j=>{
   if(!j.user)return;
   if(params.get('verify')!=='1'){if(!e)location.replace(next);return;}
   linking=true;
-  document.querySelector('h1').textContent='Verify your free unlock';
-  document.querySelector('.sub').textContent='Verify your mobile number to unlock one listing free. One free unlock per person.';
+  document.querySelector('h1').textContent='Unlock these details';
+  document.querySelector('.sub').textContent='Verify your mobile number to continue.';
   $('verb').textContent='Verify number';
   $('google').hidden=true;document.querySelector('.or').hidden=true;
   if(j.user.phone_verified){location.replace(next);return;}
@@ -106,7 +110,7 @@ function cooldown(){ let s=45; $('resend').disabled=true; clearInterval(timer); 
 async function send(){ phone=$('phone').value.replace(/\D/g,'').slice(-10); if(!/^[6-9]\d{9}$/.test(phone)){ msg('Enter a 10-digit Indian mobile number.',true); return; }
   $('sendb').disabled=true; msg('Sending the code…'); T('login_started',{method:'phone'}); try{ await post('/api/auth/otp/start',{phone}); T('otp_sent'); $('pf').hidden=true; $('cf').hidden=false; $('ph').textContent='+91 '+phone; $('code').focus(); msg('Code sent. It can take up to a minute.'); cooldown(); }catch(err){ T('login_error',{method:'phone',step:'send',reason:String(err.message).slice(0,80)}); msg(err.message,true); } finally{ $('sendb').disabled=false; } }
 $('pf').addEventListener('submit',ev=>{ ev.preventDefault(); send(); });
-$('cf').addEventListener('submit',async ev=>{ ev.preventDefault(); const code=$('code').value.replace(/\D/g,''); if(code.length<4){ msg('Enter the code from the SMS.',true); return; } $('verb').disabled=true; msg('Checking…'); try{ const j=await post('/api/auth/otp/verify',{phone,code,link:linking}); if(j.new_user) T('sign_up',{method:'phone'}); T(linking?'identity_linked':'login',{method:'phone',new_user:!!j.new_user}); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); }catch(err){ T('login_error',{method:'phone',step:'verify',reason:String(err.message).slice(0,80)}); msg(err.message,true); $('verb').disabled=false; } });
+$('cf').addEventListener('submit',async ev=>{ ev.preventDefault(); const code=$('code').value.replace(/\D/g,''); if(code.length<4){ msg('Enter the code from the SMS.',true); return; } $('verb').disabled=true; msg('Checking…'); try{ const j=await post('/api/auth/otp/verify',{phone,code,link:linking}); if(j.new_user) T('sign_up',{method:'phone'}); T(linking?'identity_linked':'login',{method:'phone',new_user:!!j.new_user});if(freeJourney)T('free_phone_verified'); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); }catch(err){ T('login_error',{method:'phone',step:'verify',reason:String(err.message).slice(0,80)}); msg(err.message,true); $('verb').disabled=false; } });
 $('resend').addEventListener('click',async()=>{ T('otp_resend'); try{ await post('/api/auth/otp/start',{phone}); msg('New code sent.'); cooldown(); }catch(err){ msg(err.message,true); } });
 $('change').addEventListener('click',()=>{ $('cf').hidden=true; $('pf').hidden=false; $('phone').focus(); msg(''); });
 </script>

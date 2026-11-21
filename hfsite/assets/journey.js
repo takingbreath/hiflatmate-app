@@ -5,6 +5,7 @@
   const PLANS = {one:['Single',499],one_x:['Single',479],month:['All Access',699],month_x:['All Access',499],up_all:['All Access',0],concierge:['Concierge',2499],concierge_x:['Concierge',1999],up_concierge:['Concierge',0],up_concierge_x:['Concierge',0]};
   const OUTCOMES = {spoke:'Spoke to them',waiting:'Waiting for a reply',already_taken:'Already taken',post_unavailable:'Post unavailable',contact_failed:'Contact did not work',not_suitable:'Not suitable for me'};
   let pricingCohort=null;
+  const freeInFlight=new Set();
   const track = (n,p) => { if(window.hfTrack) hfTrack(n,Object.assign({journey_version:'10',pricing_cohort:pricingCohort||undefined},p||{})); };
   const storage = {get(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
   const session = {get(k){try{return JSON.parse(sessionStorage.getItem(k)||'null');}catch(e){return null;}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
@@ -46,7 +47,7 @@
   }
   const msg=(el,text,error)=>{const n=el.querySelector('.hfj-status');if(n){n.textContent=text;n.className='hfj-status hfj-note'+(error?' hfj-error':'');}};
   function context(el){return {id:el.dataset.journeyId||'',title:el.dataset.journeyTitle||'this place',label:el.dataset.journeyLabel||'Contact the flatmate',rent:Number(el.dataset.journeyRent)||0};}
-  async function listing(ctx,refresh){if(!cache.has(ctx.id)||refresh)cache.set(ctx.id,fetch('/api/listing/'+encodeURIComponent(ctx.id)).then(async r=>r.ok?await r.json():{locked:true}));return cache.get(ctx.id);}
+  async function listing(ctx,refresh){if(!cache.has(ctx.id)||refresh)cache.set(ctx.id,fetch('/api/listing/'+encodeURIComponent(ctx.id)).then(async r=>r.ok?await r.json():{locked:true,review_hold:r.status===503}));return cache.get(ctx.id);}
   function contactHTML(d,ctx){
     const people=(d.people&&d.people.length?d.people:(d.phones||[]).map(phone=>({phone}))).filter(p=>/^\d{10}$/.test(p.phone||''));
     const first=people[0],wa=first?'https://wa.me/91'+first.phone:(d.whatsapp||[])[0];
@@ -80,11 +81,20 @@
     const ctx=context(el);el.innerHTML='<p class="hfj-note" role="status">Checking your access…</p>';
     try{const [m,d]=await Promise.all([me(),listing(ctx)]);if(!el.isConnected)return;
       const closed=(m.closed||[]).includes(ctx.id),unlocked=!d.locked;
-      if(unlocked){if(window.clarity)window.clarity('pause');el.innerHTML=(closed?'<p class="hfj-note">This place has been reported taken. Your unlocked details remain available.</p>':'<p class="hfj-active">✓ Contact unlocked</p>')+contactHTML(d,ctx);trackOnce('contact:'+ctx.id,'contact_viewed',{item_id:ctx.id});
+      if(unlocked){if(window.clarity)window.clarity('pause');el.innerHTML=(d.review_hold?'<p class="hfj-note">This listing is under review. Your previously unlocked details remain available.</p>':closed?'<p class="hfj-note">This place has been reported taken. Your unlocked details remain available.</p>':'<p class="hfj-active">✓ Contact unlocked</p>')+contactHTML(d,ctx);trackOnce('contact:'+ctx.id,'contact_viewed',{item_id:ctx.id});
         const viewed=new Set(storage.get('hfj:viewed')||[]);viewed.add(ctx.id);storage.set('hfj:viewed',[...viewed].slice(-100));
         if(viewed.size>=3){request('/api/offers?listing_id='+encodeURIComponent(ctx.id)).then(e=>{if((e.concierge||e.up_concierge)&&el.isConnected){const b=document.createElement('button');b.type='button';b.className='hfj-btn';b.textContent='Need help checking places? See Concierge';b.onclick=()=>hfOffers.concierge(p=>begin(p,ctx,true).catch(showError),'third_contact_help');el.appendChild(b);}}).catch(()=>{});}}
       else if(closed)el.innerHTML='<p class="hfj-note">This place has been reported taken.</p><a class="hfj-btn primary" href="/app/">Find another place</a>';
-      else{el.innerHTML=`<button type="button" class="hfj-btn primary" data-hfj-options>${esc(ctx.label)}</button><p class="hfj-note">See your contact options for this place.</p><div class="hfj-exit"></div>`;el.querySelector('[data-hfj-options]').onclick=()=>options(ctx,el).catch(showError);freeEntry(ctx,el,m).catch(()=>{});}
+      else if(d.review_hold)el.innerHTML='<p class="hfj-note">This listing is under review.</p><a class="hfj-btn primary" href="/app/">Explore other places</a>';
+      else{
+        const f=m.has_paid?null:await request('/api/free/status');if(!el.isConnected)return;
+        const free=f&&f.enabled&&!f.used_listing&&!f.device_used&&(f.eligible||f.needs_login);
+        el.innerHTML=`<button type="button" class="hfj-btn primary" ${free?'data-hfj-free':'data-hfj-options'}>${free?'Unlock details for free':esc(ctx.label)}</button><div class="hfj-exit"></div>`;
+        el.querySelector('.primary').onclick=()=>{if(free){track('free_unlock_entry_clicked',{item_id:ctx.id});track('unlock_intent',{item_id:ctx.id,page:location.pathname,access_path:'free'});}(free?freeFlow(ctx,true):options(ctx,el)).catch(showError);};
+        if(free)trackOnce('free-entry:'+ctx.id,'free_unlock_entry_viewed',{item_id:ctx.id});
+      }
+      const sticky=document.querySelector('[data-hfj-sticky="'+ctx.id+'"]')||document.querySelector('main[data-place="'+ctx.id+'"] .stickycta'),primary=el.querySelector('.primary');
+      if(sticky&&primary){if(sticky.matches('a.stickycta')){sticky.textContent=primary.textContent;sticky.onclick=e=>{e.preventDefault();primary.click();};}else{sticky.innerHTML=primary.outerHTML;const copy=sticky.querySelector('.primary');if(copy.tagName==='BUTTON')copy.onclick=()=>primary.click();}}
       if(unlocked){const sticky=document.querySelector('[data-hfj-sticky="'+ctx.id+'"]'),primary=el.querySelector('.primary');if(sticky&&primary)sticky.innerHTML=primary.outerHTML;const preview=el.parentElement.querySelector('.preview');if(preview)preview.hidden=true;}
     }catch(e){el.innerHTML='<p class="hfj-note">We could not check your access.</p><button class="hfj-btn" type="button">Try again</button>';el.querySelector('button').onclick=()=>{me(true);cache.delete(ctx.id);mount(el);};}
   }
@@ -124,19 +134,7 @@
     return `<div class="hfj-founding-note">✨ Founding offer · first 10 paid members</div><div class="hfj-cost-compare" aria-label="Search fee comparison">${rent>0?`<div><span class="hfj-cost-label">💼 Broker fee</span><s>${rupees(rent*100)}</s><small>≈ one month’s rent*</small></div>`:''}<div><img src="/assets/nobroker-logo.svg" alt="NoBroker" width="92" height="22"><s>₹1,649</s><small>Freedom · 25 contacts*</small><small>90 days · +18% GST</small></div><div class="hfj-our-cost"><span>🏡 HiFlatmate</span><strong>₹49</strong><small>All posts · 90 days</small></div></div><details class="hfj-comparison-note"><summary>About this comparison</summary><p>*Broker fee shown at approximately one month’s rent; actual fees may vary. NoBroker Freedom provides up to 25 owner contacts for 90 days at ₹1,649 plus 18% GST (₹1,945.82 total), checked on its live tenant-plan page on 21 November 2026. HiFlatmate All Access opens every available HiFlatmate post for 90 days. NoBroker also offers free access, premium filters and property alerts. This compares self-serve search access with All Access, not Concierge. Inventory and services differ. Rent and deposit are separate. Independent comparison; no affiliation.</p></details>`;
   }
   function founderCall(oid){return `<form class="hfj-founder-call" action="/api/founder-call" method="post" target="_blank"><input type="hidden" name="order_id" value="${esc(oid)}"><span aria-hidden="true">💬</span><div><b>Tell the founder how your search is going</b><p>Optional. Arrange a short call on WhatsApp.</p></div><button type="submit" class="hfj-btn">Ask for a founder call ↗</button></form>`;}
-  async function freeEntry(ctx,root,m){
-    if(m.has_paid||!ctx.id||root.querySelector('[data-hfj-free]'))return;
-    const f=await request('/api/free/status');if(!root.isConnected||!f.enabled||f.used_listing||(!f.eligible&&!f.needs_login))return;
-    const b=document.createElement('button');b.type='button';b.className='hfj-trial-rescue';b.dataset.hfjFree='';b.textContent=m.user?.phone_verified?'Try one listing free':'Try one listing free · verify your phone';b.onclick=()=>{track('free_unlock_entry_clicked',{item_id:ctx.id});freeFlow(ctx).catch(showError);};root.appendChild(b);
-  }
-  async function trialAfterExit(ctx,root){
-    if(!ctx.id||!session.get('hfj:trial-after-offer:'+ctx.id)||root.parentElement?.querySelector('[data-hfj-free]'))return;
-    const [m,f]=await Promise.all([me(true),request('/api/free/status')]);
-    if(!root.isConnected||!session.get('hfj:trial-after-offer:'+ctx.id)||m.has_paid||!f.enabled||f.used_listing||!(f.eligible||!m.user)||root.querySelector('[data-hfj-free]'))return;
-    const b=document.createElement('button');b.type='button';b.className='hfj-trial-rescue';b.dataset.hfjFree='';b.textContent='Still unsure? Try this one place free';
-    b.onclick=()=>{track('free_rescue_selected',{item_id:ctx.id,stage:'after_offer_exit'});freeFlow(ctx).catch(showError);};root.appendChild(b);
-    trackOnce('trial-rescue:'+ctx.id,'free_rescue_viewed',{item_id:ctx.id,stage:'after_offer_exit'});
-  }
+  async function trialAfterExit(){ /* The listing's primary action owns free eligibility. */ }
   function offerVisual(ctx){
     let preview=window.hfListingPreview?.(ctx.id);if(!preview){const el=[...document.querySelectorAll('[data-journey-id]')].find(x=>x.dataset.journeyId===ctx.id);try{preview={title:ctx.title,photos:JSON.parse(el?.dataset.journeyPhotos||'[]')};}catch(e){preview={};}}
     const photos=(preview?.photos||[]).filter(x=>/^\/p\/[a-zA-Z0-9_.-]+$/.test(x)).slice(0,3);
@@ -249,15 +247,25 @@
   }
   function paymentNotice(show){let n=document.querySelector('[data-hfj-payment-notice]');if(!show){n?.remove();return;}if(!n){n=document.createElement('div');n.dataset.hfjPaymentNotice='';n.className='hfj-payment-notice';n.setAttribute('role','status');n.textContent='🔒 Opening secure payment…';document.body.appendChild(n);}}
   function showError(e){const md=modal('We could not finish that',`<p>${esc(e.message||'Please try again.')}</p><a class="hfj-btn" href="/app/">Back to places</a><a href="mailto:support@hiflatmate.com" target="_blank" rel="noopener">Ask support for help</a>`);return md;}
-  async function freeFlow(ctx){
-    const m=await me(true);if(!m.user){login(ctx,'free');return;}
-    const selected=document.querySelector('[data-journey-id="'+ctx.id+'"]'),saved=session.get('hfj:selection');
-    if(selected)ctx=context(selected);else if(saved&&saved.id===ctx.id)ctx=saved;
-    const f=await request('/api/free/status');
-    if(!f.enabled||!f.eligible){const md=modal('Your free unlock options',`<p>${f.used_listing?'Your one free unlock has already been used. You can return to it, or choose a plan for another place.':'A free unlock has already been used in this browser, or the offer is unavailable. Your paid options are still available.'}</p>${f.used_listing?`<a class="hfj-btn" href="/app/?open=${encodeURIComponent(f.used_listing)}">Return to my free place</a>`:''}<button class="hfj-btn primary" data-options>See my contact options</button><a href="mailto:support@hiflatmate.com" target="_blank" rel="noopener">Ask support</a>`);if(md)md.el.querySelector('[data-options]').onclick=()=>{md.close();options(ctx).catch(showError);};return;}
-    if(f.needs_phone||f.needs_google){track('free_verification_required',{item_id:ctx.id,needs_phone:f.needs_phone,needs_google:f.needs_google});login(ctx,'free',true);return;}
-    const md=modal('Choose your free unlock',`<p><b>${esc(ctx.title)}</b></p><p>This uses your one free unlock. You can return to this place’s contact for 30 days.</p><button class="hfj-btn primary" type="button" data-claim>Unlock this place free</button><p class="hfj-status" role="status"></p>`);
-    if(!md)return;md.el.querySelector('[data-claim]').onclick=async e=>{e.target.disabled=true;msg(md.el,'Unlocking…');try{const j=await request('/api/free/claim',{listing_id:ctx.id});track('free_unlock_completed',{item_id:ctx.id,plan:'free'});md.close();await finish(j,ctx);}catch(err){track('free_unlock_error',{item_id:ctx.id,reason:err.status||'network'});msg(md.el,err.message,true);e.target.disabled=false;}};
+  async function freeFlow(ctx,explicit=false){
+    if(explicit)session.set('hfj:free-intent',{id:ctx.id,at:Date.now()});
+    const intent=session.get('hfj:free-intent');
+    if(!intent||intent.id!==ctx.id||Date.now()-intent.at>1800000)return;
+    if(freeInFlight.has(ctx.id))return;freeInFlight.add(ctx.id);
+    try{
+      const m=await me(true);if(!m.user){track('free_verification_required',{item_id:ctx.id,needs_phone:true,needs_login:true});login(ctx,'free');return;}
+      const selected=document.querySelector('[data-journey-id="'+ctx.id+'"]'),saved=session.get('hfj:selection');
+      if(selected)ctx=context(selected);else if(saved&&saved.id===ctx.id)ctx=saved;
+      const f=await request('/api/free/status');
+      if(f.used_listing===ctx.id){session.set('hfj:free-intent',null);cache.delete(ctx.id);if(selected)await mount(selected);return;}
+      if(!f.enabled||!f.eligible){track('free_unlock_unavailable',{item_id:ctx.id,reason:f.used_listing?'already_used':'ineligible'});await options(ctx,selected);return;}
+      if(f.needs_phone){track('free_verification_required',{item_id:ctx.id,needs_phone:true});login(ctx,'free',true);return;}
+      const buttons=document.querySelectorAll('[data-hfj-free]');buttons.forEach(b=>{b.disabled=true;b.textContent='Unlocking…';});
+      track('free_unlock_started',{item_id:ctx.id});
+      try{const j=await request('/api/free/claim',{listing_id:ctx.id});session.set('hfj:free-intent',null);track('free_unlock_completed',{item_id:ctx.id,plan:'free'});await finish(j,ctx);}
+      catch(err){track('free_unlock_error',{item_id:ctx.id,reason:err.status||'network'});throw err;}
+      finally{buttons.forEach(b=>{b.disabled=false;b.textContent='Unlock details for free';});}
+    }finally{freeInFlight.delete(ctx.id);}
   }
   async function razorpay(){if(window.Razorpay)return;await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://checkout.razorpay.com/v1/checkout.js';s.onload=resolve;s.onerror=()=>reject(new Error('Payment window could not load. Please try again.'));document.head.appendChild(s);});}
   async function begin(plan,ctx,direct,selected){

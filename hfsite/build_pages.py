@@ -25,7 +25,8 @@ body = body + HELP + JS_HELP
 AN = json.load(open('content/analytics.json'))
 import hashlib
 AV = hashlib.sha1(open('assets/an.js', 'rb').read()).hexdigest()[:8]
-head = head + f'<script src="/assets/an.js?v={AV}" defer></script>'
+LV=hashlib.sha1(open('assets/landing.js','rb').read()).hexdigest()[:8]
+head = head + f'<script src="/assets/landing.js?v={LV}"></script><script src="/assets/an.js?v={AV}" defer></script>'
 OV = hashlib.sha1(open('assets/offers.js', 'rb').read()).hexdigest()[:8]   # upsell ladder (sales plan, 20 Nov 2026)
 head = head + f'<script src="/assets/offers.js?v={OV}" defer></script>'
 JV = hashlib.sha1(open('assets/journey.js', 'rb').read() + open('assets/journey.css', 'rb').read()).hexdigest()[:8]
