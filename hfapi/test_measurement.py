@@ -24,6 +24,7 @@ class MeasurementTests(unittest.TestCase):
     def test_nonowner_and_anonymous_are_not_falsely_known_internal(self):
         p=self.capture(987654)['properties'];self.assertFalse(p['is_internal_traffic']);self.assertEqual(p['identity_class'],'authenticated');self.assertFalse(p['$set']['is_internal_user'])
         a=self.capture('anonymous-fixture')['properties'];self.assertEqual(a['identity_class'],'anonymous_unclassified');self.assertNotIn('$set',a)
+
     def test_server_environment_comes_from_configured_site(self):
         p=self.capture(987654,site='https://staging.example.invalid')['properties'];self.assertEqual(p['environment'],'nonproduction');self.assertEqual(p['site_host'],'staging.example.invalid')
 

@@ -5,6 +5,7 @@ from contextlib import closing
 import httpx
 from customer import init as customer_init, merge_users, claim_free, feedback
 import retention
+import analytics_identity
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
@@ -145,15 +146,20 @@ def start_session(resp: Response, uid: int):
 
 MEASUREMENT_VERSION = 'acquisition-2026-11-20-v1'
 PH_KEY = E('POSTHOG_KEY', '')
+ANALYTICS_ROSTER = f'{BASE}/data/analytics_internal.json'
 def ph(event, uid, props=None, set_=None, set_once=None):
     """Send one event to PostHog in the background. Never raises, never blocks the request."""
     if not PH_KEY or not uid: return
     host=(urllib.parse.urlparse(SITE).hostname or '').lower()
+    try: internal, identity = analytics_identity.for_user_id(db, uid, ANALYTICS_ROSTER)
+    except Exception:
+        internal = analytics_identity.internal_user({'id': uid}, ANALYTICS_ROSTER)
+        identity = {'is_internal_user': internal, '$internal_or_test_user': internal} if isinstance(uid, int) else {}
     pr = dict(props or {}); pr.update(source='server',event_source='server',measurement_version=MEASUREMENT_VERSION,
         site_host=host,environment='production' if host in ('hiflatmate.com','www.hiflatmate.com') else 'nonproduction',
-        is_internal_traffic=str(uid)=='1',identity_class='authenticated' if isinstance(uid,int) else 'anonymous_unclassified')
+        is_internal_traffic=internal,identity_class='authenticated' if isinstance(uid,int) else 'anonymous_unclassified')
     person=dict(set_ or {})
-    if isinstance(uid,int):person['is_internal_user']=uid==1
+    person.update(identity)
     if person: pr['$set'] = person
     if set_once: pr['$set_once'] = set_once
     body = {'api_key': PH_KEY, 'event': event, 'distinct_id': f'u_{uid}', 'properties': pr, 'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
@@ -187,7 +193,7 @@ def me(req: Request):
         saved = [r['listing_id'] for r in c.execute('SELECT listing_id FROM saves WHERE user_id=?', (u['id'],))]
         al = [dict(r) for r in c.execute('SELECT id, email, city, filters, created_at FROM alerts WHERE user_id=? AND active=1', (u['id'],))]
     _, ent = entitled(u['id'])
-    return {'user': {'id': u['id'], 'phone': u['phone'], 'email': u['email'], 'name': u['name'], 'phone_verified': bool(u['phone_verified']), 'google_verified': bool(u['google_verified'])}, 'has_paid': has_paid, 'saved': saved, 'entitlements': ent, 'alerts': al, 'closed': closed_ids()}
+    return {'user': {'id': u['id'], 'phone': u['phone'], 'email': u['email'], 'name': u['name'], 'created_at': u['created_at'], 'analytics_internal': analytics_identity.internal_user(u, ANALYTICS_ROSTER), 'phone_verified': bool(u['phone_verified']), 'google_verified': bool(u['google_verified'])}, 'has_paid': has_paid, 'saved': saved, 'entitlements': ent, 'alerts': al, 'closed': closed_ids()}
 
 # ---------- phone OTP (same MSG91 flow and template as SkySurf) ----------
 def otp_hash(phone, code): return hmac.new(E('SESSION_SECRET').encode(), f'{phone}:{code}'.encode(), 'sha256').hexdigest()

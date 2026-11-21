@@ -14,7 +14,7 @@
   async function request(path,body){const r=await fetch(path,body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let j={};try{j=await r.json();}catch(e){}if(j.server_time)serverAnchor=j.server_time*1000-performance.now();if(Object.prototype.hasOwnProperty.call(j,'offer_state'))session.set('hfj:offer-state',j.offer_state);if(!r.ok){const err=new Error(typeof j.detail==='string'?j.detail:'Please try again.');err.status=r.status;err.code=j.code;err.order_id=j.order_id;throw err;}return j;}
   let mePromise,layer=null,busy=false,feedbackBusy=false,modalRevision=0;
   const cache=new Map(),contactTargets=new Map(),seenNodes=new WeakSet();
-  function me(refresh){if(refresh||!mePromise)mePromise=request('/api/me');return mePromise;}
+  function me(refresh){if(refresh||!mePromise)mePromise=request('/api/me').then(j=>{if(window.hfIdentify)hfIdentify(j.user);return j;});return mePromise;}
   const where=()=>location.pathname+location.search+location.hash;
   function nextUrl(ctx,flag){const u=new URL(location.href);if(ctx&&ctx.id&&u.pathname.startsWith('/app/'))u.searchParams.set('open',ctx.id);if(flag)u.searchParams.set(flag,'1');if(window.hfSearch)u.searchParams.set('restore','1');return u.pathname+u.search+u.hash;}
   function login(ctx,flag,verify){if(window.hfSearch)hfSearch.persist();session.set('hfj:selection',ctx);location.href='/login/?next='+encodeURIComponent(nextUrl(ctx,flag))+(verify?'&verify=1':'');}
@@ -22,7 +22,8 @@
     if(layer)return null;
     const previous=document.activeElement,oldOverflow=document.body.style.overflow,el=document.createElement('div');
     el.className='hfj-layer'+(variant?' hfj-layer--'+variant:'');
-    el.innerHTML=`<section class="hfj-dialog ph-no-capture${variant?' hfj-dialog--'+variant:''}" data-clarity-mask="true" role="dialog" aria-modal="true" aria-labelledby="hfj-title"><button class="hfj-x" aria-label="Close" type="button">×</button><h2 id="hfj-title">${esc(title)}</h2>${body}</section>`;
+    const privateDialog=!['plans','offers'].includes(variant);
+    el.innerHTML=`<section class="hfj-dialog${privateDialog?' ph-no-capture':''}${variant?' hfj-dialog--'+variant:''}" data-clarity-mask="${privateDialog?'true':'false'}" role="dialog" aria-modal="true" aria-labelledby="hfj-title"><button class="hfj-x" aria-label="Close" type="button">×</button><h2 id="hfj-title">${esc(title)}</h2>${body}</section>`;
     if(variant){const heading=el.querySelector('h2'),kicker=el.querySelector('.hfj-eyebrow');if(kicker)heading.before(kicker);if(el.querySelectorAll('.hfj-plan-card').length===1)el.querySelector('section').classList.add('hfj-single-plan');}
     const cleanups=[];
     const close=(reason='action')=>{
