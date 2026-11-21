@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import sqlite3
 from contextlib import closing
 from pathlib import Path
 
@@ -44,6 +45,11 @@ def for_user_id(db, uid, roster_path):
         return False, {}
     with closing(db()) as c:
         row = c.execute('SELECT * FROM users WHERE id=?', (uid,)).fetchone()
+        try:
+            cohort=c.execute("SELECT acquisition_cohort FROM payments WHERE user_id=? AND status='paid' AND acquisition_cohort IS NOT NULL ORDER BY updated_at DESC LIMIT 1",(uid,)).fetchone()
+        except sqlite3.OperationalError:cohort=None
     user = dict(row) if row else {'id': uid}
     internal = internal_user(user, roster_path)
-    return internal, person_properties(user, internal)
+    properties=person_properties(user, internal)
+    if cohort:properties.update(acquisition_cohort=cohort[0],founder_member=cohort[0]=='founders-2026-11-21')
+    return internal, properties

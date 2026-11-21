@@ -176,7 +176,7 @@ def area_map(a, R=4.0):
         cur = o == a
         fill, stroke = ('#ffa3b6', '#e0607e') if cur else ('#cfd5f3', '#9aa5dd')
         el = f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r:.0f}" fill="{fill}" fill-opacity="{0.85 if cur else 0.55}" stroke="{stroke}" stroke-width="2"/>'
-        fs = 15 if cur else 12.5; t = f'{o} · {n}'; w = len(t) * fs * 0.56
+        fs = 15 if cur else 12.5; t = f'{o}'; w = len(t) * fs * 0.56
         lab = f'<text x="{x:.0f}" y="{y + r + 15:.0f}" text-anchor="middle" font-size="{fs}" font-weight="{700 if cur else 500}" fill="#151a33">{esc(t)}</text>' if free(x - w / 2, y + r + 2, w, fs + 2) else ''
         item = (f'<a href="/bangalore/{AREA[o]}/">' + el + lab + '</a>') if (o in AREA_PAGES and not cur) else el + lab
         (circ.insert(0, item) if not cur else circ.append(item))   # the current area is drawn last (on top)
@@ -206,7 +206,7 @@ def area_listings(a, rs):
     if not grp: return None
     ords = lambda n: f'{n}{"th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")}'
     lab = (lambda n: f'{a} Sector {n}') if word == 'Sector' else (lambda n: f'{a} {ords(n)} Block')
-    jump = ''.join(f'<a class="chip" href="#{idp}-{n}">{esc(lab(n))} <span>{len(grp[n])}</span></a>' for n in sorted(grp))
+    jump = ''.join(f'<a class="chip" href="#{idp}-{n}">{esc(lab(n))}</a>' for n in sorted(grp))
     out = [f'<section class="sec"><h2>Places in {esc(a)} by {word.lower()}</h2><div class="chips">{jump}' + (f'<a class="chip" href="#{idp}-other">Other parts <span>{len(rest)}</span></a>' if rest else '') + '</div>']
     i = 0
     for n in sorted(grp):
@@ -388,13 +388,13 @@ def _dist_txt(d_):
 def _faqs_near(name, rs, s_, extra):
     out = []
     kinds = Counter(KSHORT[r['kind']] for r in rs)
-    out.append({'id': 'near-count', 'q': f'How many rooms and PGs are near {name}?', 'a': f'{len(rs)} places are listed now: ' + ', '.join(f'{n} {k.lower()}{"s" if n > 1 else ""}' for k, n in kinds.most_common()) + f'. All were posted in the last 30 days. Updated {UPDATED}.'})
+    out.append({'id': 'near-count', 'q': f'What places can I find near {name}?', 'a': 'Browse ' + ', '.join(k.lower() for k in kinds) + f' near {name}. New listings are added every day. Updated {UPDATED}.'})
     rooms = sorted(r['rent'] for r in rs if r['kind'] == 'Room in shared flat' and r.get('rent'))
     if len(rooms) >= 2: out.append({'id': 'near-room-rent', 'q': f'How much does a room near {name} cost?', 'a': f'Single rooms in shared flats near {name} cost {money(rooms[0])} to {money(rooms[-1])} a month now. The typical rent is {money(s_["median"])}.'})
     deps = sorted(r['depositAmt'] for r in rs if r.get('depositAmt'))
     if len(deps) >= 2: out.append({'id': 'near-deposit', 'q': f'How much deposit do I pay near {name}?', 'a': f'Deposits in these posts go from {money(deps[0])} to {money(deps[-1])}. The typical deposit is {money(s_["dep"])}.'})
     w = s_['women']
-    out.append({'id': 'near-women', 'q': f'Are there rooms for women near {name}?', 'a': f'Yes. {w} of the {len(rs)} places ask for a woman flatmate.' if w else 'No place here asks only for women right now. Many places welcome anyone.'})
+    out.append({'id': 'near-women', 'q': f'Are there rooms for women near {name}?', 'a': 'Yes. Some places ask for a woman flatmate. Use the filters to find a suitable match.' if w else 'No place here asks only for women right now. Many places welcome anyone.'})
     return out + extra
 
 def _best_areas(pt, rs):
@@ -424,7 +424,7 @@ def near_page(sl, x):
         extra_sec = (f'<section class="sec"><h2>Offices and colleges near {esc(name)} metro</h2><div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(s2)}">{esc(y.get("where") or y["name"])}<span>{d:.1f} km</span></a>' for d, s2, y in offs) + '</div></section>') if offs else ''
         others = sorted((km(pt, y['pt']), s2, y) for s2, y in NP.items() if y['type'] == 'metro' and s2 != sl and y['state'] == 'index')[:4]
         extra_sec += (f'<section class="sec"><h2>Other metro stations nearby</h2><div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(s2)}">{esc(y["name"])}<span>{d:.1f} km</span></a>' for d, s2, y in others) + '</div></section>') if others else ''
-        faq_x = [{'id': 'metro-areas', 'q': f'Which areas are near {name} metro station?', 'a': 'Places listed near this station are in ' + ', '.join(f'{a} ({n})' for d, a, n in best) + '.'}] if best else []
+        faq_x = [{'id': 'metro-areas', 'q': f'Which areas are near {name} metro station?', 'a': 'Places listed near this station are in ' + ', '.join(f'{a}' for d, a, n in best) + '.'}] if best else []
         if line: faq_x.append({'id': 'metro-line', 'q': f'Which metro line is {name} on?', 'a': f'{name} is on the {line} of Namma Metro.' + (f' It is an interchange with {t["interchange"]}.' if t.get('interchange') else '')})
     else:
         t = OTX.get(sl) or {}
@@ -444,7 +444,7 @@ def near_page(sl, x):
         others += [(km(pt, NEAR[h][1]), h, {'name': NEAR[h][0][0]}) for h in NEAR_PAGES if km(pt, NEAR[h][1]) <= 3]
         extra_sec = (f'<section class="sec"><h2>Other offices and colleges nearby</h2><div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(s2)}">{esc(y.get("where") or y["name"])}<span>{d:.1f} km</span></a>' for d, s2, y in sorted(others)[:8]) + '</div></section>') if others else ''
         faq_x = [{'id': 'office-metro', 'q': f'Which metro station is nearest to {name}?', 'a': f'{mn} metro station{" (" + mline + ")" if mline else ""} is about {md:.1f} km away in a straight line.'}]
-        if best: faq_x.append({'id': 'office-areas', 'q': f'Which areas are good to live in near {name}?', 'a': 'Areas with places now, closest first: ' + ', '.join(f'{a} ({d:.1f} km, {n} {"place" if n == 1 else "places"})' for d, a, n in sorted(best)) + '. Travel time depends on traffic.'})
+        if best: faq_x.append({'id': 'office-areas', 'q': f'Which areas are good to live in near {name}?', 'a': 'Areas with places now, closest first: ' + ', '.join(f'{a} ({d:.1f} km)' for d, a, n in sorted(best)) + '. Travel time depends on traffic.'})
     if rs:
         rng = f' A single room in a shared flat typically costs {money(s_["median"])} a month.' if s_['median'] else (f' Rents start at {money(s_["any"])} a month.' if s_['any'] else '')
         answer = f'{len(rs)} rooms, flats and PGs are within {rad:g} km of {label}, posted in the last 30 days.{rng}'

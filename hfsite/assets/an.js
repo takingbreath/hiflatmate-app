@@ -185,7 +185,7 @@
   document.addEventListener('click', function (e) {
     var t = e.target.closest ? e.target : null; if (!t) return;
     var a = t.closest('[data-wa]');
-    if (a) { window.hfTrack('generate_lead', { method: 'email_support', page: location.pathname }); return; }
+    if (a) { window.hfTrack('generate_lead', { method: 'whatsapp_support', page: location.pathname }); return; }
     var al = t.closest('[data-alert]');
     if (al) { window.hfTrack('alert_signup_click', { from: location.pathname }); return; }
     // Page containers also carry data-contact as a display label; only actionable controls represent contact clicks.

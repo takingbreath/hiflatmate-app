@@ -5,6 +5,7 @@ from contextlib import closing
 import httpx
 from customer import init as customer_init, merge_users, claim_free, feedback
 import retention
+import founders
 import analytics_identity
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -183,6 +184,38 @@ def payment_prefill(u):
 
 @app.get('/api/health')
 def health(): return {'ok': True, 'listings_locked': len(locked()), 'pricing_version':retention.VERSION}
+
+@app.get('/api/support/whatsapp')
+def support_whatsapp(req:Request,intent:str='help',order_id:str='',page:str='/app/'):
+    try:
+        data=json.load(open(f'{BASE}/data/support.json'))
+        phone=re.sub(r'\D','',data.get('whatsapp',''))
+    except (OSError,ValueError):phone=''
+    if not re.fullmatch(r'91[6-9]\d{9}',phone):raise HTTPException(503,'WhatsApp support is temporarily unavailable. Please email support@hiflatmate.com.')
+    if intent=='founder':
+        u=user(req,need=True)
+        with closing(db()) as c: row=c.execute("SELECT 1 FROM payments WHERE order_id=? AND user_id=? AND status='paid'",(order_id,u['id'])).fetchone()
+        if not row:raise HTTPException(404,'Paid order not found.')
+        text='Hi HiFlatmate, I would like an optional founder call about my home search. Order: '+order_id
+    else:
+        path=urllib.parse.urlsplit(page).path
+        path=path if path.startswith('/') and not path.startswith('//') else '/app/'
+        text='Hi HiFlatmate, I need help. Page: '+SITE+path[:200]
+    return RedirectResponse('https://wa.me/'+phone+'?text='+urllib.parse.quote(text),headers={'Cache-Control':'no-store','X-Robots-Tag':'noindex'})
+
+@app.post('/api/founder-call')
+async def founder_call(req:Request):
+    u=user(req,need=True)
+    if req.headers.get('origin') and req.headers['origin'].rstrip('/')!=SITE.rstrip('/'):raise HTTPException(403,'Please request a call from HiFlatmate.')
+    raw=(await req.body()).decode()[:2048]
+    b=json.loads(raw) if 'application/json' in req.headers.get('content-type','') else {k:v[0] for k,v in urllib.parse.parse_qs(raw).items()}
+    oid=str(b.get('order_id') or '')[:100]
+    with closing(db()) as c:
+        row=c.execute("SELECT acquisition_cohort FROM payments WHERE order_id=? AND user_id=? AND status='paid'",(oid,u['id'])).fetchone()
+        if not row:raise HTTPException(404,'Paid order not found.')
+        c.execute('INSERT INTO founder_calls VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET order_id=excluded.order_id,requested_at=excluded.requested_at,cohort=excluded.cohort',(u['id'],oid,int(time.time()),'whatsapp',row['acquisition_cohort']));c.commit()
+    ph('founder_call_requested',u['id'],{'order_id':oid,'acquisition_cohort':row['acquisition_cohort'],'channel':'whatsapp'},set_={'founder_call_requested':True})
+    return RedirectResponse('/api/support/whatsapp?intent=founder&order_id='+urllib.parse.quote(oid),status_code=303)
 
 @app.get('/api/me')
 def me(req: Request):
@@ -376,16 +409,46 @@ def quote_actor(req,response):
     if not trial_device(req):response.set_cookie('hf_d',device+'.'+_trial_key('device-cookie',device),max_age=365*86400,httponly=True,secure=True,samesite='lax',path='/')
     return _trial_key('offer',device)
 
+_founder_hold_check=0
+async def refresh_founder_holds():
+    """Read provider evidence before releasing hour-old unpaid holds. Never initiate a charge."""
+    global _founder_hold_check
+    now=int(time.time())
+    if now-_founder_hold_check<60:return
+    _founder_hold_check=now
+    with closing(db()) as c:
+        seats=c.execute('SELECT user_id FROM founder_seats WHERE paid_at IS NULL AND reserved_at<?',(now-3600,)).fetchall()
+        orders={r['user_id']:[dict(p) for p in c.execute('SELECT order_id FROM payments WHERE user_id=? AND acquisition_cohort=?',(r['user_id'],founders.COHORT))] for r in seats}
+    import asyncio
+    async def check(uid,rows):
+        if not rows:return uid,False # An unknown provider-create result must not be guessed.
+        async with httpx.AsyncClient(timeout=6) as h:
+            for row in rows:
+                r=await h.get('https://api.razorpay.com/v1/orders/'+row['order_id']+'/payments',auth=rz_auth())
+                if r.status_code!=200 or any(p.get('status')!='failed' for p in r.json().get('items',[])):return uid,False
+        return uid,True
+    results=await asyncio.gather(*(asyncio.wait_for(check(uid,rows),10) for uid,rows in orders.items()),return_exceptions=True)
+    for result in results:
+        if isinstance(result,Exception) or not result[1]:continue
+        uid=result[0]
+        with closing(db()) as c:
+            c.execute('BEGIN IMMEDIATE')
+            # A webhook may have confirmed payment while the provider reads were in flight.
+            if not c.execute("SELECT 1 FROM payments WHERE user_id=? AND status='paid'",(uid,)).fetchone():
+                c.execute('DELETE FROM founder_seats WHERE user_id=? AND paid_at IS NULL AND reserved_at<?',(uid,now-3600))
+            c.commit()
+
 @app.get('/api/offers')
-def offers(req: Request,response:Response,listing_id: str = ''):
+async def offers(req: Request,response:Response,listing_id: str = ''):
     response.headers['Cache-Control']='no-store'
+    await refresh_founder_holds()
     u=user(req);actor=quote_actor(req,response)
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
         now=int(time.time())
         retention.bind_actor(c,u['id'] if u else None,[actor])
         q=retention.catalog(c,u['id'] if u else None,[actor],listing_id,now,E('CONCIERGE_ON')=='1')
-        state=retention.offer_state(c,u['id'] if u else None,[actor],now);c.commit()
+        state=None if any(x.get('founder_offer') for x in q.values()) else retention.offer_state(c,u['id'] if u else None,[actor],now);c.commit()
     return dict({p:p in q for p in PLANS},quotes=q,offer_state=state,pricing_version=retention.VERSION,server_time=now)
 
 @app.post('/api/offers/retain')
@@ -438,21 +501,28 @@ async def pay_order(req: Request):
     if pending:
         state=await pay_status(pending['order_id'],req)
         if state['status'] not in ('unpaid',):raise HTTPException(409,'Your previous payment needs checking. Open your account before paying again.')
-    with closing(db()) as c:
-        try:q=retention.order_quote(c,u['id'],[quote_actor(req,Response())],lid,plan,int(time.time()),E('CONCIERGE_ON')=='1',b.get('expected_amount'),b.get('offer_id'),b.get('pricing_version'))
-        except ValueError as ex:raise HTTPException(409,str(ex))
     if not E('RAZORPAY_KEY_ID'): raise HTTPException(503, 'Payments open very soon. Please check back in a little while.')
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        try:
+            q=retention.order_quote(c,u['id'],[quote_actor(req,Response())],lid,plan,int(time.time()),E('CONCIERGE_ON')=='1',b.get('expected_amount'),b.get('offer_id'),b.get('pricing_version'))
+            if q.get('acquisition_cohort'): founders.reserve(c,u['id'],int(time.time()))
+            c.commit()
+        except ValueError as ex:raise HTTPException(409,str(ex))
     amt = q['amount']
     async with httpx.AsyncClient(timeout=15) as h:
-        r = await h.post('https://api.razorpay.com/v1/orders', auth=rz_auth(), json={'amount': amt, 'currency': 'INR', 'receipt': f'hf-{u["id"]}-{int(time.time())}', 'notes': {'user_id': str(u['id']), 'plan': plan, 'listing_id': lid, 'site': 'hiflatmate.com'}})
-    if r.status_code != 200: raise HTTPException(502, 'Payment could not start. Please try again.')
+        r = await h.post('https://api.razorpay.com/v1/orders', auth=rz_auth(), json={'amount': amt, 'currency': 'INR', 'receipt': f'hf-{u["id"]}-{int(time.time())}', 'notes': {'user_id': str(u['id']), 'plan': plan, 'listing_id': lid, 'site': 'hiflatmate.com', 'acquisition_cohort': q.get('acquisition_cohort','')}})
+    if r.status_code != 200:
+        if q.get('acquisition_cohort'):
+            with closing(db()) as c: founders.release_unissued(c,u['id']);c.commit()
+        raise HTTPException(502, 'Payment could not start. Please try again.')
     o = r.json(); now = int(time.time())
     src = src_of(req)
     if not src:   # no ad cookie in this browser (cleared, other device): fall back to the source saved when the user signed up
         with closing(db()) as c: src = (c.execute('SELECT src FROM users WHERE id=?', (u['id'],)).fetchone() or [None])[0]
     with closing(db()) as c:
-        c.execute('INSERT INTO payments(order_id,user_id,plan,listing_id,amount,status,payment_id,created_at,updated_at,src,policy_version,product_total,credit_order_id,offer_id,pricing_version) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(o['id'],u['id'],plan,lid or None,amt,'created',None,now,now,src,q['policy_version'],q['total'],q['credit_order_id'],q['offer_id'],q['pricing_version']));c.commit()
-    ph('order_created', u['id'], {'order_id': o['id'], 'plan': plan, 'item_id': lid or None, 'value': amt / 100, 'currency': 'INR', **src_props(src)})
+        c.execute('INSERT INTO payments(order_id,user_id,plan,listing_id,amount,status,payment_id,created_at,updated_at,src,policy_version,product_total,credit_order_id,offer_id,pricing_version,acquisition_cohort) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',(o['id'],u['id'],plan,lid or None,amt,'created',None,now,now,src,q['policy_version'],q['total'],q['credit_order_id'],q['offer_id'],q['pricing_version'],q.get('acquisition_cohort')));c.commit()
+    ph('order_created', u['id'], {'order_id': o['id'], 'plan': plan, 'item_id': lid or None, 'value': amt / 100, 'currency': 'INR', 'acquisition_cohort':q.get('acquisition_cohort'), **src_props(src)})
     return {'order_id': o['id'], 'key_id': E('RAZORPAY_KEY_ID'), 'amount': amt, 'currency': 'INR', 'description': PLANS[plan]['label'], 'quote':q,'policy':retention.policy_summary(dict(plan=plan,policy_version=q['policy_version'])),'prefill': payment_prefill(u),'server_time':int(time.time())}
 
 @app.post('/api/pay/verify')
@@ -487,11 +557,13 @@ def complete_payment(oid,pid,via,req=None):
         if first:
             c.execute("UPDATE payments SET status='paid',payment_id=?,updated_at=? WHERE order_id=?",(pid,int(time.time()),oid))
             grant(c,row['user_id'],row['plan'],row['listing_id'],oid)
+            founders.complete(c,row,int(time.time()))
             c.execute('INSERT OR IGNORE INTO payment_receipts VALUES(?,NULL)',(oid,))
         c.commit()
+        row=c.execute('SELECT * FROM payments WHERE order_id=?',(oid,)).fetchone()
     if first:
-        props={'order_id':oid,'plan':row['plan'],'item_id':row['listing_id'],'value':row['amount']/100,'currency':'INR','via':via,**src_props(row['src'])}
-        ph('payment_captured',row['user_id'],props,set_={'paid':True,'plan':row['plan']})
+        props={'order_id':oid,'plan':row['plan'],'item_id':row['listing_id'],'value':row['amount']/100,'currency':'INR','via':via,'acquisition_cohort':row['acquisition_cohort'],**src_props(row['src'])}
+        ph('payment_captured',row['user_id'],props,set_={'paid':True,'plan':row['plan'],**({'acquisition_cohort':row['acquisition_cohort'],'founder_member':True} if row['acquisition_cohort'] else {})})
         if acquired: ph('customer_acquired',row['user_id'],props)
         capi_purchase(row['user_id'],row,req)
         if row['plan'] in CONCIERGE:
@@ -506,7 +578,7 @@ def payment_summary(oid,uid):
         if not r: raise HTTPException(404,'Order not found.')
         ent=c.execute('SELECT expires_at FROM entitlements WHERE order_id=?',(oid,)).fetchone()
     return {'ok':r['status']=='paid','status':r['status'],'order_id':oid,'plan':r['plan'],'label':PLANS[r['plan']]['label'],
-            'amount':r['amount'],'listing_id':r['listing_id'],'expires_at':ent['expires_at'] if ent else None,'brief':r['plan'] in CONCIERGE,'policy':retention.policy_summary(r),'product_total':r['product_total'],'credit_order_id':r['credit_order_id']}
+            'amount':r['amount'],'listing_id':r['listing_id'],'expires_at':ent['expires_at'] if ent else None,'brief':r['plan'] in CONCIERGE,'policy':retention.policy_summary(r),'product_total':r['product_total'],'credit_order_id':r['credit_order_id'],'acquisition_cohort':r['acquisition_cohort']}
 
 
 @app.get('/api/pay/status/{oid}')
@@ -917,7 +989,7 @@ def free_status(req:Request):
             used=c.execute('SELECT listing_id FROM free_unlocks WHERE user_id=?',(u['id'],)).fetchone()
             device_used=c.execute('SELECT 1 FROM free_unlocks WHERE device_key=?',(_trial_key('device',nonce),)).fetchone()
         result.update(eligible=enabled and not bool(used or device_used),used_listing=used['listing_id'] if used else None,
-                      needs_phone=not bool(u['phone_verified']),needs_google=not bool(u['google_verified']))
+                      needs_phone=not bool(u['phone_verified']),needs_google=False)
     resp=JSONResponse(result,headers={'Cache-Control':'no-store'})
     if not trial_device(req): resp.set_cookie('hf_d',nonce+'.'+_trial_key('device-cookie',nonce),max_age=365*86400,httponly=True,secure=True,samesite='lax',path='/')
     return resp
@@ -927,7 +999,7 @@ def free_status(req:Request):
 async def free_claim(req:Request):
     u=user(req,need=True);limit('free:'+str(u['id']),10,3600)
     if E('FREE_UNLOCK_ON','1')!='1': raise HTTPException(409,'The free unlock offer has ended.')
-    if not u['phone_verified'] or not u['google_verified']: raise HTTPException(409,'Verify your phone and Google email to get your free unlock.')
+    if not u['phone_verified']: raise HTTPException(409,'Verify your phone number to get your free unlock.')
     nonce=trial_device(req)
     if not nonce: raise HTTPException(409,'Please reload the contact options and try again. Cookies are needed for the free unlock.')
     b=await req.json();lid=str(b.get('listing_id') or '')
@@ -939,7 +1011,7 @@ async def free_claim(req:Request):
     now=int(time.time())
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
-        try: first=claim_free(c,u['id'],lid,_trial_key('phone',u['phone']),_trial_key('google',u['google_sub']),_trial_key('device',nonce),_trial_key('network',ip(req)),now)
+        try: first=claim_free(c,u['id'],lid,_trial_key('phone',u['phone']),_trial_key('google',u['google_sub']) if u['google_sub'] else _trial_key('account',str(u['id'])),_trial_key('device',nonce),_trial_key('network',ip(req)),now)
         except ValueError as e: raise HTTPException(409,str(e))
         c.commit()
         ent=c.execute('SELECT expires_at FROM entitlements WHERE user_id=? AND listing_id=? ORDER BY expires_at DESC LIMIT 1',(u['id'],lid)).fetchone()

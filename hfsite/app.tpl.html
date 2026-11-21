@@ -682,16 +682,16 @@ function update(){
   document.getElementById('r-q').innerHTML=pills();
   const p=document.getElementById('r-panel'); p.hidden=!S.panel; p.innerHTML=S.panel?`<div class="wrap gut">${panelHTML()}</div>`:'';
   document.getElementById('r-head').innerHTML=S.tab==='places'
-    ?`<h1>${n} ${n===1?'place':'places'}</h1><span class="sub">${S.savedOnly?'you saved':'posted in the last '+SPAN+' days in '+S.city}</span>${S.near&&!S.savedOnly?bestAreas():''}${S.widened?`<p class="widened">No places within ${S.widened} km of ${esc(S.near.name)}, so we show the nearest places, up to ${S.radius} km away.</p>`:''}<div class="ctl"><select class="sort" id="sort" aria-label="Sort">${[['best','Best match'],...(S.near?[['near','Nearest to '+S.near.name]]:[]),['hot','Most interest'],['new','Newest'],['soon','Move-in soonest'],['rent','Lowest rent']].map(([v,t])=>`<option value="${v}" ${S.sort===v?'selected':''}>${t}</option>`).join('')}</select><button class="btn alertb" data-act="alert" title="Get an email when a new place matches your filters">${ic('bell-simple','s')}<span class="t-wide">Email me new places</span><span class="t-narrow">Alerts</span></button><div class="vseg" role="group" aria-label="View"><button data-act="view" data-v="cards" aria-pressed="${S.view==='cards'}" aria-label="Cards">${ic('squares-four')}</button><button data-act="view" data-v="list" aria-pressed="${S.view==='list'}" aria-label="List">${ic('list-bullets')}</button></div></div>`
+    ?`<h1>${S.savedOnly?'Saved places':'Find your place in Bangalore'}</h1><span class="sub">${S.savedOnly?'Your shortlist':'New listings added every day'}</span>${S.near&&!S.savedOnly?bestAreas():''}${S.widened?`<p class="widened">No places within ${S.widened} km of ${esc(S.near.name)}, so we show the nearest places, up to ${S.radius} km away.</p>`:''}<div class="ctl"><select class="sort" id="sort" aria-label="Sort">${[['best','Best match'],...(S.near?[['near','Nearest to '+S.near.name]]:[]),['hot','Most interest'],['new','Newest'],['soon','Move-in soonest'],['rent','Lowest rent']].map(([v,t])=>`<option value="${v}" ${S.sort===v?'selected':''}>${t}</option>`).join('')}</select><button class="btn alertb" data-act="alert" title="Get an email when a new place matches your filters">${ic('bell-simple','s')}<span class="t-wide">Email me new places</span><span class="t-narrow">Alerts</span></button><div class="vseg" role="group" aria-label="View"><button data-act="view" data-v="cards" aria-pressed="${S.view==='cards'}" aria-label="Cards">${ic('squares-four')}</button><button data-act="view" data-v="list" aria-pressed="${S.view==='list'}" aria-label="List">${ic('list-bullets')}</button></div></div>`
     :`<h1>${n} people looking for a place</h1><span class="sub">Useful when you have a room to fill</span>`;
   const res=document.getElementById('r-results');
   if(!n) res.innerHTML=`<div class="empty"><b>No place matches all of that</b>Try a later move-in date or a higher budget, or search by office or area.<br><br><button class="btn" data-act="alert">Email me when a match appears</button><br><br><button class="btn" data-act="clear">Show all places</button></div>`;
   else if(S.tab!=='places') res.innerHTML=`<div class="grid">${l.map(seeker).join('')}</div>`;
   else { const sig=JSON.stringify([S.city,S.tab,S.q,S.by,S.noDate,S.max,[...S.areas],S.forG,[...S.kinds],[...S.bhk],[...S.homes],[...S.vibes],[...S.must],S.sort,S.savedOnly,S.view]); if(sig!==lastSig){ S.limit=PAGE; lastSig=sig; }
-    const shown=l.slice(0,S.limit), more=l.length>shown.length?`<div class="sentinel" id="sentinel"><button class="btn" data-act="more">Show more places (${l.length-shown.length} left)</button></div>`:'';
+    const shown=l.slice(0,S.limit), more=l.length>shown.length?`<div class="sentinel" id="sentinel"><button class="btn" data-act="more">Explore more places</button></div>`:'';
     res.innerHTML=(S.view==='list'?`<div class="list">${shown.map(row).join('')}</div>`:`<div class="grid">${shown.map(card).join('')}</div>`)+more; watchMore(); }
   document.getElementById('r-more').innerHTML='';
-  if(S.sheet==='filters'){ sheet.querySelector('.sh-body').innerHTML=filtersHTML(); sheet.querySelector('#fcount').textContent=n+(n===1?' place':' places'); }
+  if(S.sheet==='filters'){ sheet.querySelector('.sh-body').innerHTML=filtersHTML(); sheet.querySelector('#fcount').textContent='matching places'; }
   if(S.sheet==='detail'&&S.open){ const b=sheet.querySelector('.sh-body'); const st=b?b.scrollTop:0; renderDetail(); const b2=sheet.querySelector('.sh-body'); if(b2) b2.scrollTop=st; }
   bindTracks(app);
 }
@@ -710,7 +710,7 @@ function filtersHTML(){
 }
 function openSheet(kind,html){ S.sheet=kind; S.panel=null; sheet.innerHTML=html; sheet.hidden=false; scrim.hidden=false; sheet.querySelector('.x')?.focus({preventScroll:true}); }
 function closeSheet(){ sheet.hidden=true; scrim.hidden=true; S.sheet=null; S.open=null; }
-function openFilters(){ openSheet('filters',`<div class="sh-head"><h2>More filters</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sh-body">${filtersHTML()}</div><div class="sh-foot"><button class="btn" data-act="clearmore">Clear</button><button class="btn pri" data-act="close">Show <span id="fcount">${list().length} places</span></button></div>`); }
+function openFilters(){ openSheet('filters',`<div class="sh-head"><h2>More filters</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sh-body">${filtersHTML()}</div><div class="sh-foot"><button class="btn" data-act="clearmore">Clear</button><button class="btn pri" data-act="close">Show <span id="fcount">matching places</span></button></div>`); }
 function gifBlock(r){
   const g=GIFS[r.gif]; if(!g) return '';
   return `<div class="sec"><div class="vibehead"><h4>Vibe check</h4>${sticker(r)}</div><figure class="gif"><picture><source srcset="https://media.giphy.com/media/${g.id}/480w_s.jpg" media="(prefers-reduced-motion: reduce)"><img src="https://media.giphy.com/media/${g.id}/giphy.webp" alt="${esc(g.src)} GIF" loading="lazy" decoding="async" style="--ar:${g.w}/${g.h}"></picture><figcaption><b>${esc(g.line)}</b><span>${esc(g.src)} · <a href="https://giphy.com/gifs/${g.id}" target="_blank" rel="noopener">via GIPHY</a></span></figcaption></figure></div>`;
@@ -744,9 +744,7 @@ function renderDetail(){
   <div class="sh-foot"><span data-hfj-sticky="${r.id}">${offer?`<button class="btn pri" data-act="contact-options">${contactLabel(r)}</button>`:''}</span><button class="btn" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}">${ic('bookmark-simple')}${S.saved.has(r.id)?'Saved':'Save'}</button></div>`;
   bindTracks(sheet);
 }
-function history_(r){ const n=r.byPosts||1,p=r.byPlaces||1,since=r.bySince?new Date(r.bySince+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'';
-  if(n===1) return '1 post in the last 30 days';
-  return n+' posts'+(since?' since '+since:'')+(p>1?` · ${p} different places`:' · all for this place'); }
+function history_(r){ return ''; }
 const LINK=id=>location.origin+'/r/'+id;
 function shareBox(r){ return `<div class="share"><label for="shl">Link to this place</label><div class="shrow"><input id="shl" readonly value="${esc(LINK(r.id))}"><button class="btn" data-act="copylink" data-v="${r.id}">🔗 Copy</button>${navigator.share?`<button class="btn" data-act="share" data-v="${r.id}">Share</button>`:''}</div></div>`; }
 const HAS={phone:'📞 phone number',whatsapp:'💬 WhatsApp link',email:'✉️ email',map:'📍 exact location (Google Maps pin)',form:'📝 the poster’s form'};
@@ -794,7 +792,7 @@ function lockedPreview(r){ const k=r.lock||{}, ppl=k.people||[], rows=[];
   if(k.words) li.push(`📝 The full post (${k.words} words)`);
   return `<div class="preview">${rows.join('')}${li.length?`<ul class="hl">${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`; }
 function mdLite(t){ return esc(t||'').replace(/^#{1,6}\s*(.+)$/gm,'<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^[ \t]*[*\-][ \t]+/gm,'• '); }
-function lockBlock(r){return `<div class="pay"><h4>${contactLabel(r)}</h4>${lockedPreview(r)}<div data-journey-id="${esc(r.id)}" data-journey-title="${esc(title(r)+' · '+place(r))}" data-journey-label="${esc(contactLabel(r))}"><p class="note">Checking your access…</p></div></div>`;}
+function lockBlock(r){return `<div class="pay"><h4>${contactLabel(r)}</h4>${lockedPreview(r)}<div data-journey-id="${esc(r.id)}" data-journey-rent="${Number(r.rent)||0}" data-journey-title="${esc(title(r)+' · '+place(r))}" data-journey-label="${esc(contactLabel(r))}"><p class="note">Checking your access…</p></div></div>`;}
 async function fetchLock(id){if(window.hfJourney) hfJourney.scan();}
 const PRICE=(window.hfOffers&&hfOffers.PRICE)||{one:499,month:699}; let CONC=false;
 async function pay(plan,id){const item=id||S.open,r=DATA.find(x=>x.id===item);return window.hfJourney.begin(plan,{id:item||'',title:r?title(r):'Every place in Bangalore',label:r?contactLabel(r):'Contact the flatmate'});}
@@ -846,7 +844,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');
   if(!t){ if(S.panel&&!e.target.closest('.qbar')&&!e.target.closest('.city')){ S.panel=null; update(); } return; }
   const a=t.dataset.act,v=t.dataset.v;
-  if(a==='contact-options'){const r=DATA.find(x=>x.id===S.open);if(r)hfJourney.options({id:r.id,title:title(r)+' · '+place(r),label:contactLabel(r)},sheet.querySelector('[data-journey-id]')).catch(()=>toast('Could not load contact options. Please try again.'));return;}
+  if(a==='contact-options'){const r=DATA.find(x=>x.id===S.open);if(r)hfJourney.options({id:r.id,title:title(r)+' · '+place(r),label:contactLabel(r),rent:Number(r.rent)||0},sheet.querySelector('[data-journey-id]')).catch(()=>toast('Could not load contact options. Please try again.'));return;}
   if(a==='top'){ e.preventDefault(); return; }
   if(a==='phone'){ S.phone=!S.phone; frame.classList.toggle('phone',S.phone); t.setAttribute('aria-pressed',String(S.phone)); sizeClass(); return; }
   if(a==='open'){ const rr=DATA.find(x=>x.id===v);if(!rr){toast('This place is no longer available. Please choose another.');return;} T('view_item',{item_id:v,page:'app',area:rr.loc,kind:rr.kind,price:rr.rent||undefined,near:S.near?S.near.name:undefined,from_link:!!t.hidden||undefined}); fetch('/api/view',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v})}).catch(()=>{}); if(!LOCK[v]) fetchLock(v); if(new URLSearchParams(location.search).get('open')!==v){ try{ history.pushState({open:v},'',urlWith(v)); }catch(e){} } S.panel=null; S.open=v; S.sheet='detail'; sheet.hidden=false; scrim.hidden=false; renderDetail(); sheet.querySelector('.x')?.focus({preventScroll:true}); update(); return; }

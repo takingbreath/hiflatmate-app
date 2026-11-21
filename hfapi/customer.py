@@ -41,6 +41,8 @@ def merge_users(c, keep, other):
         c.execute(f'UPDATE {table} SET user_id=? WHERE user_id=?', (keep, other))
     import retention
     retention.merge_identities(c,keep,other)
+    import founders
+    founders.merge(c,keep,other)
     # Release the source row's UNIQUE identities only after all dependent rows have moved.
     c.execute('DELETE FROM users WHERE id=?', (other,))
     c.execute('UPDATE users SET phone=?,google_sub=?,email=?,name=?,phone_verified=?,google_verified=?,src=? WHERE id=?',

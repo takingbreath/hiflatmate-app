@@ -93,10 +93,7 @@ def has_line(r):
     inc = [HAS[k] for k in r.get('has') or [] if k in HAS]
     return f'<p class="incl"><b>This post includes:</b> {" · ".join(inc)}</p>' if inc else ''
 def poster_history(r):
-    n, p = r.get('byPosts') or 1, r.get('byPlaces') or 1
-    since = dt.date.fromisoformat(r['bySince']).strftime('%-d %b') if r.get('bySince') else ''
-    if n == 1: return '1 post in the last 30 days'
-    return f'{n} posts' + (f' since {since}' if since else '') + (f' · {p} different places' if p > 1 else ' · all for this place')
+    return ''
 def slug_of(r): return slug(title_of(r) + ('-' + FOR[r['for']] if r.get('for') in FOR else ''))[:40]
 
 def is_live(r):
@@ -131,6 +128,8 @@ def area_pt(name): return GEO.get(name)
 
 # ---------- shared page parts ----------
 def head(title, desc, path, robots='index,follow', og_img='/assets/og/bangalore.png', ld=None, body_cls='', extra='', inline_css=False):
+    title=re.sub(r'\b[\d,]+ (?=(?:places|rooms|listings)\b)', '', title)
+    desc=re.sub(r'\b[\d,]+ (?=(?:places|rooms|listings)\b)', '', desc)
     url = SITE + path
     lds = ''.join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in (ld or []))
     return f'''<!doctype html>
@@ -175,7 +174,7 @@ def footer():
 </div></div>
 <p class="co">HiFlatmate is a service of Peereve Technologies Private Limited. <a href="/contact/">Contact us</a>.</p>
 </footer>
-<a class="help" href="mailto:support@hiflatmate.com?body=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa><span aria-hidden="true">✉</span><span>Need help?</span></a>
+<a class="help" href="/api/support/whatsapp" target="_blank" rel="noopener" data-wa><svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 2a8 8 0 1 1-4.5 14.6l-.4-.2-2.3.6.6-2.2-.3-.5A8 8 0 0 1 12 4m-3 3c-.4 0-.8.2-1 .5-.7 1-.6 2.4.2 3.9 1.2 2.3 3.4 4.2 5.8 4.9 1.4.4 2.4.1 3-.8.3-.4.5-1 .4-1.3-.1-.2-1.9-1.1-2.2-1.2-.3-.1-.5 0-.7.3l-.8.9c-.2.2-.4.2-.7.1-1.4-.6-2.6-1.6-3.3-2.9-.2-.3-.1-.5.1-.7l.6-.8c.2-.2.2-.4.1-.7L9.5 7.3c-.1-.2-.2-.3-.5-.3"/></svg><span>Need help?</span></a>
 <script src="/assets/offers.js?v={VER}" defer></script>
 <script src="/assets/journey.js?v={VER}" defer></script>
 <script src="/assets/hf.js?v={VER}" defer></script>
@@ -247,10 +246,10 @@ def stats_for(rs):
             'women': sum(r.get('for') == 'Female' for r in rs), 'men': sum(r.get('for') == 'Male' for r in rs), 'any': min((r['rent'] for r in rs if r.get('rent')), default=None)}
 
 def stat_boxes(s):
-    b = [f'<div class="stat"><b>{s["n"]}</b><span>places now</span></div>']
+    b = ['<div class="stat"><b>Fresh listings</b><span>Added daily</span></div>']
     if s['median']: b.append(f'<div class="stat"><b>{money(s["median"])}</b><span>typical single room</span></div>')
     if s['dep']: b.append(f'<div class="stat"><b>{money(s["dep"])}</b><span>typical deposit</span></div>')
-    if s['women']: b.append(f'<div class="stat"><b>{s["women"]}</b><span>for women</span></div>')
+    if s['women']: b.append('<div class="stat"><b>Women welcome</b><span>Explore matching rooms</span></div>')
     return '<div class="stats">' + ''.join(b) + '</div>'
 
 def faq_block(faqs):
@@ -260,6 +259,11 @@ def faq_block(faqs):
                                          + '</p></details>' for f in faqs) + '</div>'
 
 def write(path, content):
+    # Hide inventory-size marketing without altering property facts or statistical report samples.
+    if '/r/' not in path and '/rent-report' not in path and not path.startswith(('/data/','/guides/')):
+        content=re.sub(r'\b[\d,]+ (?=(?:live )?(?:places|listings)\b)', '', content)
+        content=re.sub(r'\b[\d,]+ new today\b', 'New listings added daily', content)
+        content=re.sub(r'\b[\d,]+ (?=rooms, flats and PGs\b)', '', content)
     content = PS.stamp(path, content)
     fp = os.path.join(HERE, path.strip('/'), 'index.html') if path.endswith('/') else os.path.join(HERE, path.strip('/'))
     os.makedirs(os.path.dirname(fp), exist_ok=True)
@@ -439,7 +443,7 @@ def place_page(r):
 <aside class="lock" id="lock" data-n="{len(LIVE)}">
 <h2>{contact_label(r)}</h2>
 <p>Talk to the person who posted this place. No broker in between.</p>{locked_preview(r)}
-<div data-journey-id="{r['id']}" data-journey-title="{esc(h1)}" data-journey-photos="{esc(json.dumps(['/p/'+p for p in (r.get('photos') or [])[:3]]))}" data-journey-label="{esc(contact_label(r))}"><a class="btn pri" href="/app/?open={r['id']}">See contact options</a></div>
+<div data-journey-id="{r['id']}" data-journey-rent="{r.get('rent') or 0}" data-journey-title="{esc(h1)}" data-journey-photos="{esc(json.dumps(['/p/'+p for p in (r.get('photos') or [])[:3]]))}" data-journey-label="{esc(contact_label(r))}"><a class="btn pri" href="/app/?open={r['id']}">See contact options</a></div>
 <p class="note">Never pay a deposit or token money before you see the place.</p>
 <p class="note" style="margin-top:12px"><button class="linkbtn" data-save="{r['id']}" type="button">Save this place</button> · <button class="linkbtn" data-report="{r['id']}" type="button">Report</button> · <button class="linkbtn" data-claim="{r['id']}" type="button">I posted this: remove it</button></p>
 </aside>
@@ -532,9 +536,9 @@ def area_faqs(a, rs, s_):
     if len(deps) >= 2:
         out.append({'id': 'area-deposit', 'q': f'How much deposit do flatmates ask for in {a}?', 'a': f'Deposits in the current posts in {a} go from {money(deps[0])} to {money(deps[-1])}. The typical deposit is {money(s_["dep"])}. Ask the poster if it is refundable and what they may deduct.'})
     w = s_['women']
-    out.append({'id': 'area-women', 'q': f'Are there rooms for women in {a}?', 'a': (f'Yes. {w} of the {len(rs)} places in {a} ask for a woman flatmate right now.' if w else f'Right now no place in {a} asks only for women. Many places welcome anyone, and nearby areas have rooms for women.')})
+    out.append({'id': 'area-women', 'q': f'Are there rooms for women in {a}?', 'a': (f'Yes. There are places in {a} that ask for a woman flatmate right now.' if w else f'Right now no place in {a} asks only for women. Many places welcome anyone, and nearby areas have rooms for women.')})
     if flats:
-        out.append({'id': 'area-whole-flat', 'q': f'Can I rent a whole flat in {a}?', 'a': f'Yes. {len(flats)} whole {"flat is" if len(flats) == 1 else "flats are"} listed in {a} right now' + (f', from {money(fr[0])} a month' if fr else '') + '. Whole flats suit friends who move in together, couples and families.'})
+        out.append({'id': 'area-whole-flat', 'q': f'Can I rent a whole flat in {a}?', 'a': f'Yes. Whole flats are listed in {a} right now' + (f', from {money(fr[0])} a month' if fr else '') + '. Whole flats suit friends who move in together, couples and families.'})
     m = Counter(r['metro'] for r in rs if r.get('metro')).most_common(1)
     if m:
         out.append({'id': 'area-metro', 'q': f'Which metro station is near {a}?', 'a': f'For most places in {a}, the nearest metro station is {m[0][0]}. Each place shows its own distance to the nearest station.'})
@@ -543,7 +547,7 @@ def area_faqs(a, rs, s_):
         out.append({'id': 'area-hub-distance', 'q': f'How far is {a} from {hubs[0][1]}' + (f' and {hubs[1][1]}?' if len(hubs) > 1 else '?'), 'a': ' '.join(f'{hn} is about {d:.0f} km away in a straight line.' if d >= 1 else f'{hn} is under 1 km away.' for d, hn, hs in hubs) + ' Travel time depends on traffic.'})
     near = nearby_areas(a, 4)
     if near:
-        out.append({'id': 'area-nearby', 'q': f'Which areas near {a} also have flatmates?', 'a': 'Nearby areas with places right now: ' + ', '.join(f'{o} ({len(BY_AREA[o])})' for d, o in near) + '.'})
+        out.append({'id': 'area-nearby', 'q': f'Which areas near {a} also have flatmates?', 'a': 'Nearby areas with places right now: ' + ', '.join(f'{o}' for d, o in near) + '.'})
     out.append({'id': 'area-no-broker', 'q': f'How do I find a flatmate in {a} without a broker?', 'a': f'Browse the {len(rs)} places above for free. Shortlist the ones you like, unlock the contact and talk to the poster directly. HiFlatmate charges no brokerage and leaves out posts that look like broker posts.'})
     return out
 
@@ -563,7 +567,7 @@ for a in sorted(AREA_PAGES):
     hub_line = ''.join(f'<a class="tile" href="/bangalore/near/{hs}/">{esc(hn)}<span>{d:.1f} km</span></a>' if hs in NEAR_PAGES else f'<div class="tile">{esc(hn)}<span>{d:.1f} km</span></div>' for d, hn, hs in hubs)
     guide = ''.join(f'<p>{esc(p)}</p>' for p in (tx.get('guide') or '').split('\n\n') if p.strip())
     fem = [r for r in rs if r.get('for') == 'Female']
-    sub = f'<a class="chip" href="{path}female/">For women <span>{len(fem)}</span></a>' if fem_ok else ''
+    sub = f'<a class="chip" href="{path}female/">For women <span aria-hidden="true">↗</span></a>' if fem_ok else ''
     body = f'''{head(title, desc, path, 'index,follow' if indexable else 'noindex,follow', f'/assets/og/{sl}.png', [ld])}
 {header()}
 <div class="gut">{cr}</div>
@@ -580,7 +584,7 @@ for a in sorted(AREA_PAGES):
 {f'<section class="sec"><h2>Living in {esc(a)}</h2><div class="prose">{guide}</div>{area_source_notes(tx)}</section>' if guide else ''}
 {f'<section class="sec"><h2>Getting to work from {esc(a)}</h2>{"<p class=prose>" + esc(commute) + "</p>" if commute else ""}<div class="tiles">{hub_line}</div><p class="note">Straight-line distances. Travel time depends on traffic.</p></section>' if hubs else ''}
 <section class="sec"><h2>Questions about {esc(a)}</h2>{faq_block(page_faqs('area', rs, a, area_faqs(a, rs, s), 'areas', a, {'area': a}, tail=tx.get('faqs') or []))}</section>
-{f'<section class="sec"><h2>Areas near {esc(a)}</h2><div class="tiles">' + ''.join(f'<a class="tile" href="/bangalore/{AREA[o]}/">{esc(o)}<span>{len(BY_AREA[o])} · {d:.1f} km</span></a>' for d, o in near) + '</div></section>' if near else ''}
+{f'<section class="sec"><h2>Areas near {esc(a)}</h2><div class="tiles">' + ''.join(f'<a class="tile" href="/bangalore/{AREA[o]}/">{esc(o)}<span>{d:.1f} km</span></a>' for d, o in near) + '</div></section>' if near else ''}
 {area_links(a)}
 {rentfair_box(a)}
 </div></main>
@@ -621,11 +625,11 @@ for sl, h1, noun, f, q in NEEDS:
     body = f'''{head(f'{h1}: {len(rs)} places | HiFlatmate', f'{len(rs)} {noun} in Bangalore, posted in the last 30 days. Rent, deposit, move-in date and nearest metro for each.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1>
-<p class="answer">HiFlatmate has {len(rs)} {esc(noun)} in Bangalore, posted in the last 30 days.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
-<div class="chips">{''.join(f'<a class="chip" href="/bangalore/{AREA[a]}/">{esc(a)} <span>{n}</span></a>' for a, n in by_a.most_common(10))}</div>
+<p class="answer">Explore {esc(noun)} in Bangalore. New listings added every day.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
+<div class="chips">{''.join(f'<a class="chip" href="/bangalore/{AREA[a]}/">{esc(a)} <span aria-hidden="true">↗</span></a>' for a, n in by_a.most_common(10))}</div>
 <p class="prose" style="margin-top:14px">{esc(NEED_TEXT.get(sl, ('', []))[0])}</p>
 <section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(rs[:PER_PAGE]))}</div>
-{pager(path, npg, 1)}<p><a class="more" href="/app/?{q}">Filter all {len(rs)} →</a></p></section>
+{pager(path, npg, 1)}<p><a class="more" href="/app/?{q}">Explore matching places →</a></p></section>
 {(lambda fq: '<section class="sec"><h2>Questions</h2>' + faq_block(fq) + '</section>' if fq else '')(page_faqs('filter', rs, 'Bangalore', [{'q': a, 'a': b} for a, b in (NEED_TEXT.get(sl) or ('', []))[1]], 'filters', sl, {}))}
 </div></main>{footer()}'''
     write(path, body); SITEMAP_PAGES.append((path, lastmod(rs)))
@@ -655,9 +659,9 @@ seo_write()   # SEO layer 2 pages (metro, offices, colleges, near index, rent re
 s = stats_for(LIVE)
 city_tx = TX.get('city', {})
 cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/')])
-area_tiles = ''.join(f'<a class="tile" href="/bangalore/{AREA[a]}/">{esc(a)}<span>{len(BY_AREA[a])}</span></a>' for a in sorted(AREA_PAGES, key=lambda a: (-len(BY_AREA[a]), a)))
-need_tiles = ''.join(f'<a class="tile" href="/bangalore/{sl}/">{esc(h1.replace(" in Bangalore", ""))}<span>{n}</span></a>' for sl, (h1, n) in NEED_PAGES.items())
-hub_tiles = ''.join(f'<a class="tile" href="/bangalore/near/{sl}/">{esc(NEAR[sl][0][0])}<span>{len(NEAR[sl][2])}</span></a>' for sl in sorted(NEAR_PAGES))
+area_tiles = ''.join(f'<a class="tile" href="/bangalore/{AREA[a]}/">{esc(a)}<span aria-hidden="true">↗</span></a>' for a in sorted(AREA_PAGES, key=lambda a: (-len(BY_AREA[a]), a)))
+need_tiles = ''.join(f'<a class="tile" href="/bangalore/{sl}/">{esc(h1.replace(" in Bangalore", ""))}<span aria-hidden="true">↗</span></a>' for sl, (h1, n) in NEED_PAGES.items())
+hub_tiles = ''.join(f'<a class="tile" href="/bangalore/near/{sl}/">{esc(NEAR[sl][0][0])}<span aria-hidden="true">↗</span></a>' for sl in sorted(NEAR_PAGES))
 body = f'''{head(f'Flats and Flatmates in Bangalore: {s["n"]} rooms, no brokerage | HiFlatmate', f'All {s["n"]} live rooms, flats and PGs in Bangalore by area, office, metro station and budget. A single room typically costs {money(s["median"])} a month. Updated {UPDATED}.', '/bangalore/', 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Flats and flatmates in Bangalore</h1>
@@ -667,7 +671,7 @@ body = f'''{head(f'Flats and Flatmates in Bangalore: {s["n"]} rooms, no brokerag
 <section class="sec"><h2>Near your office</h2><div class="tiles">{hub_tiles}</div></section>
 {hub_links()}
 <section class="sec"><h2>By need</h2><div class="tiles">{need_tiles}</div></section>
-<section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(LIVE[:20]))}</div>{pager('/bangalore/', extra_pages('/bangalore/', 'Flats and flatmates in Bangalore', f'All {s["n"]} rooms, flats and PGs in Bangalore, newest first.', 'All places in Bangalore', LIVE, 20, lambda r, e: card(r, eager=e), [('Home', '/'), ('Bangalore', '/bangalore/')]), 1)}<p><a class="more" href="/app/">Filter all {s["n"]} places →</a></p></section>
+<section class="sec"><h2>Newest places</h2><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(LIVE[:20]))}</div>{pager('/bangalore/', extra_pages('/bangalore/', 'Flats and flatmates in Bangalore', f'All {s["n"]} rooms, flats and PGs in Bangalore, newest first.', 'All places in Bangalore', LIVE, 20, lambda r, e: card(r, eager=e), [('Home', '/'), ('Bangalore', '/bangalore/')]), 1)}<p><a class="more" href="/app/">Find your match →</a></p></section>
 {f'<section class="sec"><h2>Finding a room in Bangalore</h2><div class="prose"><p>{esc(city_tx["about"])}</p></div></section>' if city_tx.get('about') else ''}
 {(lambda fq: f'<section class="sec"><h2>Questions</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('city', LIVE, 'Bangalore', [], 'city', None, {}, tail=[] if FAQ.get('city') else (city_tx.get('faqs') or [])))}{'<p><a class="more" href="/bangalore/questions/">All questions and answers →</a></p>' if FAQ.get('city') else ''}
 </div></main>{footer()}'''
@@ -691,7 +695,7 @@ HUB_LOOK = {'rmz-ecospace': ('🌿', 'mint'), 'embassy-tech-village': ('🏘️'
 def hub_li(sl):
     e, c = HUB_LOOK.get(sl, ('💼', 'lav')); n = len(NEAR[sl][2])
     return (f'<li><a href="/app/?near={esc(NEAR[sl][0][0])}&amp;lat={NEAR[sl][1][0]}&amp;lng={NEAR[sl][1][1]}"><span class="emo" style="--c:var(--{c})" aria-hidden="true">{e}</span>'
-            f'<span><b>{esc(NEAR[sl][0][0])}</b><small>{n} {"place" if n == 1 else "places"}</small></span></a></li>')
+            f'<span><b>{esc(NEAR[sl][0][0])}</b><small>Explore nearby places</small></span></a></li>')
 # three real room photos for the closing card: newest furnished places that have photos
 def end_src(name):
     b = name[:-4] if name.endswith('.jpg') else name
@@ -705,7 +709,7 @@ for r in sorted((r for r in LIVE if len(r.get('photos') or []) >= 3 and r['kind'
     if len(end_ph) >= 3: break
     if r['photos'][0][:-4] not in end_ph and not any(x.startswith(r['id'] + '_') for x in end_ph): end_ph.append(r['photos'][0][:-4])
 end_art = ''.join(f'<img src="{end_src(x)}" alt="" width="200" height="250" loading="lazy" decoding="async">' for x in end_ph)
-live_line = f'<b>{len(LIVE)} places' + (f', {n_new} new today.' if n_new else '.') + '</b>'
+live_line = '<b>New listings added every day.</b>'
 LANDING_JS = """<script>document.documentElement.classList.add('js');if('IntersectionObserver' in window)document.documentElement.classList.add('hero-on')</script>"""
 LANDING_TAIL = """<script>
 (function(){
@@ -717,7 +721,7 @@ LANDING_TAIL = """<script>
   document.querySelectorAll('[data-focus-search]').forEach(function(a){a.addEventListener('click',function(ev){ev.preventDefault();window.scrollTo({top:0,behavior:'smooth'});setTimeout(function(){var q=document.getElementById('sq');if(q)q.focus({preventScroll:true});},450);});});
 })();
 </script>"""
-landing = f'''{head('Flats and Flatmates in Bangalore: Rooms, PGs, No Brokerage | HiFlatmate', f'{len(LIVE)} rooms, flats and PGs in Bangalore from the last 30 days. Rent, deposit, move-in date and nearest metro. Contact the poster directly, no brokerage.', '/', 'index,follow', '/assets/og/bangalore.png', [org, web], 'home', LANDING_JS, inline_css=True)}
+landing = f'''{head('Flats and Flatmates in Bangalore: Rooms, PGs, No Brokerage | HiFlatmate', f'Fresh rooms, flats and flatmates in Bangalore. New listings added every day. Rent, deposit, move-in date and nearest metro. Contact the poster directly, no brokerage.', '/', 'index,follow', '/assets/og/bangalore.png', [org, web], 'home', LANDING_JS, inline_css=True)}
 {header(home=True)}
 <main>
 <section class="hero gut"><div class="in">
@@ -735,31 +739,31 @@ landing = f'''{head('Flats and Flatmates in Bangalore: Rooms, PGs, No Brokerage 
 <button class="tg" type="button" data-t="kind=room" aria-pressed="false">Single room</button>
 <button class="tg" type="button" data-t="now=1" aria-pressed="false">Move in now</button>
 </div>
-<button class="btn pri lg wide go" type="submit">Search {len(LIVE)} places {ARROW}</button>
+<button class="btn pri lg wide go" type="submit">Search places {ARROW}</button>
 </form>
 <a class="newbie" href="#offices">New to Bangalore? Start with your office</a>
 </div></section>
 
 <section class="band" aria-labelledby="h-new"><h2 id="h-new" class="gut">{'New today' if n_new >= 5 else 'Newest places'}</h2>
 <div class="strip">{''.join(card(r, eager=i < 2, sizes='264px') for i, r in enumerate(new_today))}</div>
-<div class="center gut"><a class="btn lg" href="/app/">See all {len(LIVE)} places {ARROW}</a></div></section>
+<div class="center gut"><a class="btn lg" href="/app/">Explore places {ARROW}</a></div></section>
 
 <section class="band gut" id="offices" aria-labelledby="h-off"><h2 id="h-off">Start with your office</h2>
 <div class="night"><ul>{''.join(hub_li(sl) for sl in sorted(NEAR_PAGES, key=lambda x: (-len(NEAR[x][2]), x)))}</ul>
 <p>Another office or college? <a href="#top" data-focus-search>Type it in the search</a>.</p></div></section>
 
 <section class="band gut" aria-labelledby="h-areas"><h2 id="h-areas">Popular areas</h2>
-<ul class="areas">{''.join(f'<li><a class="tile" href="/app/?area={esc(a)}">{esc(a)}<span>{len(BY_AREA[a])}</span></a></li>' for a in top_areas)}</ul></section>
+<ul class="areas">{''.join(f'<li><a class="tile" href="/app/?area={esc(a)}">{esc(a)}<span aria-hidden="true">↗</span></a></li>' for a in top_areas)}</ul></section>
 
 <section class="band gut" aria-labelledby="h-picks"><h2 id="h-picks">Quick picks</h2>
-<ul class="picks" data-shelf>{''.join(f'<li style="--i:{i}"><a class="pick" href="/app/?{dict((x[0],x[4]) for x in NEEDS)[sl]}"><b>{n}</b><span>{esc(h1.replace(" in Bangalore", ""))}</span></a></li>' for i, (sl, (h1, n)) in enumerate(NEED_PAGES.items()))}</ul></section>
+<ul class="picks" data-shelf>{''.join(f'<li style="--i:{i}"><a class="pick" href="/app/?{dict((x[0],x[4]) for x in NEEDS)[sl]}"><b aria-hidden="true">↗</b><span>{esc(h1.replace(" in Bangalore", ""))}</span></a></li>' for i, (sl, (h1, n)) in enumerate(NEED_PAGES.items()))}</ul></section>
 
 <section class="band gut" aria-labelledby="h-end"><div class="endcard">
 <div class="endart" aria-hidden="true">{end_art}</div>
 <div class="endbody"><h2 id="h-end">Your next room is one search away.</h2>
 <ol class="steps"><li><span>1</span>Search by office, college or area</li><li><span>2</span>Compare photos, rent and metro</li><li><span>3</span>Find a match and get in touch</li></ol>
 <p class="free">Find a room in a shared flat, a whole flat, or your next flatmate. No brokerage.</p>
-<a class="btn pri lg" href="/app/">Search {len(LIVE)} places {ARROW}</a></div>
+<a class="btn pri lg" href="/app/">Search places {ARROW}</a></div>
 </div></section>
 </main>
 {footer().replace('<script src="/assets/hf.js', LANDING_TAIL + '<script src="/assets/hf.js', 1)}'''
@@ -775,7 +779,7 @@ simple('/how-it-works/', 'How HiFlatmate works', 'How HiFlatmate works | HiFlatm
        '''<p><b>1. Search for free.</b> Type your office, college or area. You see every matching place with photos, rent, deposit, move-in date, who lives there and the nearest metro. No login needed.</p>
 <p><b>2. Shortlist.</b> Log in with your phone or Google to save places and get an email when a new place matches.</p>
 <p><b>3. Unlock and message.</b> Pay ₹499 for one place for 30 days, or ₹699 for every place for 3 months, including the new ones that come in. You get the poster's contact and the full post. You talk to the person directly. We charge no brokerage and take nothing from the rent.</p>
-<p><b>New places every day.</b> Owners, tenants and flatmates post new places every day. We show each one in the same format: rent, deposit, move-in date, area, photos and who lives there. Posts that look like broker posts are left out, and a place leaves the site 30 days after it was posted.</p>
+<p><b>New places every day.</b> New listings are added every day. We show each one in the same format: rent, deposit, move-in date, area, photos and who lives there. Posts that look like broker posts are left out, and a place leaves the site 30 days after it was posted.</p>
 <p><b>Too busy to call?</b> With Concierge (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours. <a href="/pricing/#find">See how it works</a>.</p>
 <p><b>Is this your post?</b> Open it and choose "I posted this: remove it". We remove it within 2 working days.</p>''')
 simple('/safety/', 'Safety when you look for a room', 'Safety tips for finding flatmates in Bangalore | HiFlatmate', 'How to avoid rent and token-money scams when you look for a room or flatmates in Bangalore.',

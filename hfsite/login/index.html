@@ -46,7 +46,7 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>.help{font-family:Figtree,system-ui,sans-serif}</style>
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","");</script>
-<script src="/assets/an.js?v=6d431b67" defer></script>
+<script src="/assets/an.js?v=22d47d68" defer></script>
 </head>
 <body>
 <header class="hdr gut"><div class="wrap"><a class="logo" href="/"><span class="hi">hi</span>flatmate</a><nav><a href="/bangalore/">Bangalore</a><a href="/pricing/">Pricing</a><a href="/about/">About</a></nav></div></header>
@@ -68,7 +68,7 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
       <p class="small"><button class="linkbtn" type="button" id="resend" disabled>Send a new code</button> · <button class="linkbtn" type="button" id="change">Change number</button></p>
     </form>
     <p class="msg" id="msg" role="status"></p><p class="small" id="login-context"></p><p class="small"><a id="browse-back" href="/app/">Continue browsing</a></p>
-    <p class="small">Trouble logging in? <a href="mailto:support@hiflatmate.com?body=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa>Email our support team</a></p>
+    <p class="small">Trouble logging in? <a href="/api/support/whatsapp" target="_blank" rel="noopener" data-wa>Chat on WhatsApp</a></p>
     <p class="small">By continuing you agree to our <a href="/terms/">Terms</a> and <a href="/privacy/">Privacy Policy</a>.</p>
   </div>
 </main>
@@ -94,16 +94,11 @@ fetch('/api/me').then(r=>r.json()).then(j=>{
   if(params.get('verify')!=='1'){if(!e)location.replace(next);return;}
   linking=true;
   document.querySelector('h1').textContent='Verify your free unlock';
-  document.querySelector('.sub').textContent='Verify a Google email and a mobile number to unlock one place free. One free unlock per person.';
+  document.querySelector('.sub').textContent='Verify your mobile number to unlock one listing free. One free unlock per person.';
   $('verb').textContent='Verify number';
-  $('google').href='/api/auth/google/start?link=1&next='+encodeURIComponent(next);
-  document.querySelector('.or').hidden=true;
-  if(j.user.phone_verified)$('pf').hidden=true;
-  if(j.user.google_verified)$('google').hidden=true;
-  if(e)return;
-  if(j.user.phone_verified&&j.user.google_verified)location.replace(next);
-  else if(j.user.phone_verified)msg('Your phone is verified. Continue with Google to finish.');
-  else if(j.user.google_verified)msg('Your Google email is verified. Add your mobile number to finish.');
+  $('google').hidden=true;document.querySelector('.or').hidden=true;
+  if(j.user.phone_verified){location.replace(next);return;}
+  if(!e)msg('Add your mobile number. We will send a verification code.');
 }).catch(()=>{});
 let phone='', timer=null;
 async function post(url,body){ const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}); let j={}; try{ j=await r.json(); }catch(err){} if(!r.ok) throw new Error(j.detail||'Something went wrong. Please try again.'); return j; }
@@ -115,6 +110,6 @@ $('cf').addEventListener('submit',async ev=>{ ev.preventDefault(); const code=$(
 $('resend').addEventListener('click',async()=>{ T('otp_resend'); try{ await post('/api/auth/otp/start',{phone}); msg('New code sent.'); cooldown(); }catch(err){ msg(err.message,true); } });
 $('change').addEventListener('click',()=>{ $('cf').hidden=true; $('pf').hidden=false; $('phone').focus(); msg(''); });
 </script>
-<a class="help" href="mailto:support@hiflatmate.com?body=Hi%20HiFlatmate%2C%20I%20need%20help." target="_blank" rel="noopener" data-wa><span aria-hidden="true">✉</span><span>Need help?</span></a><script>document.querySelectorAll('[data-wa]').forEach(function(a){a.href='mailto:support@hiflatmate.com?body='+encodeURIComponent('Hi HiFlatmate, I need help.\nPage: '+location.href);});</script>
+<a class="help" href="/api/support/whatsapp" target="_blank" rel="noopener" data-wa><svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 2a8 8 0 1 1-4.5 14.6l-.4-.2-2.3.6.6-2.2-.3-.5A8 8 0 0 1 12 4m-3 3c-.4 0-.8.2-1 .5-.7 1-.6 2.4.2 3.9 1.2 2.3 3.4 4.2 5.8 4.9 1.4.4 2.4.1 3-.8.3-.4.5-1 .4-1.3-.1-.2-1.9-1.1-2.2-1.2-.3-.1-.5 0-.7.3l-.8.9c-.2.2-.4.2-.7.1-1.4-.6-2.6-1.6-3.3-2.9-.2-.3-.1-.5.1-.7l.6-.8c.2-.2.2-.4.1-.7L9.5 7.3c-.1-.2-.2-.3-.5-.3"/></svg><span>Need help?</span></a><script>document.querySelectorAll('[data-wa]').forEach(function(a){a.href='/api/support/whatsapp?page='+encodeURIComponent(location.pathname);});</script>
 </body>
 </html>

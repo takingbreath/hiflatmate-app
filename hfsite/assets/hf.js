@@ -55,7 +55,7 @@
   });
 
   // ---------- Support email links carry the page address ----------
-  document.querySelectorAll('[data-wa]').forEach(a => { a.href = 'mailto:support@hiflatmate.com?body=' + encodeURIComponent('Hi HiFlatmate, I need help.\nPage: ' + location.href); });
+  document.querySelectorAll('[data-wa]').forEach(a => { a.href = '/api/support/whatsapp?page=' + encodeURIComponent(location.pathname); });
   if (document.querySelector('.stickycta')) document.body.classList.add('has-cta');
 
   // ---------- login state and poster photos (photos for everyone since 19 Nov) ----------
@@ -96,7 +96,7 @@
         const g = hits.filter(x => x[1].t === t).slice(0, t === 'o' ? 5 : 3).map(x => x[1]);
         if (!g.length) continue;
         h += `<div class="grp">${label}</div>`;
-        for (const it of g) { const i = items.push(it) - 1; h += `<a href="${esc(target(it))}" role="option" data-i="${i}"><b>${esc(it.n)}${(it.l || it.a) ? ` <small>${esc([it.l, it.a ? 'near ' + it.a : ''].filter(Boolean).join(', '))}</small>` : ''}</b><span>${it.c ? it.c + (t === 'a' && !it.near ? ' places' : ' places in 5 km') : 'see nearby'}</span></a>`; }
+        for (const it of g) { const i = items.push(it) - 1; h += `<a href="${esc(target(it))}" role="option" data-i="${i}"><b>${esc(it.n)}${(it.l || it.a) ? ` <small>${esc([it.l, it.a ? 'near ' + it.a : ''].filter(Boolean).join(', '))}</small>` : ''}</b><span>${t === 'a' && !it.near ? 'Explore this area' : 'Places within 5 km'}</span></a>`; }
       }
       const raw = text.trim();
       h += `<div class="grp">Anything else</div><a href="/app/?near=${encodeURIComponent(raw)}${toggles().length ? '&' + toggles().join('&') : ''}" role="option" data-i="-3"><b>Find “${esc(raw)}” on the map</b><span>places nearby</span></a><a href="/app/?q=${encodeURIComponent(raw)}${toggles().length ? '&' + toggles().join('&') : ''}" role="option" data-i="-2"><b>Search all posts for “${esc(raw)}”</b><span></span></a>`;

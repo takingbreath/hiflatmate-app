@@ -1,5 +1,6 @@
 """Server-priced retention offers and auditable Concierge delivery. No provider calls or automatic refunds."""
 import json, secrets, time
+import founders
 
 VERSION = 'retention-2026-11-v4'
 OFFER_SECONDS = 3 * 60
@@ -38,6 +39,7 @@ def init(c):
     now=int(time.time())
     c.execute("UPDATE retention_offers SET expires_at=? WHERE actor NOT LIKE 'v4:%' AND expires_at>?",(now,now))
     c.commit()
+    founders.init(c)
 
 
 def paid_total(c,row):
@@ -119,6 +121,8 @@ def offer_state(c,uid,actors,now):
 
 
 def catalog(c,uid,actors,lid,now,on,renew=True):
+    pilot=founders.quotes(c,uid,now,on)
+    if pilot is not None:return pilot
     w=_window(c,uid,actors,now,renew=renew)
     active=bool(w and now<w['expires_at'])
     if active:
@@ -174,6 +178,12 @@ def bind_actor(c,uid,actors):
 
 
 def order_quote(c,uid,actors,lid,plan,now,on,expected,offer_id,version):
+    pilot=founders.quotes(c,uid,now,on)
+    if pilot is not None:
+        q=pilot.get(plan)
+        if not q or version!=q['pricing_version'] or expected!=q['amount'] or offer_id:
+            raise ValueError('Your options changed. Review the current founding price before paying.')
+        return q
     if version!=VERSION:raise ValueError('Plans have been updated. Reload contact options to see the current price and terms.')
     q=catalog(c,uid,actors,lid,now,on,renew=False).get(plan)
     if not q:raise ValueError('That offer has ended or you already have access. Please refresh your options.')
