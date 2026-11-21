@@ -142,7 +142,7 @@ A shared spreadsheet works too. What matters is that everyone can see the same n
 
 ## Where can I compare room rents?
 
-Before you agree a split, check what similar rooms cost nearby. You can browse [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/), [rooms under ₹15,000](https://hiflatmate.com/bangalore/under-15000/) or an area like [Whitefield](https://hiflatmate.com/bangalore/whitefield/) on HiFlatmate. Browsing is free; a poster's contact costs ₹499 for one place or ₹699 for every place for 3 months, including new places added each day. Details can be wrong, so check them with the poster before you pay any deposit. We do not visit flats.
+Before you agree a split, check what similar rooms cost nearby. You can browse [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/), [rooms under ₹15,000](https://hiflatmate.com/bangalore/under-15000/) or an area like [Whitefield](https://hiflatmate.com/bangalore/whitefield/) on HiFlatmate. Browsing is free; a poster's contact costs ₹499 (standard) for one place or ₹699 (standard) for every place for 3 months, including new places added each day. Details can be wrong, so check them with the poster before you pay any deposit. We do not visit flats. The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 
 ## How we got these numbers
 

@@ -142,7 +142,7 @@ The shared-flat numbers come from the 323 places live on HiFlatmate on 19 Novemb
 
 We do not give our own PG price. Only one PG was live in our data, so a PG figure from us would mean nothing. The PG column uses the operators' own advertised prices, with the source and date next to each.
 
-Details on HiFlatmate can be wrong, so check them with the poster before you pay any deposit. We do not visit flats or check identities. Browsing [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/) is free; seeing a poster's contact costs ₹499 for one place or ₹699 for every place for 3 months, including new places added each day ([pricing](https://hiflatmate.com/pricing/), [how it works](https://hiflatmate.com/how-it-works/)).
+Details on HiFlatmate can be wrong, so check them with the poster before you pay any deposit. We do not visit flats or check identities. Browsing [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/) is free; seeing a poster's contact costs ₹499 (standard) for one place or ₹699 (standard) for every place for 3 months, including new places added each day ([pricing](https://hiflatmate.com/pricing/), [how it works](https://hiflatmate.com/how-it-works/)). The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 
 ## Quick answers
 

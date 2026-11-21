@@ -102,7 +102,7 @@
   function scan(){document.querySelectorAll('[data-journey-id]').forEach(el=>{if(!seenNodes.has(el)){seenNodes.add(el);mount(el);}});}
   function refresh(){cache.clear();me(true);document.querySelectorAll('[data-journey-id]').forEach(mount);document.dispatchEvent(new CustomEvent('hf:access'));}
   const rupees=n=>'₹'+(n/100).toLocaleString('en-IN');
-  const benefits={one:'Found a place you like? Contact this poster and read the full details for 30 days.',month:'Keep your options open. Contact every poster for 90 days, including new listings.',concierge:'An expert understands your taste, checks availability and shortlists up to 5 matches within 48 hours of your completed brief. Viewing support and All Access for 90 days included.'};
+  const benefits={one:'Found a place you like? Contact this poster and read the full details for 30 days.',month:'Keep your options open. Contact every poster for 90 days, including new listings.',concierge:'An expert understands your taste, checks availability and shortlists up to 5 availability-checked matches within 48 hours of your completed brief. Viewing support and All Access for 90 days included.'};
   const quoteList=e=>Object.values(e.quotes||{});
   const cheapest=(e,t)=>quoteList(e).filter(q=>q.tier===t).sort((a,b)=>a.amount-b.amount)[0];
   const catalog=async ctx=>{const e=await request('/api/offers?listing_id='+encodeURIComponent(ctx.id||''));pricingCohort=Object.values(e.quotes||{}).find(q=>q.acquisition_cohort)?.acquisition_cohort||null;return e;};

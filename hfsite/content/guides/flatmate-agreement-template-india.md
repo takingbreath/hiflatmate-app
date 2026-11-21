@@ -19,7 +19,7 @@ sources:
 
 A flatmate agreement is a short written understanding between people who share a flat. It records each person's rent share, deposit share, setup cost, bills, notice period and the rule for finding a replacement flatmate.
 
-The template below is free to copy, and the editable Word file is free to download: no sign-up, no payment. It is general information, not legal advice. (This is separate from HiFlatmate's paid contact unlock, which costs ₹499 for one place or ₹699 for all places for 3 months; see [pricing](https://hiflatmate.com/pricing/).)
+The template below is free to copy, and the editable Word file is free to download: no sign-up, no payment. It is general information, not legal advice. (This is separate from HiFlatmate's paid contact unlock, which costs ₹499 (standard) for one place or ₹699 (standard) for all places for 3 months; see [pricing](https://hiflatmate.com/pricing/).) The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 
 **Download:** [flatmate-agreement-template-india.docx](flatmate-agreement-template-india.docx) (Word, editable). The same text is printed in full further down this page.
 
@@ -243,7 +243,7 @@ Rent, deposit and costs come from what each post states, and some details can be
 ## Quick answers
 
 **Is this flatmate agreement template free?**
-Yes. The template on this page and the Word file cost nothing and need no sign-up. HiFlatmate's contact unlock is a separate paid service (₹499 for one place, ₹699 for all places for 3 months).
+Yes. The template on this page and the Word file cost nothing and need no sign-up. HiFlatmate's contact unlock is a separate paid service (₹499 (standard) for one place, ₹699 (standard) for all places for 3 months).
 
 **Is a flatmate agreement the same as a rent agreement?**
 No. The rent agreement is between the landlord and tenants. A flatmate agreement is a private written understanding between the people who share the flat.

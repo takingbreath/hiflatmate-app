@@ -61,7 +61,7 @@ def alert_box(app_q, where):
     app = '/app/?' + app_q + '&alert=1'
     return (f'<section class="sec alertbox"><h2>Get new places {esc(where)} by email</h2><p class="prose">We email you once a day when a new place is posted here. It is free, and you can stop it with one click.</p>'
             f'<a class="btn pri" href="/login/?next={qs(app)}" data-alert="{esc(app)}">🔔 Email me new places</a>'
-            '<p class="note" style="margin-top:12px">Moving soon and no time to call around? With <a href="/pricing/#find">Concierge</a> (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours.</p></section>')
+            '<p class="note" style="margin-top:12px">Moving soon and no time to call around? With <a href="/pricing/#find">Concierge</a> (standard ₹2,499), we check availability and your agreed requirements with the poster and send up to 5 availability-checked matches within 48 hours of your completed brief. The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.</p></section>')
 def kfmt(n): return ('₹%gk' % round(n / 1000, 1)).replace('.0k', 'k') if n else ''
 def ic(name, cls=''): return ICONS.get(name, '').replace('<svg ', f'<svg class="i {cls}" width="18" height="18" aria-hidden="true" ', 1)
 def posted(r):
@@ -797,12 +797,12 @@ def simple(path, h1, title, desc, inner):
     write(path, f'''{head(title, desc, path, 'index,follow', '/assets/og/bangalore.png', [ld])}{header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1><div class="prose">{inner}</div>{static_faqs(path)}</div></main>{footer()}''')
     SITEMAP_PAGES.append((path, TODAY.isoformat()))
-simple('/how-it-works/', 'How HiFlatmate works', 'How HiFlatmate works | HiFlatmate', 'Search rooms and flatmates in Bangalore for free. See photos, rent and move-in date. Unlock the contact from ₹499.',
+simple('/how-it-works/', 'How HiFlatmate works', 'How HiFlatmate works | HiFlatmate', 'Search rooms and flatmates in Bangalore for free. See photos, rent and move-in date. See standard plans and the first-ten-customer early-bird offer.',
        '''<p><b>1. Search for free.</b> Type your office, college or area. You see every matching place with photos, rent, deposit, move-in date, who lives there and the nearest metro. No login needed.</p>
 <p><b>2. Shortlist.</b> Log in with your phone or Google to save places and get an email when a new place matches.</p>
-<p><b>3. Unlock and message.</b> Pay ₹499 for one place for 30 days, or ₹699 for every place for 3 months, including the new ones that come in. You get the poster's contact and the full post. You talk to the person directly. We charge no brokerage and take nothing from the rent.</p>
+<p><b>3. Unlock and message.</b> Standard prices are ₹499 for Single (one listing for 30 days) and ₹699 for All Access (every listing for 90 days, including new listings). The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment. You get the poster's contact and the full post. You talk to the person directly. We charge no brokerage and take nothing from the rent.</p>
 <p><b>New places every day.</b> New listings are added every day. We show each one in the same format: rent, deposit, move-in date, area, photos and who lives there. Posts that look like broker posts are left out, and a place leaves the site 30 days after it was posted.</p>
-<p><b>Too busy to call?</b> With Concierge (₹2,499), we call the posters, check which places are still free and send you a shortlist within 48 hours. <a href="/pricing/#find">See how it works</a>.</p>
+<p><b>Too busy to call?</b> With Concierge (standard ₹2,499), we check availability and your agreed requirements with the poster and send up to 5 availability-checked matches within 48 hours of your completed brief. Viewing support and All Access for 90 days are included. <a href="/pricing/#find">See how it works</a>.</p>
 <p><b>Is this your post?</b> Open it and choose "I posted this: remove it". We remove it within 2 working days.</p>''')
 simple('/safety/', 'Safety when you look for a room', 'Safety tips for finding flatmates in Bangalore | HiFlatmate', 'How to avoid rent and token-money scams when you look for a room or flatmates in Bangalore.',
        '''<p>Most people who post a room are real flatmates. A few are not. These rules keep you safe.</p>

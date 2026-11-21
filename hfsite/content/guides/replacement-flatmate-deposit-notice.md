@@ -124,7 +124,7 @@ Pay a deposit share or setup cost only after you have seen the flat and met the 
 
 ## Where do replacement rooms get posted?
 
-On HiFlatmate, in WhatsApp groups and Facebook groups, on Reddit and on other listing sites. HiFlatmate gives you one search for Bangalore, with filters by area, rent, gender and office distance, and new places every day. Details can be wrong, so check them with the poster before you pay any deposit. We do not verify identities or visit flats. Browsing [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/) is free; seeing the poster's contact costs ₹499 for one place or ₹699 for every place for 3 months, including new places added each day ([how it works](https://hiflatmate.com/how-it-works/)).
+On HiFlatmate, in WhatsApp groups and Facebook groups, on Reddit and on other listing sites. HiFlatmate gives you one search for Bangalore, with filters by area, rent, gender and office distance, and new places every day. Details can be wrong, so check them with the poster before you pay any deposit. We do not verify identities or visit flats. Browsing [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/) is free; seeing the poster's contact costs ₹499 (standard) for one place or ₹699 (standard) for every place for 3 months, including new places added each day ([how it works](https://hiflatmate.com/how-it-works/)). The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 
 ## How we got these numbers
 

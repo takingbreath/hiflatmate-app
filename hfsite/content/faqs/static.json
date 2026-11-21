@@ -11,17 +11,17 @@
       {
         "id": "pricing-which-plan",
         "q": "Which plan should I choose?",
-        "a": "Pay ₹499 if you already know the one place you want to contact; it unlocks that place for 30 days. Pay ₹699 if you want to contact several places; it unlocks every place in the city for 3 months, including new places added each day."
+        "a": "Standard prices are ₹499 for Single (one listing for 30 days) and ₹699 for All Access (every listing for 90 days, including new listings). Choose Single for one place, All Access for a wider search, or Concierge for help checking matches and arranging viewings. The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment."
       },
       {
         "id": "pricing-renew",
         "q": "Does the plan renew by itself?",
-        "a": "No. Both plans are one-time payments. They are not subscriptions and never renew, so there is nothing to cancel."
+        "a": "No. All plans are one-time payments. They are not subscriptions and never renew, so there is nothing to cancel."
       },
       {
         "id": "pricing-brokerage",
         "q": "Do I pay brokerage or a share of the rent?",
-        "a": "No. HiFlatmate charges only the unlock price. We take no brokerage and nothing from the rent or the deposit."
+        "a": "No. HiFlatmate charges only the selected plan price. We take no brokerage and nothing from the rent or the deposit."
       },
       {
         "id": "pricing-refund",

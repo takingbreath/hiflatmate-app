@@ -166,7 +166,7 @@ Get the answers in writing before you pay anything.
 
 ## Where can I compare rents?
 
-Browse [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/) or [rooms under ₹15,000](https://hiflatmate.com/bangalore/under-15000/). Browsing is free. Seeing a poster's contact costs ₹499 for one place or ₹699 for every place for 3 months, including new places added each day ([pricing](https://hiflatmate.com/pricing/), [how it works](https://hiflatmate.com/how-it-works/)). Details can be wrong, so check them with the poster before you pay any deposit. We do not visit flats or check identities.
+Browse [rooms in shared flats](https://hiflatmate.com/bangalore/rooms/) or [rooms under ₹15,000](https://hiflatmate.com/bangalore/under-15000/). Browsing is free. Seeing a poster's contact costs ₹499 (standard) for one place or ₹699 (standard) for every place for 3 months, including new places added each day ([pricing](https://hiflatmate.com/pricing/), [how it works](https://hiflatmate.com/how-it-works/)). Details can be wrong, so check them with the poster before you pay any deposit. We do not visit flats or check identities. The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 
 ## How we got these numbers
 
