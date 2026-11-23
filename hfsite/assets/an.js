@@ -30,7 +30,6 @@
   try { var testMode = new URL(location.href).searchParams.get('hf_test'); if(testMode==='0')localStorage.removeItem('hf_internal_browser'); internalBrowser = testMode === '1'; } catch (e) {}
   try { internalBrowser = internalBrowser || localStorage.getItem('hf_internal_browser') === '1'; if(internalBrowser)localStorage.setItem('hf_internal_browser','1'); } catch (e) {}
   var landingContext=window.hfLanding||{};
-  if(!landingContext.landing_experiment){try{var arm=JSON.parse(decodeURIComponent((document.cookie.match(/(?:^|; )hf_city_entry_v1=([^;]*)/)||[])[1]||'null'))||JSON.parse(sessionStorage.getItem('hf_city_entry_v1')||'null');if(arm&&arm.experiment==='city-entry-2026-11-21'&&['app','city'].includes(arm.variant))landingContext={landing_experiment:arm.experiment,landing_variant:arm.variant};}catch(e){}}
   var base = Object.assign({ page_type: pageType(location.pathname), logged_in: false, identity_class: 'anonymous_unclassified' },landingContext);
   function measurement() {
     try { internalBrowser=internalBrowser||localStorage.getItem('hf_internal_browser')==='1'; } catch (e) {}
@@ -185,8 +184,8 @@
   // One page per question: say which question was read (page_type "question" rides on every event).
   if (base.page_type === 'question') { var qm = location.pathname.match(/^\/bangalore\/questions\/([^/]+)\//); if (qm) window.hfTrack('question_view', { question: qm[1] }); }
 
-  var seenCards=new Set(),seenResults=false;
-  var cardObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(function(entries){entries.forEach(function(e){if(!e.isIntersecting||e.intersectionRatio<0.5)return;var id=e.target.getAttribute('data-listing-card');if(!id||seenCards.has(id))return;seenCards.add(id);window.hfTrack('listing_card_seen',{item_id:id});if(!seenResults){seenResults=true;window.hfTrack('listing_results_seen');}});},{threshold:0.5}):null;
+  var seenCards=new Set(),seenGroups=new Set(),seenResults=false;
+  var cardObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(function(entries){entries.forEach(function(e){if(!e.isIntersecting||e.intersectionRatio<0.5)return;var id=e.target.getAttribute('data-listing-card');if(!id||seenCards.has(id))return;seenCards.add(id);var g=e.target.closest('[data-result-group]'),group=g?g.getAttribute('data-result-group'):'exact';window.hfTrack('listing_card_seen',{item_id:id,result_group:group});if(group!=='exact'&&!seenGroups.has(group)){seenGroups.add(group);window.hfTrack('alternative_results_seen',{result_group:group});}if(!seenResults){seenResults=true;window.hfTrack('listing_results_seen');}});},{threshold:0.5}):null;
   var observedCards=new WeakSet();
   function observeCards(){if(!cardObserver)return;document.querySelectorAll('[data-listing-card]').forEach(function(c){if(!observedCards.has(c)){observedCards.add(c);cardObserver.observe(c);}});}
   observeCards();document.addEventListener('hf:cards-rendered',observeCards);
@@ -201,7 +200,7 @@
     // Page containers also carry data-contact as a display label; only actionable controls represent contact clicks.
     var c = t.closest('a[data-contact], button[data-contact]');
     if (c) { window.hfTrack('contact_click', { item_id: c.getAttribute('data-contact'), method: c.getAttribute('data-hfj-method') || 'post' }); return; }
-    var card=t.closest('[data-listing-card]');if(card&&!t.closest('[data-act=slide],[data-act=save],.dots,.vibe-slide a'))window.hfTrack('listing_card_clicked',{item_id:card.getAttribute('data-listing-card')});
+    var card=t.closest('[data-listing-card]');if(card&&!t.closest('[data-act=slide],[data-act=save],.dots,.vibe-slide a'))window.hfTrack('listing_card_clicked',{item_id:card.getAttribute('data-listing-card'),result_group:(card.closest('[data-result-group]')||{}).dataset?.resultGroup||'exact'});
     var browse=t.closest('a[data-app-link]');if(browse)window.hfTrack('browse_search_clicked',{entry:location.pathname,filter:browse.getAttribute('data-app-link')||'all'});
     var l = t.closest('a[href]');
     if (l && /^\/login\//.test(l.getAttribute('href') || '')) window.hfTrack('login_click', { from: location.pathname });

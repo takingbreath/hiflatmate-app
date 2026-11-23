@@ -55,7 +55,7 @@ AVS = {f[:-4] for f in os.listdir('server/avatars') if f.endswith('.jpg')} if os
 for r in rows:
     if r.get('poster') in AVS: r['av'] = 1
 print('app rows', len(rows), 'of', len(d['rows']))
-doc = doc.replace('__DATA__', J(rows)).replace('__ICONS__', J(icons)).replace('__GIFS__', J(d['gifs'])).replace('__PLACES__', J(d['places']))
+doc = doc.replace('__DATA__', J(rows)).replace('__ICONS__', J(icons)).replace('__GIFS__', J(d['gifs'])).replace('__PLACES__', J(d['places'])).replace('__AREA_POINTS__', J(json.load(open('../geo/geo.json'))['loc']))
 os.makedirs('app', exist_ok=True); open('app/index.html', 'w').write(doc)
 open('../check_app.js', 'w').write(re.search(r'<script>(.*?)</script>', doc, re.S).group(1))
 # ---- landing page: built by build_site.py ----

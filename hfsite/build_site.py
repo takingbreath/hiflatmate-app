@@ -354,7 +354,7 @@ FACT_ROWS = [('Rent', lambda r: (money(r['rent']) + ' a month') if r.get('rent')
              ('Deposit', lambda r: money(r['depositAmt']) if r.get('depositAmt') else ''), ('Maintenance', lambda r: money(r['maint']) + ' a month' if r.get('maint') else ''),
              ('Move in', lambda r: r.get('availText') or avail_label(r)), ('Room', lambda r: r.get('room') or ''),
              ('Bathroom', lambda r: r.get('bath') or ''), ('Furnishing', lambda r: r.get('furn') or ''),
-             ('Home', lambda r: ' '.join(x for x in [r.get('bhk'), r.get('home')] if x)), ('For', lambda r: {'Female': 'Women', 'Male': 'Men'}.get(r.get('for'), 'Anyone' if r.get('for') else '')),
+             ('Home', lambda r: ' '.join(x for x in [r.get('bhk'), r.get('home')] if x)), ('For', lambda r: {'Female': 'Women', 'Male': 'Men'}.get(r.get('for'), 'Open to all' if r.get('for') == 'Any' else 'Preference not stated')),
              ('Flatmates', lambda r: f"{r['mc']} live here" if r.get('mc') else ''), ('Society', lambda r: r.get('soc') or ''), ('Area', lambda r: r.get('loc') or 'Bangalore'),
              ('Nearest metro', lambda r: metro_txt(r)[0].upper() + metro_txt(r)[1:] if r.get('metro') else ''), ('Posted', lambda r: posted(r).strftime('%-d %b %Y'))]
 
@@ -682,7 +682,7 @@ body = f'''{head('Flats and Flatmates in Bangalore | HiFlatmate', 'Find a flat o
 <label>Area<select name="area"><option value="">Anywhere in Bangalore</option>{area_options}</select></label>
 <label>Budget<select name="max"><option value="">Any budget</option><option value="10000">Up to ₹10,000</option><option value="15000">Up to ₹15,000</option><option value="20000">Up to ₹20,000</option><option value="30000">Up to ₹30,000</option></select></label>
 <label>Looking for<select name="kind"><option value="">Room or whole flat</option><option value="room">Room in a shared flat</option><option value="flat">Whole flat</option></select></label>
-<label>Preference<select name="for"><option value="">For anyone</option><option value="Female">For women</option><option value="Male">For men</option></select></label>
+<label>Roommate preference<select name="for"><option value="">Show everything</option><option value="Female">For women</option><option value="Male">For men</option><option value="Any">Open to all</option></select></label>
 <button class="btn pri" type="submit">View places ↗</button></form>
 <div class="browse-quick">{''.join(f'<a href="/app/?{q}" data-app-link="quick_filter">{label}</a>' for label,q in city_quick)}</div>
 </section>

@@ -733,7 +733,7 @@ def describe(f):
     if f.get('near'): p.append(f"{f['near'].get('radius') or 5:g} km of {f['near'].get('name')}")
     if f.get('max'): p.append(f"up to Rs {f['max']:,}")
     if f.get('dep'): p.append(f"deposit up to Rs {f['dep']:,}")
-    if f.get('for'): p.append('for women' if f['for'] == 'Female' else 'for men')
+    if f.get('for'): p.append({'Female':'for women','Male':'for men','Any':'open to all'}.get(f['for'], 'preference not stated'))
     if f.get('by'): p.append('available now' if f['by'] == 'now' else 'move in by ' + f['by'])
     for k in ('kinds', 'bhk', 'homes', 'vibes', 'must'):
         if f.get(k): p.append(', '.join(f[k]))
@@ -752,7 +752,8 @@ async def add_alert(req: Request):
         if isinstance(v, list) and v: f[k] = [str(x)[:60] for x in v][:30]
     for k in ('max', 'dep'):
         if isinstance(b.get(k), (int, float)) and b[k] > 0: f[k] = int(b[k])
-    if b.get('for') in ('Female', 'Male'): f['for'] = b['for']
+    if b.get('for') in ('Female', 'Male', 'Any'): f['for'] = b['for']
+    if b.get('noDate') is False: f['noDate'] = False
     if b.get('by') == 'now' or (isinstance(b.get('by'), str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', b['by'])): f['by'] = b['by']
     if isinstance(b.get('q'), str) and b['q'].strip(): f['q'] = b['q'].strip()[:100]
     n = b.get('near')

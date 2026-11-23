@@ -44,9 +44,12 @@ def matches(r, f):
     if f.get('areas') and r.get('loc') not in f['areas']: return False
     if f.get('max') and not (r.get('rent') and r['rent'] <= f['max']): return False
     g = f.get('for')
-    if g and r.get('for') and r['for'] != 'Any' and r['for'] != g: return False
+    if g and r.get('kind') != 'Whole flat for rent':
+        if g == 'Any' and r.get('for') != 'Any': return False
+        if g != 'Any' and r.get('for') not in (g, 'Any'): return False
     if f.get('kinds') and r.get('kind') not in f['kinds']: return False
     if f.get('dep') and not (r.get('depositAmt') and r['depositAmt'] <= f['dep']): return False
+    if f.get('noDate') is False and not r.get('avail'): return False
     if f.get('by'):
         lim = datetime.now(IST).strftime('%Y-%m-%d') if f['by'] == 'now' else f['by']
         if r.get('avail') and r['avail'] > lim: return False
@@ -70,7 +73,7 @@ def describe(f):
     if f.get('near'): p.append(f"{f['near'].get('radius') or 5:g} km of {f['near'].get('name')}")
     if f.get('max'): p.append(f"up to Rs {f['max']:,}")
     if f.get('dep'): p.append(f"deposit up to Rs {f['dep']:,}")
-    if f.get('for'): p.append('for women' if f['for'] == 'Female' else 'for men')
+    if f.get('for'): p.append({'Female':'for women','Male':'for men','Any':'open to all'}.get(f['for'], 'preference not stated'))
     if f.get('by'): p.append('available now' if f['by'] == 'now' else 'move in by ' + f['by'])
     for k in ('kinds', 'bhk', 'homes', 'vibes', 'must'):
         if f.get(k): p.append(', '.join(f[k]))

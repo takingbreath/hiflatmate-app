@@ -48,6 +48,15 @@ class JourneyTests(unittest.TestCase):
             p=patch.object(api,target,value);p.start();self.addCleanup(p.stop)
         p=patch.object(api.httpx,'AsyncClient',Provider);p.start();self.addCleanup(p.stop)
         Provider.calls=[];Provider.payment={};Provider.info={'sub':'google-1','email':'test@example.invalid','email_verified':True}
+    def test_alert_preserves_explicit_open_to_all_and_no_date_filters(self):
+        self.user()
+        response=self.client.post('/api/alerts',json={'email':'fixture@example.invalid','for':'Any','noDate':False,'kinds':['Room in shared flat']})
+        self.assertEqual(response.status_code,200)
+        saved=json.loads(self.sql('SELECT filters FROM alerts')[0]['filters'])
+        self.assertEqual(saved['for'],'Any')
+        self.assertIs(saved['noDate'],False)
+        self.assertIn('open to all',api.describe(saved))
+
     def user(self,uid=1,phone=None,google=None,verified=True,client=None):
         now=int(time.time()); phone=phone or f'600000{uid:04d}';google=google or f'google-{uid}'
         with closing(api.db()) as c:

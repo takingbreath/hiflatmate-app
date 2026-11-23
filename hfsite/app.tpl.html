@@ -498,6 +498,14 @@ details{border-top:1px solid var(--line)}
 .rf dd{margin:0;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #frame.narrow .row{grid-template-columns:84px minmax(0,1fr) auto}
 #frame.narrow .rf{display:none}
+
+/* Results-first browsing: optional choice, visible filters and separate alternatives. */
+.preference{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 18px;margin:0 0 24px;border:1px solid var(--line);border-radius:18px;background:#f7f8fc}
+.preference b{font-size:15px}.preference small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.pref-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.pref-options .opt{padding:10px 14px;min-height:42px;font-size:14px}.pref-options .opt[aria-pressed=true]{background:var(--navy);color:white;border-color:var(--navy)}
+.pref-reset{border:0;background:none;color:var(--muted);text-decoration:underline;font:inherit;font-size:13px;padding:10px 4px;cursor:pointer}.pref-reset[aria-pressed=true]{color:var(--navy);font-weight:700}
+.qbar>#r-active{display:block;padding-block:0;overflow:visible}.active-filters{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 10px}.active-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #dfcfe9;border-radius:999px;background:#f4ecfc;color:#4f2974;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}.active-chip .i{width:12px;height:12px;flex:none}
+.reset-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 0;padding:10px 14px;border-radius:12px;background:#edf8f1;color:#285d45;font-size:14px}.alternative-results{margin-top:38px;border-top:2px solid var(--line);padding-top:22px}.alternative-head{margin:0 0 18px}.alternative-head>span{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:750;color:#75558a}.alternative-head h2{font-size:23px;line-height:1.2;margin:6px 0}.alternative-head p{font-size:14px;line-height:1.5;color:var(--muted);margin:0;max-width:650px}
+@media(max-width:600px){.preference{display:block;padding:14px;margin-bottom:20px}.preference>div:first-child{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}.pref-options{gap:6px}.pref-options .opt{padding:9px 11px;flex:1;white-space:nowrap}.pref-reset{width:100%;padding:5px;min-height:30px}.alternative-head h2{font-size:21px}.active-filters{gap:5px}.active-chip{font-size:11px}}
 </style>
 
 <div class="proto gut" role="region" aria-label="About this sample"><div class="wrap">
@@ -514,6 +522,8 @@ details{border-top:1px solid var(--line)}
 const DATA = __DATA__;
 const ICON = __ICONS__;
 const GIFS = __GIFS__;
+const AREA_POINTS = __AREA_POINTS__;
+let browseReady=false, resetUndo=null;
 const NOW=Date.now(), TODAY=new Date(NOW+19800000).toISOString().slice(0,10);
 const ic=(n,cls='')=>`<span class="i ${cls}" aria-hidden="true">${ICON[n]||''}</span>`;
 const esc=s=>String(s??'').replaceAll(String.fromCharCode(8212),' - ').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -578,7 +588,7 @@ function match(r,skip){
   if(skip!=='dep'&&S.dep&&!(r.depositAmt&&r.depositAmt<=S.dep)) return false;
   if(skip!=='near'&&S.near){ const d=distTo(r); if(d==null||d>S.radius) return false; }
   if(skip!=='area'&&S.areas.size&&!S.areas.has(r.loc)) return false;
-  if(skip!=='for'&&S.forG!=='any'&&r.for&&r.for!=='Any'&&r.for!==S.forG) return false;
+  if(skip!=='for'&&!preferenceMatches(r,S.forG)) return false;
   if(skip!=='kind'&&S.kinds.size&&!S.kinds.has(r.kind)) return false;
   if(skip!=='bhk'&&S.bhk.size&&!S.bhk.has(r.bhk)) return false;
   if(skip!=='home'&&S.homes.size&&!S.homes.has(r.home)) return false;
@@ -586,6 +596,43 @@ function match(r,skip){
   if(skip!=='must'&&S.must.size&&![...S.must].every(m=>has(r,m))) return false;
   return true;
 }
+// Search preference only. No gender is inferred from a poster's name, photo or profile.
+const PREFS=[['Male','For men'],['Female','For women'],['Any','Open to all']];
+const preferenceLabel=v=>(PREFS.find(p=>p[0]===v)||[,'Show everything'])[1];
+const sharedSearch=()=>!(S.kinds.size===1&&S.kinds.has('Whole flat for rent'));
+function preferenceMatches(r,v){return v==='any'||r.kind==='Whole flat for rent'||(v==='Any'?r.for==='Any':r.for===v||r.for==='Any');}
+function preferenceHTML(){return S.tab!=='places'||S.savedOnly||!sharedSearch()?'':`<section class="preference" aria-label="Roommate preference"><div><b>Roommate preference</b><small>For shared rooms</small></div><div class="pref-options">${PREFS.map(([v,l])=>opt('for',v,l,S.forG===v)).join('')}<button class="pref-reset" data-act="for" data-v="any" aria-pressed="${S.forG==='any'}">Show everything</button></div></section>`;}
+function filterChips(){
+ const chips=[],add=(key,label,value='')=>chips.push(`<button class="active-chip" data-act="removefilter" data-v="${key}" data-value="${esc(value)}" aria-label="Remove ${esc(label)}">${esc(label)} ${ic('x','s')}</button>`);
+ if(S.forG!=='any'&&sharedSearch())add('for',preferenceLabel(S.forG));
+ S.areas.forEach(v=>add('areas',v,v));if(S.max)add('max','Rent up to '+inr(S.max));if(S.dep)add('dep','Deposit up to '+inr(S.dep));
+ if(S.near)add('near',S.radius+' km of '+S.near.name);if(S.by!=='any')add('by',S.by==='now'?'Move in now':'Move by '+dShort(S.by));if(!S.noDate)add('noDate','Move-in date stated');
+ for(const k of ['kinds','bhk','homes','vibes','must'])S[k].forEach(v=>add(k,KIND_S[v]||v,v));if(S.ai||S.q)add('q',S.ai||S.q);if(S.savedOnly)add('savedOnly','Shortlist only');
+ return chips.length?`<div class="active-filters" aria-label="Applied filters">${chips.join('')}</div>`:'';
+}
+function removeFilter(key,value){
+ if(['areas','kinds','bhk','homes','vibes','must'].includes(key))S[key].delete(value);
+ else if(key==='for'){S.forG='any';rememberPreference();}else if(key==='near'){S.near=null;if(S.sort==='near')S.sort='best';}
+ else if(key==='by')S.by='any';else if(key==='noDate')S.noDate=true;else if(key==='savedOnly')S.savedOnly=false;
+ else if(key==='q'){S.q='';S.ai='';document.getElementById('q').value='';}else if(['max','dep'].includes(key))S[key]=0;
+}
+function rememberPreference(){try{localStorage.setItem('hf:room-preference',S.forG);}catch(e){}}
+function resetOptional(){
+ resetUndo={};searchKeys.forEach(k=>resetUndo[k]=S[k]);setKeys.forEach(k=>resetUndo[k]=[...S[k]]);
+ Object.assign(S,{ai:'',q:'',near:null,radius:5,dep:0,by:'any',noDate:true,sort:'best',max:0,areas:new Set(),kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),savedOnly:false,tab:'places',panel:null,limit:PAGE});
+ document.getElementById('q').value='';closeSheet();const u=new URL(location.href);u.searchParams.delete('open');try{history.replaceState({...history.state,open:null},'',u.pathname+u.search+u.hash);}catch(e){}
+}
+function alternatives(exact){
+ if(S.tab!=='places'||S.savedOnly)return [];
+ const used=new Set(exact.map(r=>r.id)),groups=[];
+ const add=(key,heading,note,rows)=>{rows=rows.filter(r=>!used.has(r.id)).sort((a,b)=>b.posted.localeCompare(a.posted)).slice(0,3);if(rows.length){rows.forEach(r=>used.add(r.id));groups.push({key,heading,note,rows});}};
+ if(S.areas.size){const points=[...S.areas].map(a=>AREA_POINTS[a]).filter(Boolean);if(points.length)add('nearby','Nearby areas, same budget','Within about 5 km of your selected areas. Your other filters still apply.',DATA.filter(r=>match(r,'area')&&!S.areas.has(r.loc)&&AREA_POINTS[r.loc]&&points.some(p=>km(p[0],p[1],...AREA_POINTS[r.loc])<=5)));}
+ if(S.max){const ceiling=S.max+Math.min(Math.round(S.max*.2),3000);add('budget','A little above your budget',inr(S.max+1)+' to '+inr(ceiling)+' per month. Your other filters still apply.',DATA.filter(r=>match(r,'max')&&r.rent>S.max&&r.rent<=ceiling));}
+ if(S.near){const ceiling=S.radius+5;add('farther','A little farther away',S.radius+' to '+ceiling+' km from '+S.near.name+'. Your other filters still apply.',DATA.filter(r=>match(r,'near')&&distTo(r)>S.radius&&distTo(r)<=ceiling));}
+ if(S.forG!=='any'&&sharedSearch())add('unspecified','Preference not stated','Ask the poster who the room is for. Your other filters still apply.',DATA.filter(r=>match(r,'for')&&r.kind!=='Whole flat for rent'&&!r.for));
+ return groups;
+}
+function resultMarkup(rows){return S.view==='list'?`<div class="list">${rows.map(row).join('')}</div>`:`<div class="grid">${rows.map(card).join('')}</div>`;}
 const cnt=(skip,pred)=>DATA.reduce((n,r)=>n+(match(r,skip)&&pred(r)?1:0),0);
 function list(){ const l=DATA.filter(r=>match(r)); const sc=r=>(r.photos.length?2:0)+(r.avail?1:0)+(r.rent?1:0)+(r.quote?1:0); l.sort((a,b)=>S.sort==='near'?((distTo(a)??1e9)-(distTo(b)??1e9)):S.sort==='hot'?(heat(b)-heat(a)||b.posted.localeCompare(a.posted)):S.sort==='best'?(sc(b)-sc(a)||b.posted.localeCompare(a.posted)):S.sort==='rent'?(a.rent||1e9)-(b.rent||1e9):S.sort==='soon'?(a.avail||'9').localeCompare(b.avail||'9'):b.posted.localeCompare(a.posted)); return l; }
 const moreCount=()=>S.kinds.size+S.bhk.size+S.homes.size+S.vibes.size+S.must.size+(S.dep?1:0);
@@ -614,8 +661,8 @@ const money=n=>n>=100000?'₹'+(Math.round(n/10000)/10)+'L':kfmt(n);
 function moneyLine(r){ const p=[]; if(r.depositAmt) p.push('Deposit '+money(r.depositAmt)); else if(S.max||S.dep) p.push('Deposit not given'); if(r.maint) p.push('Maintenance '+money(r.maint)); else if(r.maint===0) p.push('Maintenance included'); return p.length?`<div class="money">${p.join(' · ')}</div>`:''; }
 function mates(r){ const n=r.mc; if(!n) return null; return n+' '+(r.mg==='Female'?(n===1?'woman':'women'):r.mg==='Male'?(n===1?'man':'men'):(n===1?'flatmate':'flatmates')); }
 function chipsFor(r,max){ const must=[...S.must].filter(m=>has(r,m)).map(m=>'✓ '+m), flat=r.kind==='Whole flat for rent', out=[];
-  if(!flat&&S.forG!=='any'&&r.for===S.forG) out.push(S.forG==='Female'?'Women only':'Men only');
-  if(!flat) out.push(mates(r)||(S.forG==='any'?(r.for==='Female'?'For women':r.for==='Male'?'For men':null):null));
+  if(!flat) out.push(r.for==='Female'?'For women':r.for==='Male'?'For men':r.for==='Any'?'Open to all':'Preference not stated');
+  if(!flat&&mates(r)) out.push(mates(r));
   out.push(r.home?HOME_S[r.home]:null);
   if(!S.must.has('Furnished')) out.push(r.furn==='Fully furnished'?'Furnished':r.furn==='Semi furnished'?'Semi furnished':null);
   if(!flat&&!S.must.has('Attached bath')&&r.bath==='Attached') out.push('Attached bath');
@@ -648,19 +695,19 @@ function seeker(r){
 
 const app=document.getElementById('app'),frame=document.getElementById('frame'),sheet=document.getElementById('sheet'),scrim=document.getElementById('scrim');
 function shell(){
-  app.innerHTML=`<header class="hdr gut"><div class="wrap"><a class="logo" href="#" data-act="top" aria-label="HiFlatmate home"><span class="hi">hi</span>flatmate</a>
+  app.innerHTML=`<header class="hdr gut"><div class="wrap"><a class="logo" href="/app/" data-act="top" aria-label="HiFlatmate: clear optional filters"><span class="hi">hi</span>flatmate</a>
       <button class="city" data-act="panel" data-v="city" id="r-city"></button>
       <form class="search prompt" id="promptf" role="search">${ic('sparkle')}<input id="q" type="search" placeholder="Try: 2BHK near Manyata under 30k" autocomplete="off" aria-label="Describe the place you want"><button class="go" type="submit">Search</button></form>
       <div class="hright"><span id="r-save"></span><button class="acct" data-act="acct" id="r-acct" aria-label="Your account"></button></div></div></header>
-    <div class="qbar"><div class="wrap gut" id="r-q"></div><div class="panel" id="r-panel" hidden></div></div>
-    <main class="gut"><div class="wrap"><div id="r-ai"></div><div class="rhead" id="r-head"></div><section id="r-results" aria-live="polite"></section><div id="r-more"></div><div style="height:80px"></div></div></main>`;
+    <div class="qbar"><div class="wrap gut" id="r-q"></div><div class="wrap gut" id="r-active"></div><div class="panel" id="r-panel" hidden></div></div>
+    <main class="gut"><div class="wrap"><div id="r-reset"></div><div id="r-ai"></div><div class="rhead" id="r-head"></div><div id="r-pref"></div><section id="r-results" aria-live="polite"></section><div id="r-more"></div><div style="height:80px"></div></div></main>`;
   update();
 }
 function pills(){
   if(S.tab!=='places') return `<button class="q" data-act="tab" data-v="places">${ic('caret-left')}Back to places</button>`;
-  const by=(DATES.find(d=>d[0]===S.by)||[,dShort(S.by)])[1], area=S.areas.size===0?'Any area':S.areas.size===1?[...S.areas][0]:S.areas.size+' areas', bud=S.max?'Up to '+kfmt(S.max)+(S.dep?' · dep. '+kfmt(S.dep):''):(S.dep?'Deposit up to '+kfmt(S.dep):'Any budget'), fr=S.forG==='Female'?'For women':S.forG==='Male'?'For men':'For anyone', m=moreCount();
+  const by=(DATES.find(d=>d[0]===S.by)||[,dShort(S.by)])[1], area=S.areas.size===0?'Any area':S.areas.size===1?[...S.areas][0]:S.areas.size+' areas', bud=S.max?'Up to '+kfmt(S.max)+(S.dep?' · dep. '+kfmt(S.dep):''):(S.dep?'Deposit up to '+kfmt(S.dep):'Any budget'), m=moreCount();
   const q=(k,icon,lbl,setv,sub)=>`<button class="q ${setv?'set':''}" data-act="panel" data-v="${k}" aria-expanded="${S.panel===k}">${ic(icon)}${sub?`<small>${sub}</small>`:''}${esc(lbl)}${ic('caret-down','s')}</button>`;
-  return q('when','calendar-check',S.by==='any'?'Any date':S.by==='now'?'Today':'By '+by,S.by!=='any','Move in')+q('where','map-pin',area,S.areas.size>0)+q('budget','currency-inr',bud,S.max>0||S.dep>0)+q('who','users-three',fr,S.forG!=='any')+q('near','briefcase',S.near?S.radius+' km of '+S.near.name:'Office or college',!!S.near,'Near')+(activeCount()?`<button class="q clear" data-act="clear">${ic('x','s')}Clear all</button>`:'')+`<button class="q more ${m?'set':''}" data-act="filters">${ic('sliders-horizontal')}<span class="wide">More filters</span><span class="narrow">Filters</span>${m?`<span class="n">${m}</span>`:''}</button>`;
+  return q('when','calendar-check',S.by==='any'?'Any date':S.by==='now'?'Today':'By '+by,S.by!=='any','Move in')+q('where','map-pin',area,S.areas.size>0)+q('budget','currency-inr',bud,S.max>0||S.dep>0)+q('near','briefcase',S.near?S.radius+' km of '+S.near.name:'Office or college',!!S.near,'Near')+(activeCount()?`<button class="q clear" data-act="clear">${ic('x','s')}Clear all</button>`:'')+`<button class="q more ${m?'set':''}" data-act="filters">${ic('sliders-horizontal')}<span class="wide">More filters</span><span class="narrow">Filters</span>${m?`<span class="n">${m}</span>`:''}</button>`;
 }
 function opt(act,v,lbl,on,c){ return `<button class="opt ${c===0?'zero':''}" data-act="${act}" data-v="${esc(v)}" aria-pressed="${on}">${lbl}${c!=null?`<span class="c">${c}</span>`:''}</button>`; }
 function panelHTML(){
@@ -669,7 +716,7 @@ function panelHTML(){
   if(S.panel==='where'){ const locs=[...new Set(DATA.filter(r=>OFFER.has(r.kind)&&r.loc&&!HIDE.has(r.id)).map(r=>r.loc))].map(x=>[x,cnt('area',r=>r.loc===x)]).sort((a,b)=>b[1]-a[1]); return `<h3>Which areas? Pick one or more.</h3><div class="opts">${opt('area','','Any area',S.areas.size===0)}${locs.map(([x,c])=>opt('area',x,esc(x),S.areas.has(x),c)).join('')}</div>`; }
   if(S.panel==='budget') return budgetHTML();
   if(S.panel==='near') return nearHTML();
-  if(S.panel==='who') return `<h3>Who is the place for?</h3><div class="opts">${[['any','Anyone'],['Female','Women'],['Male','Men']].map(([v,l])=>opt('for',v,l,S.forG===v)).join('')}</div>`;
+  if(S.panel==='who') return `<h3>Roommate preference</h3><div class="opts">${[...PREFS,['any','Show everything']].map(([v,l])=>opt('for',v,l,S.forG===v)).join('')}</div>`;
   return '';
 }
 function budgetHTML(){ return `<h3>Highest rent per month</h3><div class="opts">${BUDGETS.map(([v,l])=>opt('max',v,v?'Up to '+l:l,S.max===v,v?cnt('max',r=>r.rent&&r.rent<=v):null)).join('')}</div><h3>Highest deposit</h3><div class="opts">${DEPOSITS.map(([v,l])=>opt('dep',v,v?'Up to '+l:l,S.dep===v,v?cnt('dep',r=>r.depositAmt&&r.depositAmt<=v):null)).join('')}</div>`; }
@@ -680,34 +727,40 @@ function bestAreas(){ const m={}; DATA.forEach(r=>{ if(!OFFER.has(r.kind)||HIDE.
   return `<div class="bestareas"><b>Best areas for ${esc(S.near.name)}</b>${top.map(([a,v])=>`<button class="chip" data-act="area" data-v="${esc(a)}">${esc(a)} <span>${v.d.toFixed(1)} km · ${v.n}</span></button>`).join('')}</div>`; }
 function avatars(){ document.querySelectorAll('.ini[data-p]:not([data-done])').forEach(el=>{ el.dataset.done=1; const p=el.dataset.p; if(!p) return; const im=new Image(); im.alt=''; im.onload=()=>{ el.textContent=''; el.appendChild(im); }; im.src='/api/avatar/'+encodeURIComponent(p); }); }
 function update(){
-  let l=list(),n=l.length; S.widened=0;
-  if(!n && S.near && S.tab==='places' && !S.savedOnly){ const from=S.radius; for(const r of [10,15,25,40,80]){ if(r<=S.radius) continue; S.radius=r; l=list(); n=l.length; if(n){ S.widened=from; break; } } if(!n) S.radius=from; }
+  const l=list(),n=l.length; S.widened=0;
   document.getElementById('r-save').innerHTML=`<button class="savebtn" data-act="savedonly" aria-pressed="${S.savedOnly}" aria-label="Your shortlist">${ic('bookmark-simple')}<span class="lbl">Shortlist</span>${S.saved.size?`<span class="n">${S.saved.size}</span>`:''}</button>`;
   document.getElementById('r-city').innerHTML=`${ic('map-pin','s')}${esc(S.city)}${ic('caret-down','s')}`; document.getElementById('r-city').setAttribute('aria-expanded',String(S.panel==='city'));
   document.getElementById('r-acct').innerHTML=ic('user');
   const ai=document.getElementById('r-ai'); if(ai) ai.innerHTML=S.ai?`<div class="aiq">✨ Showing places for “${esc(S.ai)}” <button class="linkbtn" data-act="aiclear">Clear</button></div>`:'';
   document.getElementById('r-q').innerHTML=pills();
+  document.getElementById('r-active').innerHTML=filterChips();
+  document.getElementById('r-pref').innerHTML=preferenceHTML();
+  document.getElementById('r-reset').innerHTML=resetUndo?`<div class="reset-note" role="status">Optional filters cleared${S.forG!=='any'?' · '+esc(preferenceLabel(S.forG)):''}. <button class="linkbtn" data-act="undoreset">Undo</button></div>`:'';
   const p=document.getElementById('r-panel'); p.hidden=!S.panel; p.innerHTML=S.panel?`<div class="wrap gut">${panelHTML()}</div>`:'';
   document.getElementById('r-head').innerHTML=S.tab==='places'
     ?`<h1>${S.savedOnly?'Your shortlist':'Find your place in Bangalore'}</h1><span class="sub">${S.savedOnly?'Your shortlist':'New listings added every day'}</span>${S.near&&!S.savedOnly?bestAreas():''}${S.widened?`<p class="widened">No places within ${S.widened} km of ${esc(S.near.name)}, so we show the nearest places, up to ${S.radius} km away.</p>`:''}<div class="ctl"><select class="sort" id="sort" aria-label="Sort">${[['best','Best match'],...(S.near?[['near','Nearest to '+S.near.name]]:[]),['hot','Most interest'],['new','Newest'],['soon','Move-in soonest'],['rent','Lowest rent']].map(([v,t])=>`<option value="${v}" ${S.sort===v?'selected':''}>${t}</option>`).join('')}</select><button class="btn alertb" data-act="alert" title="Get an email when a new place matches your filters">${ic('bell-simple','s')}<span class="t-wide">Email me new places</span><span class="t-narrow">Alerts</span></button><div class="vseg" role="group" aria-label="View"><button data-act="view" data-v="cards" aria-pressed="${S.view==='cards'}" aria-label="Cards">${ic('squares-four')}</button><button data-act="view" data-v="list" aria-pressed="${S.view==='list'}" aria-label="List">${ic('list-bullets')}</button></div></div>`
     :`<h1>${n} people looking for a place</h1><span class="sub">Useful when you have a room to fill</span>`;
   const res=document.getElementById('r-results');
-  if(!n) res.innerHTML=`<div class="empty"><b>No place matches all of that</b>Try a later move-in date or a higher budget, or search by office or area.<br><br><button class="btn" data-act="alert">Email me when a match appears</button><br><br><button class="btn" data-act="clear">Show all places</button></div>`;
-  else if(S.tab!=='places') res.innerHTML=`<div class="grid">${l.map(seeker).join('')}</div>`;
-  else { const sig=JSON.stringify([S.city,S.tab,S.q,S.by,S.noDate,S.max,[...S.areas],S.forG,[...S.kinds],[...S.bhk],[...S.homes],[...S.vibes],[...S.must],S.sort,S.savedOnly,S.view]); if(sig!==lastSig){ S.limit=PAGE; lastSig=sig; }
-    const shown=l.slice(0,S.limit), more=l.length>shown.length?`<div class="sentinel" id="sentinel"><button class="btn" data-act="more">Explore more places</button></div>`:'';
-    res.innerHTML=(S.view==='list'?`<div class="list">${shown.map(row).join('')}</div>`:`<div class="grid">${shown.map(card).join('')}</div>`)+more; watchMore(); }
+  const sig=JSON.stringify(searchKeys.map(k=>S[k]).concat(setKeys.map(k=>[...S[k]])));if(sig!==lastSig){S.limit=PAGE;lastSig=sig;}
+  const shown=l.slice(0,S.limit),more=n>shown.length?`<div class="sentinel" id="sentinel"><button class="btn" data-act="more">Explore more places</button></div>`:'';
+  if(S.tab!=='places')res.innerHTML=`<div class="grid">${l.map(seeker).join('')}</div>`;
+  else {
+    const extra=n<=shown.length?alternatives(l):[];
+    const empty=`<div class="empty"><b>No exact matches yet</b>${extra.length?'Keep your filters or explore the alternatives below.':'Try changing one filter, or get an email when a match appears.'}<br><br><button class="btn" data-act="alert">Email me new matches</button> <button class="btn" data-act="top">Clear optional filters</button></div>`;
+    res.innerHTML=`<section data-result-group="exact">${n?resultMarkup(shown):empty}${more}</section>`+extra.map(g=>`<section class="alternative-results" data-result-group="${g.key}"><div class="alternative-head"><span>Other options</span><h2>${esc(g.heading)}</h2><p>${esc(g.note)}</p></div>${resultMarkup(g.rows)}</section>`).join('');watchMore();
+  }
   document.getElementById('r-more').innerHTML='';document.dispatchEvent(new CustomEvent('hf:cards-rendered'));
   if(S.sheet==='filters'){ sheet.querySelector('.sh-body').innerHTML=filtersHTML(); sheet.querySelector('#fcount').textContent='matching places'; }
   if(S.sheet==='detail'&&S.open){ const b=sheet.querySelector('.sh-body'); const st=b?b.scrollTop:0; renderDetail(); const b2=sheet.querySelector('.sh-body'); if(b2) b2.scrollTop=st; }
   bindTracks(app);
+  if(browseReady){syncSearchUrl();persistSearch();}
 }
 function filtersHTML(){
   const row=(act,items,isOn,count)=>`<div class="opts">${items.map(([v,l])=>opt(act,v,l,isOn(v),count?count(v):null)).join('')}</div>`;
   return `<div class="fs"><h4>Move in by</h4><div class="opts">${DATES.map(([v,l])=>opt('by',v,v==='now'?'Available today':v==='any'?l:'By '+l,S.by===v)).join('')}</div></div>
   <div class="fs"><h4>Area</h4><div class="opts">${opt('area','','Any area',S.areas.size===0)}${[...new Set(DATA.filter(r=>OFFER.has(r.kind)&&r.loc&&!HIDE.has(r.id)).map(r=>r.loc))].map(x=>[x,cnt('area',r=>r.loc===x)]).sort((a,b)=>b[1]-a[1]).map(([x,c])=>opt('area',x,esc(x),S.areas.has(x),c)).join('')}</div></div>
   <div class="fs">${budgetHTML().replace(/<h3>/g,'<h4>').replace(/<\/h3>/g,'</h4>')}</div>
-  <div class="fs"><h4>Who is it for</h4><div class="opts">${[['any','Anyone'],['Female','Women'],['Male','Men']].map(([v,l])=>opt('for',v,l,S.forG===v)).join('')}</div></div>
+  <div class="fs"><h4>Roommate preference</h4><div class="opts">${[...PREFS,['any','Show everything']].map(([v,l])=>opt('for',v,l,S.forG===v)).join('')}</div></div>
   <div class="fs"><h4>Near your office or college</h4>${nearHTML().replace(/<h3>/g,'<p class="hint">').replace(/<\/h3>/g,'</p>')}</div>
   <div class="fs"><h4>Type of place</h4>${row('kind',[['Room in shared flat','Room in a flat'],['Whole flat for rent','Whole flat'],['PG / co-living','PG']],v=>S.kinds.has(v),v=>cnt('kind',r=>r.kind===v))}${row('bhk',['1RK','1BHK','2BHK','3BHK','4BHK'].map(b=>[b,b]),v=>S.bhk.has(v),v=>cnt('bhk',r=>r.bhk===v))}</div>
   <div class="fs"><h4>Vibe</h4><p class="hint">How the home feels, read from the post.</p>${row('vibe',VIBES.map(([v,e])=>[v,e+' '+v]),v=>S.vibes.has(v),v=>cnt('vibe',r=>r.vgroup===v))}</div>
@@ -741,7 +794,7 @@ function renderDetail(){
     ${offer&&(r.alsoAs||[]).length?`<p class="note alsoas">The same person also offers this flat as ${r.alsoAs.map(esc).join(' or ')}.</p>`:''}
     ${offer?lockBlock(r):''}
     ${offer?moreBlocks(r):''}
-    ${offer&&r.kind!=='Whole flat for rent'?`<div class="sec"><h4>Who you will live with</h4><p>${esc(matesLong(r))}${r.for?` They want ${r.for==='Female'?'a woman':r.for==='Male'?'a man':'anyone'}.`:''}</p>${r.quote?`<p class="bigq">“${esc(r.quote)}”</p>`:''}</div>`:(r.quote?`<div class="sec"><h4>In their words</h4><p class="bigq">“${esc(r.quote)}”</p></div>`:'')}
+    ${offer&&r.kind!=='Whole flat for rent'?`<div class="sec"><h4>Who you will live with</h4><p>${esc(matesLong(r))}${r.for?` ${r.for==='Female'?'For women.':r.for==='Male'?'For men.':'Open to all.'}`:' Preference not stated.'}</p>${r.quote?`<p class="bigq">“${esc(r.quote)}”</p>`:''}</div>`:(r.quote?`<div class="sec"><h4>In their words</h4><p class="bigq">“${esc(r.quote)}”</p></div>`:'')}
     ${good.length?`<div class="sec"><h4>Good to know</h4><div class="tags">${good.map(t=>`<span class="tag">${ic(TAG_I[t]||'info')}${esc(t)}</span>`).join('')}</div></div>`:''}
     ${offer?gifBlock(r):''}
     <details><summary>${ic('caret-right','s')}More details</summary><dl class="facts">${more.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl></details>
@@ -822,7 +875,7 @@ function alertScope(){ const s=[];
   if(S.near) s.push(['Near',`${S.near.name}, within ${S.radius} km`]);
   if(S.max) s.push(['Rent',`up to ${money(S.max)} a month`]);
   if(S.dep) s.push(['Deposit',`up to ${money(S.dep)}`]);
-  if(S.forG!=='any') s.push(['For',S.forG==='Female'?'women':'men']);
+  if(S.forG!=='any') s.push(['Roommate preference',preferenceLabel(S.forG)]);
   if(S.by!=='any') s.push(['Move in',S.by==='now'?'available now':'by '+dShort(S.by)]);
   if(S.kinds.size) s.push(['Type',[...S.kinds].map(k=>KIND_S[k]||k).join(', ')]);
   if(S.bhk.size) s.push(['Size',[...S.bhk].join(', ')]);
@@ -831,7 +884,7 @@ function alertScope(){ const s=[];
   if(S.must.size) s.push(['Must have',[...S.must].join(', ')]);
   if(S.q) s.push(['Words',S.q]);
   return s; }
-function alertDesc(f){ const p=[]; if((f.areas||[]).length) p.push(f.areas.join(', ')); if(f.near) p.push(`${f.near.radius||5} km of ${f.near.name}`); if(f.max) p.push('up to '+money(f.max)); if(f.dep) p.push('deposit up to '+money(f.dep)); if(f.for) p.push(f.for==='Female'?'for women':'for men'); if(f.by) p.push(f.by==='now'?'available now':'move in by '+dShort(f.by));
+function alertDesc(f){ const p=[]; if((f.areas||[]).length) p.push(f.areas.join(', ')); if(f.near) p.push(`${f.near.radius||5} km of ${f.near.name}`); if(f.max) p.push('up to '+money(f.max)); if(f.dep) p.push('deposit up to '+money(f.dep)); if(f.for) p.push(preferenceLabel(f.for)); if(f.by) p.push(f.by==='now'?'available now':'move in by '+dShort(f.by));
   ['kinds','bhk','homes','vibes','must'].forEach(k=>{ if((f[k]||[]).length) p.push(f[k].map(x=>KIND_S[x]||HOME_S[x]||x).join(', ')); }); if(f.q) p.push('“'+f.q+'”'); return p.join(' · ')||'Every new place in Bangalore'; }
 const week=()=>{ const t=NOW-7*864e5; return list().filter(r=>Date.parse(r.posted+':00+05:30')>=t).length; };
 function alertHTML(){ const sc=alertScope(), w=week(), all=!sc.length; return `<div class="sh-head"><h2>Get new places by email</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sh-body">
@@ -860,9 +913,11 @@ document.addEventListener('click',e=>{
   if(!t){ if(S.panel&&!e.target.closest('.qbar')&&!e.target.closest('.city')){ S.panel=null; update(); } return; }
   const a=t.dataset.act,v=t.dataset.v;
   if(a==='contact-options'){const r=DATA.find(x=>x.id===S.open);if(r)hfJourney.options({id:r.id,title:title(r)+' · '+place(r),label:contactLabel(r),rent:Number(r.rent)||0},sheet.querySelector('[data-journey-id]')).catch(()=>toast('Could not load contact options. Please try again.'));return;}
-  if(a==='top'){ e.preventDefault(); return; }
+  if(a==='top'){e.preventDefault();resetOptional();update();window.scrollTo(0,0);T('browse_filters_reset',{source:'logo_or_results',room_preference:S.forG});return;}
+  if(a==='undoreset'){if(resetUndo){searchKeys.forEach(k=>S[k]=resetUndo[k]);setKeys.forEach(k=>S[k]=new Set(resetUndo[k]));resetUndo=null;document.getElementById('q').value=S.ai||S.q;update();T('browse_filters_reset_undone');}return;}
+  if(a==='removefilter'){removeFilter(v,t.dataset.value);resetUndo=null;update();T('filter_removed',{filter:v,results:RES()});return;}
   if(a==='phone'){ S.phone=!S.phone; frame.classList.toggle('phone',S.phone); t.setAttribute('aria-pressed',String(S.phone)); sizeClass(); return; }
-  if(a==='open'){ const rr=DATA.find(x=>x.id===v);if(!rr){toast('This place is no longer available. Please choose another.');return;} T('view_item',{item_id:v,page:'app',area:rr.loc,kind:rr.kind,price:rr.rent||undefined,near:S.near?S.near.name:undefined,from_link:!!t.hidden||undefined}); fetch('/api/view',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v})}).catch(()=>{}); if(!LOCK[v]) fetchLock(v); if(new URLSearchParams(location.search).get('open')!==v){ try{ history.pushState({open:v},'',urlWith(v)); }catch(e){} } S.panel=null; S.open=v; S.sheet='detail'; sheet.hidden=false; scrim.hidden=false; renderDetail(); sheet.querySelector('.x')?.focus({preventScroll:true}); update(); return; }
+  if(a==='open'){ const rr=DATA.find(x=>x.id===v);if(!rr){toast('This place is no longer available. Please choose another.');return;} T('view_item',{item_id:v,page:'app',area:rr.loc,kind:rr.kind,price:rr.rent||undefined,result_group:t.closest('[data-result-group]')?.dataset.resultGroup||(t.hidden?'direct':'exact'),room_preference:S.forG,near:S.near?S.near.name:undefined,from_link:!!t.hidden||undefined}); fetch('/api/view',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v})}).catch(()=>{}); if(!LOCK[v]) fetchLock(v); if(new URLSearchParams(location.search).get('open')!==v){ try{ history.pushState({open:v},'',urlWith(v)); }catch(e){} } S.panel=null; S.open=v; S.sheet='detail'; sheet.hidden=false; scrim.hidden=false; renderDetail(); sheet.querySelector('.x')?.focus({preventScroll:true}); update(); return; }
   if(a==='close'){ closeDetailUrl(); closeSheet(); update(); return; }
   if(a==='copylink'){ const u=LINK(v), done=()=>{ toast('Link copied. Send it to anyone.'); T('share',{method:'copy',item_id:v,page:'app'}); };
     const old=()=>{ const i=document.getElementById('shl'); if(i){ i.focus(); i.select(); try{ document.execCommand('copy'); done(); }catch(e){} } };
@@ -876,7 +931,7 @@ document.addEventListener('click',e=>{
   else if(a==='nodate') S.noDate=!S.noDate;
   else if(a==='area'){ if(!v) S.areas=new Set(); else tog(S.areas,v); }
   else if(a==='max'){ S.max=+v; S.panel=null; }
-  else if(a==='for'){ S.forG=v; S.panel=null; }
+  else if(a==='for'){if(!['any','Any','Male','Female'].includes(v))return;S.forG=v;S.panel=null;rememberPreference();T('room_preference_selected',{room_preference:v,source:t.closest('.preference')?'inline':'filters'});}
   else if(a==='city'){ S.city=v; S.panel=null; S.areas=new Set(); }
   else if(a==='kind') tog(S.kinds,v);
   else if(a==='bhk') tog(S.bhk,v);
@@ -904,6 +959,7 @@ document.addEventListener('click',e=>{
   else if(a==='tab'){ T('view_changed',{view:'tab_'+v}); S.tab=v; S.panel=null; S.savedOnly=false; window.scrollTo(0,0); }
   else if(a==='clearmore'){ S.kinds=new Set(); S.bhk=new Set(); S.homes=new Set(); S.vibes=new Set(); S.must=new Set(); }
   else if(a==='clear'){ Object.assign(S,{ai:'',near:null,dep:0,by:'any',noDate:true,sort:S.sort==='near'?'best':S.sort,max:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),savedOnly:false,q:''}); const q=document.getElementById('q'); if(q) q.value=''; }
+  if(FILT[a]){resetUndo=null;if(['clear','aiclear'].includes(a))rememberPreference();}
   update();
 });
 function urlWith(id){ const u=new URL(location.href); if(id) u.searchParams.set('open',id); else u.searchParams.delete('open'); return u.pathname+u.search+u.hash; }
@@ -920,7 +976,7 @@ addEventListener('popstate',()=>{ const id=new URLSearchParams(location.search).
   if(id&&id!==S.open&&DATA.some(x=>x.id===id)){ const b=document.createElement('button'); b.dataset.act='open'; b.dataset.v=id; b.hidden=true; document.body.appendChild(b); b.click(); b.remove(); }
   else if(!id&&S.sheet==='detail'){ closeSheet(); update(); } });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(!sheet.hidden){ closeDetailUrl(); closeSheet(); update(); } else if(S.panel){ S.panel=null; update(); } } });
-document.addEventListener('submit',e=>{ e.preventDefault(); if(e.target.id==='promptf'){ runParse(document.getElementById('q').value); } else if(e.target.id==='nearf'){ T('search',{search_term:String(document.getElementById('nearq').value||'').slice(0,100),how:'near_box'}); setNear(document.getElementById('nearq').value); } else if(e.target.id==='alertf'){ const email=document.getElementById('alertemail').value; fetch('/api/alerts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,city:S.city,areas:[...S.areas],max:S.max||null,dep:S.dep||null,for:S.forG!=='any'?S.forG:null,by:S.by!=='any'?S.by:null,kinds:[...S.kinds],bhk:[...S.bhk],homes:[...S.homes],vibes:[...S.vibes],must:[...S.must],q:S.q||null,near:S.near?{...S.near,radius:S.radius}:null})}).then(async r=>{ const j=await r.json(); if(r.ok){ T('alert_created',{areas:S.areas.size,max_rent:S.max||undefined,for:S.forG!=='any'?S.forG:undefined,near:S.near?S.near.name:undefined}); toast('Alert is on. We sent a confirmation email.'); closeSheet(); loadMe(); } else { T('alert_error',{reason:String(j.detail||r.status).slice(0,80)}); toast(j.detail||'Could not turn on the alert.'); } }); } });
+document.addEventListener('submit',e=>{ e.preventDefault(); if(e.target.id==='promptf'){ runParse(document.getElementById('q').value); } else if(e.target.id==='nearf'){ T('search',{search_term:String(document.getElementById('nearq').value||'').slice(0,100),how:'near_box'}); setNear(document.getElementById('nearq').value); } else if(e.target.id==='alertf'){ const email=document.getElementById('alertemail').value; fetch('/api/alerts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,city:S.city,areas:[...S.areas],max:S.max||null,dep:S.dep||null,for:S.forG!=='any'?S.forG:null,by:S.by!=='any'?S.by:null,noDate:S.noDate,kinds:[...S.kinds],bhk:[...S.bhk],homes:[...S.homes],vibes:[...S.vibes],must:[...S.must],q:S.q||null,near:S.near?{...S.near,radius:S.radius}:null})}).then(async r=>{ const j=await r.json(); if(r.ok){ T('alert_created',{areas:S.areas.size,max_rent:S.max||undefined,for:S.forG!=='any'?S.forG:undefined,near:S.near?S.near.name:undefined}); toast('Alert is on. We sent a confirmation email.'); closeSheet(); loadMe(); } else { T('alert_error',{reason:String(j.detail||r.status).slice(0,80)}); toast(j.detail||'Could not turn on the alert.'); } }); } });
 async function runParse(q){ T('search',{search_term:String(q||'').slice(0,100),how:'text',page:'app'}); q=String(q||'').trim(); if(!q){ S.ai=''; S.q=''; update(); return; } S.ai=q; document.getElementById('r-ai').innerHTML=`<div class="aiq">✨ Reading “${esc(q)}”…</div>`;
   const areas=[...new Set(DATA.map(r=>r.loc).filter(Boolean))];
   let how='ai'; try{ const r=await fetch('/api/parse',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q,areas})}); const j=await r.json(); if(!r.ok) throw 0; applyParse(j.filters||{}, j.near); }catch(e){ how='words'; S.q=q; update(); }
@@ -928,7 +984,7 @@ async function runParse(q){ T('search',{search_term:String(q||'').slice(0,100),h
 function applyParse(f,near){ Object.assign(S,{by:'any',noDate:true,max:0,dep:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),near:null,q:'',sort:'best'});
   const locs=[...new Set(DATA.map(r=>r.loc).filter(Boolean))];
   (f.kinds||[]).forEach(k=>OFFER.has(k)&&S.kinds.add(k)); (f.bhk||[]).forEach(b=>S.bhk.add(b));
-  if(f.max_rent) S.max=+f.max_rent; if(f.max_deposit) S.dep=+f.max_deposit; if(f.for==='Female'||f.for==='Male') S.forG=f.for;
+  if(f.max_rent) S.max=+f.max_rent; if(f.max_deposit) S.dep=+f.max_deposit; if(['Female','Male','Any'].includes(f.for)) S.forG=f.for;
   (f.areas||[]).forEach(a=>{ const m=locs.find(l=>l.toLowerCase()===String(a).toLowerCase())||locs.find(l=>l.toLowerCase().includes(String(a).toLowerCase())||String(a).toLowerCase().includes(l.toLowerCase())); if(m) S.areas.add(m); });
   if(near){ S.near=near; S.radius=+f.radius_km||5; S.sort='near'; }
   if(f.by&&/^\d{4}-\d{2}-\d{2}$/.test(f.by)) S.by=f.by<TODAY?'now':f.by;
@@ -941,6 +997,16 @@ new MutationObserver(()=>avatars()).observe(document.body,{childList:true,subtre
 new MutationObserver(()=>document.body.classList.toggle('sheet-open',!sheet.hidden)).observe(sheet,{attributes:true,attributeFilter:['hidden']});
 const searchKeys=['near','radius','dep','ai','city','tab','q','by','noDate','max','forG','sort','view','savedOnly'];
 const setKeys=['areas','kinds','bhk','homes','vibes','must'];
+const filterUrlKeys=['sf','prompt','area','for','max','kind','now','near','lat','lng','radius','dep','q','by','noDate','sort','view','shortlist','bhk','home','vibe','must'];
+function syncSearchUrl(){
+ const u=new URL(location.href);filterUrlKeys.forEach(k=>u.searchParams.delete(k));u.searchParams.set('sf','1');
+ const put=(k,v)=>{if(v!==null&&v!==undefined&&v!=='')u.searchParams.set(k,String(v));};
+ S.areas.forEach(v=>u.searchParams.append('area',v));put('for',S.forG);if(S.max)put('max',S.max);if(S.dep)put('dep',S.dep);
+ const kinds={'Room in shared flat':'room','Whole flat for rent':'flat','PG / co-living':'pg'};S.kinds.forEach(v=>u.searchParams.append('kind',kinds[v]));
+ for(const [k,url]of [['bhk','bhk'],['homes','home'],['vibes','vibe'],['must','must']])S[k].forEach(v=>u.searchParams.append(url,v));
+ if(S.near){put('near',S.near.name);put('lat',S.near.lat);put('lng',S.near.lng);put('radius',S.radius);}if(S.by!=='any')put('by',S.by);if(!S.noDate)put('noDate','0');if(S.q)put('q',S.q);if(S.ai)put('prompt',S.ai);if(S.sort!=='best')put('sort',S.sort);if(S.view!=='cards')put('view',S.view);if(S.savedOnly)put('shortlist','1');
+ const next=u.pathname+u.search+u.hash;if(next!==location.pathname+location.search+location.hash)try{history.replaceState(history.state,'',next);}catch(e){}
+}
 function persistSearch(){try{const state={at:Date.now(),scroll:window.scrollY};searchKeys.forEach(k=>state[k]=S[k]);setKeys.forEach(k=>state[k]=[...S[k]]);sessionStorage.setItem('hf:search',JSON.stringify(state));}catch(e){}}
 window.hfSearch={persist:persistSearch};
 const toLogin=(id,intent)=>{persistSearch();const u=new URL(location.href);u.searchParams.set('restore','1');if(id)u.searchParams.set('open',id);if(intent)u.searchParams.set(intent,intent==='save'?id:'1');location.href='/login/?next='+encodeURIComponent(u.pathname+u.search);};
@@ -949,17 +1015,21 @@ async function boot(){ await loadMe();
   fetch('/api/stats').then(r=>r.json()).then(j=>{ STATS=j; update(); }).catch(()=>{});
   const P=new URLSearchParams(location.search), K={room:'Room in shared flat',flat:'Whole flat for rent',pg:'PG / co-living'};
   let restoredSearch=false;
-  if(P.has('restore')||![...P.keys()].some(k=>['area','for','max','kind','now','near','q','open'].includes(k))){try{const v=JSON.parse(sessionStorage.getItem('hf:search')||'null');if(v&&Date.now()-v.at<86400000){searchKeys.forEach(k=>{if(k in v)S[k]=v[k];});setKeys.forEach(k=>{if(Array.isArray(v[k]))S[k]=new Set(v[k]);});restoredSearch=true;T('search_restored',{after_login:P.has('restore')});}}catch(e){}}
+  if(P.has('restore')||![...P.keys()].some(k=>filterUrlKeys.concat(['open']).includes(k))){try{const v=JSON.parse(sessionStorage.getItem('hf:search')||'null');if(v&&Date.now()-v.at<86400000){searchKeys.forEach(k=>{if(k in v)S[k]=v[k];});setKeys.forEach(k=>{if(Array.isArray(v[k]))S[k]=new Set(v[k]);});restoredSearch=true;T('search_restored',{after_login:P.has('restore')});}}catch(e){}}
   if(!restoredSearch){
-  if(P.get('area')) S.areas.add(P.get('area'));
-  if(P.get('for')==='Female'||P.get('for')==='Male') S.forG=P.get('for');
-  if(+P.get('max')) S.max=+P.get('max');
-  if(K[P.get('kind')]) S.kinds.add(K[P.get('kind')]);
+  P.getAll('area').filter(Boolean).forEach(v=>{const key=v.toLowerCase().replace(/[^a-z0-9]/g,'');const canonical=DATA.find(r=>r.loc&&r.loc.toLowerCase().replace(/[^a-z0-9]/g,'')===key);S.areas.add(canonical?canonical.loc:v);});
+  if(['any','Any','Female','Male'].includes(P.get('for')))S.forG=P.get('for');
+  else if(!P.has('sf'))try{const v=localStorage.getItem('hf:room-preference');if(['any','Any','Female','Male'].includes(v))S.forG=v;}catch(e){}
+  if(+P.get('max')>0) S.max=+P.get('max');if(+P.get('dep')>0)S.dep=+P.get('dep');
+  P.getAll('kind').forEach(v=>{if(K[v])S.kinds.add(K[v]);});
+  for(const [k,url]of [['bhk','bhk'],['homes','home'],['vibes','vibe'],['must','must']])P.getAll(url).forEach(v=>S[k].add(v));
+  if(P.get('by')==='now'||/^\d{4}-\d{2}-\d{2}$/.test(P.get('by')||''))S.by=P.get('by');if(P.get('noDate')==='0')S.noDate=false;
+  if(['best','near','hot','new','soon','rent'].includes(P.get('sort')))S.sort=P.get('sort');if(['cards','list'].includes(P.get('view')))S.view=P.get('view');S.savedOnly=P.get('shortlist')==='1';if(+P.get('radius')>0&&+P.get('radius')<=80)S.radius=+P.get('radius');
   if(P.get('now')) { S.by='now'; S.noDate=false; }
   }
   shell(); sizeClass();
   if(!restoredSearch&&P.get('near')&&P.get('lat')&&P.get('lng')){ S.near={name:P.get('near'),lat:+P.get('lat'),lng:+P.get('lng')}; S.sort='near'; } else if(!restoredSearch&&P.get('near')) await setNear(P.get('near'));
-  const q=P.get('q'); if(q&&!restoredSearch){ document.getElementById('q').value=q; runParse(q); }
+  const q=P.get('q');if(!restoredSearch&&P.has('sf')){S.q=q||'';S.ai=P.get('prompt')||'';document.getElementById('q').value=S.ai||S.q;}else if(q&&!restoredSearch){document.getElementById('q').value=q;await runParse(q);}
   if(P.get('open')){ prepareDetailHistory(P.get('open')); const b=document.createElement('button'); b.dataset.act='open'; b.dataset.v=P.get('open'); b.hidden=true; document.body.appendChild(b); b.click(); b.remove(); }
   if(ME&&P.get('save')&&DATA.some(x=>x.id===P.get('save'))&&!S.saved.has(P.get('save'))){const id=P.get('save');try{const r=await fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,on:true})});if(r.ok){S.saved.add(id);toast('Place shortlisted.');T('save_place',{item_id:id,on:true,after_login:true});}}catch(e){toast('Could not shortlist. Please try again.');}}
   if(P.has('save')||P.has('restore')){const clean=new URL(location.href);clean.searchParams.delete('save');clean.searchParams.delete('restore');history.replaceState(history.state,'',clean.pathname+clean.search);}
@@ -969,6 +1039,6 @@ async function boot(){ await loadMe();
   if(window.hfOffers){ hfOffers.eligible().then(e=>{ CONC=!!e.concierge; if(CONC) update(); });
     if(ME&&P.get('concierge')==='1') hfOffers.concierge(p=>pay2(p,S.open),'link');
     else if(ME&&P.get('offer')==='249'&&P.get('open')) hfOffers.dismissed('one',P.get('open'),p=>pay(p,P.get('open'))); }
-  update(); }
+  browseReady=true;update(); }
 boot();
 </script>
