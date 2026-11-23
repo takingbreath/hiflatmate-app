@@ -6,17 +6,42 @@
   const OUTCOMES = {spoke:'Spoke to them',waiting:'Waiting for a reply',already_taken:'Already taken',post_unavailable:'Post unavailable',contact_failed:'Contact did not work',not_suitable:'Not suitable for me'};
   let pricingCohort=null;
   const freeInFlight=new Set();
-  const track = (n,p) => { if(window.hfTrack) hfTrack(n,Object.assign({journey_version:'10',pricing_cohort:pricingCohort||undefined},p||{})); };
+  const track = (n,p) => { if(window.hfTrack) hfTrack(n,Object.assign({journey_version:'11',pricing_cohort:pricingCohort||undefined},p||{})); };
   const storage = {get(k){try{return JSON.parse(localStorage.getItem(k)||'null');}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},del(k){try{localStorage.removeItem(k);}catch(e){}}};
   const session = {get(k){try{return JSON.parse(sessionStorage.getItem(k)||'null');}catch(e){return null;}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
   let serverAnchor=Date.now()-performance.now();
   const serverNow=()=>serverAnchor+performance.now();
   const left=q=>q&&q.expires_at?Math.max(0,Math.ceil((q.expires_at*1000-serverNow())/1000)):0;
   const clock=n=>(n>=3600?Math.floor(n/3600).toString().padStart(2,'0')+':':'')+Math.floor(n%3600/60).toString().padStart(2,'0')+':'+(n%60).toString().padStart(2,'0');
-  async function request(path,body){const r=await fetch(path,body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});let j={};try{j=await r.json();}catch(e){}if(j.server_time)serverAnchor=j.server_time*1000-performance.now();if(Object.prototype.hasOwnProperty.call(j,'offer_state'))session.set('hfj:offer-state',j.offer_state);if(!r.ok){const err=new Error(typeof j.detail==='string'?j.detail:'Please try again.');err.status=r.status;err.code=j.code;err.order_id=j.order_id;throw err;}return j;}
+  const ACCESS_TIMEOUT_MS=8000;
+  const accessFailure=(status,code)=>Object.assign(new Error('We could not check your access. Please try again.'),{status:status||0,code});
+  async function accessResponse(path){
+    const controller=new AbortController();let timer;
+    try{
+      return await Promise.race([
+        (async()=>{const r=await fetch(path,{credentials:'same-origin',signal:controller.signal});let j;
+          try{j=await r.json();}catch(e){throw accessFailure(r.status,r.ok?'invalid_response':'http_error');}
+          if(!j||typeof j!=='object'||Array.isArray(j))throw accessFailure(r.status,'invalid_response');
+          return {r,j};})(),
+        new Promise((_,reject)=>{timer=setTimeout(()=>{reject(accessFailure(0,'access_timeout'));controller.abort();},ACCESS_TIMEOUT_MS);})
+      ]);
+    }finally{clearTimeout(timer);}
+  }
+  async function request(path,body){
+    let r,j={};
+    if(body===undefined&&(path==='/api/me'||path==='/api/free/status'))({r,j}=await accessResponse(path));
+    else{r=await fetch(path,body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(body)});try{j=await r.json();}catch(e){}}
+    if(j.server_time)serverAnchor=j.server_time*1000-performance.now();if(Object.prototype.hasOwnProperty.call(j,'offer_state'))session.set('hfj:offer-state',j.offer_state);
+    if(!r.ok){const err=new Error(typeof j.detail==='string'?j.detail:'Please try again.');err.status=r.status;err.code=j.code||((path==='/api/me'||path==='/api/free/status')?'http_error':undefined);err.order_id=j.order_id;throw err;}
+    if(path==='/api/free/status'&&typeof j.enabled!=='boolean')throw accessFailure(r.status,'invalid_response');
+    return j;
+  }
   let mePromise,layer=null,busy=false,feedbackBusy=false,modalRevision=0;
   const cache=new Map(),contactTargets=new Map(),seenNodes=new WeakSet();
-  function me(refresh){if(refresh||!mePromise)mePromise=request('/api/me').then(j=>{if(window.hfIdentify)hfIdentify(j.user);return j;});return mePromise;}
+  function me(refresh){
+    if(refresh||!mePromise){const pending=request('/api/me').then(j=>{if(!Object.prototype.hasOwnProperty.call(j,'user'))throw accessFailure(200,'invalid_response');if(window.hfIdentify)hfIdentify(j.user);return j;});mePromise=pending;pending.catch(()=>{if(mePromise===pending)mePromise=null;});}
+    return mePromise;
+  }
   const where=()=>location.pathname+location.search+location.hash;
   function nextUrl(ctx,flag){const u=new URL(location.href);if(ctx&&ctx.id&&u.pathname.startsWith('/app/'))u.searchParams.set('open',ctx.id);if(flag)u.searchParams.set(flag,'1');if(window.hfSearch)u.searchParams.set('restore','1');return u.pathname+u.search+u.hash;}
   function login(ctx,flag,verify){if(window.hfSearch)hfSearch.persist();session.set('hfj:selection',ctx);location.href='/login/?next='+encodeURIComponent(nextUrl(ctx,flag))+(verify?'&verify=1':'');}
@@ -47,7 +72,21 @@
   }
   const msg=(el,text,error)=>{const n=el.querySelector('.hfj-status');if(n){n.textContent=text;n.className='hfj-status hfj-note'+(error?' hfj-error':'');}};
   function context(el){return {id:el.dataset.journeyId||'',title:el.dataset.journeyTitle||'this place',label:el.dataset.journeyLabel||'Contact the flatmate',rent:Number(el.dataset.journeyRent)||0};}
-  async function listing(ctx,refresh){if(!cache.has(ctx.id)||refresh)cache.set(ctx.id,fetch('/api/listing/'+encodeURIComponent(ctx.id)).then(async r=>r.ok?await r.json():{locked:true,review_hold:r.status===503}));return cache.get(ctx.id);}
+  async function listing(ctx,refresh){
+    if(!cache.has(ctx.id)||refresh){const pending=accessResponse('/api/listing/'+encodeURIComponent(ctx.id)).then(({r,j})=>{
+      if(r.status===401||r.status===402)return {locked:true};
+      if(r.status===503&&j.review_hold===true)return {locked:true,review_hold:true};
+      if(r.status===404||r.status===410)return {locked:true,unavailable:true};
+      if(!r.ok)throw accessFailure(r.status,'http_error');return j;
+    });cache.set(ctx.id,pending);pending.catch(()=>{if(cache.get(ctx.id)===pending)cache.delete(ctx.id);});}
+    return cache.get(ctx.id);
+  }
+  function syncSticky(el,ctx){
+    const sticky=document.querySelector('[data-hfj-sticky="'+ctx.id+'"]')||document.querySelector('main[data-place="'+ctx.id+'"] .stickycta'),primary=el.querySelector('.primary');
+    if(!sticky||!primary)return;
+    if(sticky.matches('a.stickycta')){sticky.textContent=primary.textContent;sticky.onclick=e=>{e.preventDefault();primary.click();};}
+    else{sticky.innerHTML=primary.outerHTML;const copy=sticky.querySelector('.primary');if(copy.tagName==='BUTTON'&&!copy.hasAttribute('data-hfj-target'))copy.onclick=e=>{e.preventDefault();primary.click();};}
+  }
   function contactHTML(d,ctx){
     const people=(d.people&&d.people.length?d.people:(d.phones||[]).map(phone=>({phone}))).filter(p=>/^\d{10}$/.test(p.phone||''));
     const first=people[0],wa=first?'https://wa.me/91'+first.phone:(d.whatsapp||[])[0];
@@ -84,6 +123,7 @@
       if(unlocked){if(window.clarity)window.clarity('pause');el.innerHTML=(d.review_hold?'<p class="hfj-note">This listing is under review. Your previously unlocked details remain available.</p>':closed?'<p class="hfj-note">This place has been reported taken. Your unlocked details remain available.</p>':'<p class="hfj-active">✓ Contact unlocked</p>')+contactHTML(d,ctx);trackOnce('contact:'+ctx.id,'contact_viewed',{item_id:ctx.id});
         const viewed=new Set(storage.get('hfj:viewed')||[]);viewed.add(ctx.id);storage.set('hfj:viewed',[...viewed].slice(-100));
         if(viewed.size>=3){request('/api/offers?listing_id='+encodeURIComponent(ctx.id)).then(e=>{if((e.concierge||e.up_concierge)&&el.isConnected){const b=document.createElement('button');b.type='button';b.className='hfj-btn';b.textContent='Need help checking places? See Concierge';b.onclick=()=>hfOffers.concierge(p=>begin(p,ctx,true).catch(showError),'third_contact_help');el.appendChild(b);}}).catch(()=>{});}}
+      else if(d.unavailable)el.innerHTML='<p class="hfj-note">This place is no longer available.</p><a class="hfj-btn primary" href="/app/">Find another place</a>';
       else if(closed)el.innerHTML='<p class="hfj-note">This place has been reported taken.</p><a class="hfj-btn primary" href="/app/">Find another place</a>';
       else if(d.review_hold)el.innerHTML='<p class="hfj-note">This listing is under review.</p><a class="hfj-btn primary" href="/app/">Explore other places</a>';
       else{
@@ -93,11 +133,16 @@
         el.querySelector('.primary').onclick=()=>{if(free){track('free_unlock_entry_clicked',{item_id:ctx.id});track('unlock_intent',{item_id:ctx.id,page:location.pathname,access_path:'free'});}(free?freeFlow(ctx,true):options(ctx,el)).catch(showError);};
         if(free)trackOnce('free-entry:'+ctx.id,'free_unlock_entry_viewed',{item_id:ctx.id});
       }
-      const sticky=document.querySelector('[data-hfj-sticky="'+ctx.id+'"]')||document.querySelector('main[data-place="'+ctx.id+'"] .stickycta'),primary=el.querySelector('.primary');
-      if(sticky&&primary){if(sticky.matches('a.stickycta')){sticky.textContent=primary.textContent;sticky.onclick=e=>{e.preventDefault();primary.click();};}else{sticky.innerHTML=primary.outerHTML;const copy=sticky.querySelector('.primary');if(copy.tagName==='BUTTON')copy.onclick=()=>primary.click();}}
-      if(unlocked){const sticky=document.querySelector('[data-hfj-sticky="'+ctx.id+'"]'),primary=el.querySelector('.primary');if(sticky&&primary)sticky.innerHTML=primary.outerHTML;const preview=el.parentElement.querySelector('.preview');if(preview)preview.hidden=true;}
-    }catch(e){el.innerHTML='<p class="hfj-note">We could not check your access.</p><button class="hfj-btn" type="button">Try again</button>';el.querySelector('button').onclick=()=>{me(true);cache.delete(ctx.id);mount(el);};}
+      syncSticky(el,ctx);
+      if(unlocked){const preview=el.parentElement.querySelector('.preview');if(preview)preview.hidden=true;}
+    }catch(e){
+      if(!el.isConnected)return;
+      el.innerHTML='<p class="hfj-note" role="status">We could not check your access.</p><button class="hfj-btn primary" type="button" data-hfj-retry>Try again</button>';
+      el.querySelector('[data-hfj-retry]').onclick=()=>{mePromise=null;cache.delete(ctx.id);mount(el);};
+      syncSticky(el,ctx);track('listing_access_error',{item_id:ctx.id,reason:e.code||'network',status:Number(e.status)||0});
+    }
   }
+
   function trackOnce(key,n,p){if(session.get('hfj:'+key))return;session.set('hfj:'+key,true);track(n,p);}
   function scan(){document.querySelectorAll('[data-journey-id]').forEach(el=>{if(!seenNodes.has(el)){seenNodes.add(el);mount(el);}});}
   function refresh(){cache.clear();me(true);document.querySelectorAll('[data-journey-id]').forEach(mount);document.dispatchEvent(new CustomEvent('hf:access'));}

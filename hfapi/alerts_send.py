@@ -10,9 +10,15 @@ BASE = os.environ.get('HF_BASE', './local-data')
 SITE = os.environ.get('HF_SITE', 'https://hiflatmate.com')
 DATA = os.environ.get('HF_DATA', '/var/www/hiflatmate/data.json')
 ENV = {}
-for line in open(f'{BASE}/.env'):
-    if '=' in line and not line.startswith('#'):
-        k, v = line.rstrip('\n').split('=', 1); ENV[k] = v
+try:
+    with open(f'{BASE}/.env') as config_file:
+        for line in config_file:
+            if '=' in line and not line.startswith('#'):
+                k, v = line.rstrip('\n').split('=', 1); ENV[k] = v
+except (PermissionError, FileNotFoundError):
+    # systemd reads the root-only file through EnvironmentFile before dropping privileges.
+    if not os.environ.get('SESSION_SECRET'):
+        raise RuntimeError('HiFlatmate service configuration is unavailable.') from None
 E = lambda k, d='': ENV.get(k) or os.environ.get(k) or d
 IST = ZoneInfo('Asia/Kolkata')
 OFFER = {'Room in shared flat', 'Whole flat for rent', 'PG / co-living'}
