@@ -165,7 +165,7 @@
       if (!ME) { window.hfTrack && hfTrack('login_required', { reason: 'save', item_id: id }); login(); return; }
       const r = await fetch('/api/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, on: true }) });
       window.hfTrack && hfTrack('save_place', { item_id: id, on: true, page: 'place' });
-      toast(r.ok ? 'Saved. Find it under Saved in the search page.' : 'Could not save. Please try again.');
+      toast(r.ok ? 'Shortlisted. Find it under Shortlist in the search page.' : 'Could not shortlist. Please try again.');
     });
     async function report(reason) {
       window.hfTrack && hfTrack('report_place', { item_id: id, reason });

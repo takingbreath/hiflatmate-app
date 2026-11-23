@@ -453,7 +453,7 @@ def place_page(r):
 <p>Get in touch and arrange a viewing.</p>
 <div data-journey-id="{r['id']}" data-journey-rent="{r.get('rent') or 0}" data-journey-title="{esc(h1)}" data-journey-photos="{esc(json.dumps(['/p/'+p for p in (r.get('photos') or [])[:3]]))}" data-journey-label="{esc(contact_label(r))}"><a class="btn pri" href="/app/?open={r['id']}">See contact options</a></div>
 <p class="note">Never pay a deposit or token money before you see the place.</p>
-<p class="note" style="margin-top:12px"><button class="linkbtn" data-save="{r['id']}" type="button">Save this place</button> · <button class="linkbtn" data-report="{r['id']}" type="button">Report</button> · <button class="linkbtn" data-claim="{r['id']}" type="button">I posted this: remove it</button></p>
+<p class="note" style="margin-top:12px"><button class="linkbtn" data-save="{r['id']}" type="button">Shortlist this place</button> · <button class="linkbtn" data-report="{r['id']}" type="button">Report</button> · <button class="linkbtn" data-claim="{r['id']}" type="button">I posted this: remove it</button></p>
 </aside>
 </div>
 <a class="stickycta" href="#lock">{contact_label(r)}</a>

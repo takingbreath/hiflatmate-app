@@ -395,6 +395,12 @@ body::before{background:#fff}
 .x{border:0;border-radius:50%;background:var(--soft)}
 .x:hover{background:var(--line)}
 .sh-foot{border-top:1px solid var(--line)}
+/* Align the dynamically mounted primary action with Shortlist on phones. */
+.detail-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch}
+.detail-actions>[data-hfj-sticky]{display:flex;min-width:0}
+.detail-actions [data-hfj-sticky]>.hfj-btn,.detail-actions [data-hfj-sticky]>.btn,.detail-actions>.btn{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;height:auto;margin:0;padding:10px 12px;line-height:1.3;white-space:normal;box-sizing:border-box}
+.card .media{cursor:pointer}
+
 .d-top .rent{font-size:34px}
 .key{gap:6px;padding:6px;border:0;border-radius:18px;background:var(--soft)}
 .key div{border:0!important;border-radius:12px;background:#fff}
@@ -425,7 +431,7 @@ details{border-top:1px solid var(--line)}
 .toast{border-radius:12px;background:var(--ink);box-shadow:0 14px 30px -12px rgba(17,20,42,.45);font-weight:600}
 @media (prefers-reduced-motion:reduce){.city,.q,.opt,.btn,.plan,.savebtn,.acct,.prompt .go,.card{transition:none}}
 
-/* ===== Header and filters (19 Nov evening). Header: logo, city, search, Saved, account on one row.
+/* ===== Header and filters (19 Nov evening). Header: logo, city, search, Shortlist, account on one row.
    Filters are one step quieter than the header: flat chips, no lip. A set filter is lavender with a navy line
    (blush stays for the one main action). Clear all appears when any filter is set. Phones: two header rows. ===== */
 .hdr .wrap{gap:12px}
@@ -627,14 +633,14 @@ const byHTML=r=>r.by?`<div class="by"><span class="ini" data-p="${r.av?esc(r.pos
 function card(r){
   return `<article class="card" data-listing-card="${r.id}" data-id="${r.id}">
     <button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r)+' in '+place(r))}"></button>
-    <div class="media">${media(r)}${hotBadge(r)}<button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Save">${ic('bookmark-simple')}</button>${sticker(r)}</div>
+    <div class="media" data-act="open" data-v="${r.id}">${media(r)}${hotBadge(r)}<button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Shortlist">${ic('bookmark-simple')}</button>${sticker(r)}</div>
     <div class="cb"><div class="rrow"><div class="rent">${rentHTML(r)}</div><span class="age">${ago(r.posted)}</span></div>${moneyLine(r)}<div class="ttl">${esc(title(r))} · ${esc(place(r))}</div>${socLine(r)}${metaCard(r)}${extraLine(r)}${r.quote?`<p class="quote">“${esc(r.quote)}”</p>`:''}${byHTML(r)}</div></article>`;
 }
 function row(r){
   const b0=r.photos.length?r.photos[0].slice(0,-4):'';
   const vibe=GIFS[r.gif];
   const th=!r.photos.length&&vibe?`<picture class="thp"><source media="(prefers-reduced-motion: reduce)" srcset="https://media.giphy.com/media/${esc(vibe.id)}/480w_s.jpg"><img class="th" src="https://media.giphy.com/media/${esc(vibe.id)}/giphy.webp" alt="Vibe illustration, no photos shared · GIPHY" loading="lazy" width="96" height="80"></picture>`:!r.photos.length?`<div class="th">${esc(r.bhk||KIND_S[r.kind])}</div>`:PIC[r.id]?`<img class="th" src="${PIC[r.id]}" alt="" decoding="async" width="96" height="80">`:`<picture class="thp"><source type="image/webp" srcset="/p/${b0}-360.webp"><img class="th" src="/p/${r.photos[0]}" alt="" loading="lazy" decoding="async" width="96" height="80"></picture>`;
-  return `<article class="row" data-listing-card="${r.id}"><button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r))}"></button>${th}<div class="a"><div class="rent">${rentHTML(r)}</div><div class="ttl">${esc(title(r))} · ${esc(place(r))}${r.soc?` · ${esc(r.soc)}`:''}</div>${metaCard(r,3)}${byHTML(r)}</div>${rowFacts(r)}<span class="ago">${ago(r.posted)}</span><button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Save">${ic('bookmark-simple')}</button></article>`;
+  return `<article class="row" data-listing-card="${r.id}"><button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r))}"></button>${th}<div class="a"><div class="rent">${rentHTML(r)}</div><div class="ttl">${esc(title(r))} · ${esc(place(r))}${r.soc?` · ${esc(r.soc)}`:''}</div>${metaCard(r,3)}${byHTML(r)}</div>${rowFacts(r)}<span class="ago">${ago(r.posted)}</span><button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Shortlist">${ic('bookmark-simple')}</button></article>`;
 }
 function seeker(r){
   return `<article class="seek"><button class="hit" data-act="open" data-v="${r.id}" aria-label="Open"></button><h3>${esc(r.kind==='Looking for flatmates to search together'?'Wants flatmates to rent a new place':'Needs a '+(r.bhk?r.bhk+' ':'')+'place')}${r.loc?' near '+esc(r.loc):''}</h3><p>${esc(r.summary)}</p><div class="meta">${r.rent?`<span>Budget ${kfmt(r.rent)}</span>`:''}${r.avail?`<span>From ${dShort(r.avail)}</span>`:''}<span>${ago(r.posted)}</span></div></article>`;
@@ -676,14 +682,14 @@ function avatars(){ document.querySelectorAll('.ini[data-p]:not([data-done])').f
 function update(){
   let l=list(),n=l.length; S.widened=0;
   if(!n && S.near && S.tab==='places' && !S.savedOnly){ const from=S.radius; for(const r of [10,15,25,40,80]){ if(r<=S.radius) continue; S.radius=r; l=list(); n=l.length; if(n){ S.widened=from; break; } } if(!n) S.radius=from; }
-  document.getElementById('r-save').innerHTML=`<button class="savebtn" data-act="savedonly" aria-pressed="${S.savedOnly}" aria-label="Saved places">${ic('bookmark-simple')}<span class="lbl">Saved</span>${S.saved.size?`<span class="n">${S.saved.size}</span>`:''}</button>`;
+  document.getElementById('r-save').innerHTML=`<button class="savebtn" data-act="savedonly" aria-pressed="${S.savedOnly}" aria-label="Your shortlist">${ic('bookmark-simple')}<span class="lbl">Shortlist</span>${S.saved.size?`<span class="n">${S.saved.size}</span>`:''}</button>`;
   document.getElementById('r-city').innerHTML=`${ic('map-pin','s')}${esc(S.city)}${ic('caret-down','s')}`; document.getElementById('r-city').setAttribute('aria-expanded',String(S.panel==='city'));
   document.getElementById('r-acct').innerHTML=ic('user');
   const ai=document.getElementById('r-ai'); if(ai) ai.innerHTML=S.ai?`<div class="aiq">✨ Showing places for “${esc(S.ai)}” <button class="linkbtn" data-act="aiclear">Clear</button></div>`:'';
   document.getElementById('r-q').innerHTML=pills();
   const p=document.getElementById('r-panel'); p.hidden=!S.panel; p.innerHTML=S.panel?`<div class="wrap gut">${panelHTML()}</div>`:'';
   document.getElementById('r-head').innerHTML=S.tab==='places'
-    ?`<h1>${S.savedOnly?'Saved places':'Find your place in Bangalore'}</h1><span class="sub">${S.savedOnly?'Your shortlist':'New listings added every day'}</span>${S.near&&!S.savedOnly?bestAreas():''}${S.widened?`<p class="widened">No places within ${S.widened} km of ${esc(S.near.name)}, so we show the nearest places, up to ${S.radius} km away.</p>`:''}<div class="ctl"><select class="sort" id="sort" aria-label="Sort">${[['best','Best match'],...(S.near?[['near','Nearest to '+S.near.name]]:[]),['hot','Most interest'],['new','Newest'],['soon','Move-in soonest'],['rent','Lowest rent']].map(([v,t])=>`<option value="${v}" ${S.sort===v?'selected':''}>${t}</option>`).join('')}</select><button class="btn alertb" data-act="alert" title="Get an email when a new place matches your filters">${ic('bell-simple','s')}<span class="t-wide">Email me new places</span><span class="t-narrow">Alerts</span></button><div class="vseg" role="group" aria-label="View"><button data-act="view" data-v="cards" aria-pressed="${S.view==='cards'}" aria-label="Cards">${ic('squares-four')}</button><button data-act="view" data-v="list" aria-pressed="${S.view==='list'}" aria-label="List">${ic('list-bullets')}</button></div></div>`
+    ?`<h1>${S.savedOnly?'Your shortlist':'Find your place in Bangalore'}</h1><span class="sub">${S.savedOnly?'Your shortlist':'New listings added every day'}</span>${S.near&&!S.savedOnly?bestAreas():''}${S.widened?`<p class="widened">No places within ${S.widened} km of ${esc(S.near.name)}, so we show the nearest places, up to ${S.radius} km away.</p>`:''}<div class="ctl"><select class="sort" id="sort" aria-label="Sort">${[['best','Best match'],...(S.near?[['near','Nearest to '+S.near.name]]:[]),['hot','Most interest'],['new','Newest'],['soon','Move-in soonest'],['rent','Lowest rent']].map(([v,t])=>`<option value="${v}" ${S.sort===v?'selected':''}>${t}</option>`).join('')}</select><button class="btn alertb" data-act="alert" title="Get an email when a new place matches your filters">${ic('bell-simple','s')}<span class="t-wide">Email me new places</span><span class="t-narrow">Alerts</span></button><div class="vseg" role="group" aria-label="View"><button data-act="view" data-v="cards" aria-pressed="${S.view==='cards'}" aria-label="Cards">${ic('squares-four')}</button><button data-act="view" data-v="list" aria-pressed="${S.view==='list'}" aria-label="List">${ic('list-bullets')}</button></div></div>`
     :`<h1>${n} people looking for a place</h1><span class="sub">Useful when you have a room to fill</span>`;
   const res=document.getElementById('r-results');
   if(!n) res.innerHTML=`<div class="empty"><b>No place matches all of that</b>Try a later move-in date or a higher budget, or search by office or area.<br><br><button class="btn" data-act="alert">Email me when a match appears</button><br><br><button class="btn" data-act="clear">Show all places</button></div>`;
@@ -742,7 +748,7 @@ function renderDetail(){
     <p class="note">Check these details with the poster before you pay any deposit.</p>
     ${offer?`<button class="linkbtn" data-act="hide" data-v="${r.id}">Hide this place from my results</button>`:''}
   </div>
-  <div class="sh-foot"><span data-hfj-sticky="${r.id}">${offer?`<button class="btn pri" disabled>Checking access…</button>`:''}</span><button class="btn" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}">${ic('bookmark-simple')}${S.saved.has(r.id)?'Saved':'Save'}</button></div>`;
+  <div class="sh-foot detail-actions"><span data-hfj-sticky="${r.id}">${offer?`<button class="btn pri" disabled>Checking access…</button>`:''}</span><button class="btn" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}">${ic('bookmark-simple')}${S.saved.has(r.id)?'Shortlisted':'Shortlist'}</button></div>`;
   bindTracks(sheet);
 }
 function history_(r){ return ''; }
@@ -837,7 +843,15 @@ function alertHTML(){ const sc=alertScope(), w=week(), all=!sc.length; return `<
 function wake(el){ const t=el&&(el.classList.contains('track')?el:el.querySelector('.track')); if(!t||t.__w) return; t.__w=1; t.querySelectorAll('picture[data-wait]').forEach(p=>{ const s=p.querySelector('source'), im=p.querySelector('img'); if(s&&s.dataset.srcset) s.srcset=s.dataset.srcset; if(im&&im.dataset.src) im.src=im.dataset.src; p.removeAttribute('data-wait'); }); }
 const PIC={}; document.addEventListener('load',e=>{ const im=e.target; if(im&&im.tagName==='IMG'&&im.dataset&&im.dataset.first&&im.currentSrc) PIC[im.dataset.first]=im.currentSrc; },true);
 ['pointerover','pointerdown'].forEach(n=>document.addEventListener(n,e=>{ const m=e.target&&e.target.closest&&e.target.closest('.card .media'); if(m) wake(m); },{passive:true}));
-function bindTracks(root){ root.querySelectorAll('.track').forEach(t=>{ if(t.__b) return; t.__b=1; let raf=0; t.addEventListener('scroll',()=>{ wake(t); cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ const i=Math.round(t.scrollLeft/t.clientWidth); t.parentElement.querySelectorAll('.dots i').forEach((d,k)=>d.classList.toggle('on',k===i)); const pc=t.parentElement.querySelector('.pc-i'); if(pc) pc.textContent=i+1; }); },{passive:true}); }); }
+function bindTracks(root){ root.querySelectorAll('.track').forEach(t=>{ if(t.__b) return; t.__b=1; let raf=0;
+    // A tap opens a card; a photo swipe must not open it accidentally.
+    let gesture=null,suppressClickUntil=0;
+    t.addEventListener('pointerdown',e=>{gesture={x:e.clientX,y:e.clientY,left:t.scrollLeft,moved:false};},{passive:true});
+    t.addEventListener('pointermove',e=>{if(gesture&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>10)gesture.moved=true;},{passive:true});
+    const endGesture=()=>{if(gesture&&(gesture.moved||Math.abs(t.scrollLeft-gesture.left)>10))suppressClickUntil=Date.now()+400;gesture=null;};
+    t.addEventListener('pointerup',endGesture,{passive:true});t.addEventListener('pointercancel',endGesture,{passive:true});
+    t.addEventListener('click',e=>{if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation();}},true);
+ t.addEventListener('scroll',()=>{ wake(t); cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ const i=Math.round(t.scrollLeft/t.clientWidth); t.parentElement.querySelectorAll('.dots i').forEach((d,k)=>d.classList.toggle('on',k===i)); const pc=t.parentElement.querySelector('.pc-i'); if(pc) pc.textContent=i+1; }); },{passive:true}); }); }
 function sizeClass(){ frame.classList.toggle('narrow',frame.clientWidth<760); }
 new ResizeObserver(sizeClass).observe(frame);
 document.addEventListener('click',e=>{
@@ -893,6 +907,14 @@ document.addEventListener('click',e=>{
   update();
 });
 function urlWith(id){ const u=new URL(location.href); if(id) u.searchParams.set('open',id); else u.searchParams.delete('open'); return u.pathname+u.search+u.hash; }
+// Put results underneath a listing opened from a landing page or a shared link.
+function prepareDetailHistory(id){
+  if(!DATA.some(r=>r.id===id)||(history.state&&history.state.open===id))return;
+  try{const state=history.state&&typeof history.state==='object'?history.state:{};
+    history.replaceState({...state,hfResults:true},'',urlWith(null));
+    history.pushState({...state,hfResults:true,open:id},'',urlWith(id));
+  }catch(e){}
+}
 function closeDetailUrl(){ if(S.sheet!=='detail') return; try{ if(history.state&&history.state.open) history.back(); else if(new URLSearchParams(location.search).get('open')) history.replaceState(null,'',urlWith(null)); }catch(e){} }
 addEventListener('popstate',()=>{ const id=new URLSearchParams(location.search).get('open');
   if(id&&id!==S.open&&DATA.some(x=>x.id===id)){ const b=document.createElement('button'); b.dataset.act='open'; b.dataset.v=id; b.hidden=true; document.body.appendChild(b); b.click(); b.remove(); }
@@ -938,8 +960,8 @@ async function boot(){ await loadMe();
   shell(); sizeClass();
   if(!restoredSearch&&P.get('near')&&P.get('lat')&&P.get('lng')){ S.near={name:P.get('near'),lat:+P.get('lat'),lng:+P.get('lng')}; S.sort='near'; } else if(!restoredSearch&&P.get('near')) await setNear(P.get('near'));
   const q=P.get('q'); if(q&&!restoredSearch){ document.getElementById('q').value=q; runParse(q); }
-  if(P.get('open')){ const b=document.createElement('button'); b.dataset.act='open'; b.dataset.v=P.get('open'); b.hidden=true; document.body.appendChild(b); b.click(); b.remove(); }
-  if(ME&&P.get('save')&&DATA.some(x=>x.id===P.get('save'))&&!S.saved.has(P.get('save'))){const id=P.get('save');try{const r=await fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,on:true})});if(r.ok){S.saved.add(id);toast('Place saved.');T('save_place',{item_id:id,on:true,after_login:true});}}catch(e){toast('Could not save. Please try again.');}}
+  if(P.get('open')){ prepareDetailHistory(P.get('open')); const b=document.createElement('button'); b.dataset.act='open'; b.dataset.v=P.get('open'); b.hidden=true; document.body.appendChild(b); b.click(); b.remove(); }
+  if(ME&&P.get('save')&&DATA.some(x=>x.id===P.get('save'))&&!S.saved.has(P.get('save'))){const id=P.get('save');try{const r=await fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,on:true})});if(r.ok){S.saved.add(id);toast('Place shortlisted.');T('save_place',{item_id:id,on:true,after_login:true});}}catch(e){toast('Could not shortlist. Please try again.');}}
   if(P.has('save')||P.has('restore')){const clean=new URL(location.href);clean.searchParams.delete('save');clean.searchParams.delete('restore');history.replaceState(history.state,'',clean.pathname+clean.search);}
   T('app_loaded',{entry_area:P.get('area')||undefined,entry_near:P.get('near')||undefined,entry_q:P.get('q')?P.get('q').slice(0,100):undefined,entry_open:P.get('open')||undefined,results:RES(),widened_from:S.widened||undefined});
   if(P.get('acct')&&ME){ openSheet('acct',acctHTML()); }
