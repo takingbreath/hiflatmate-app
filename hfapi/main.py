@@ -177,7 +177,7 @@ def ph(event, uid, props=None, set_=None, set_once=None):
         except Exception: pass
     import threading; threading.Thread(target=go, daemon=True).start()
 
-MEASUREMENT_STAGES = {'bootstrap','sdk_asset_loaded','sdk_script_error','sdk_ready','sdk_ready_timeout','sdk_request_error','loader_error','local_capture_error'}
+MEASUREMENT_STAGES = {'bootstrap','sdk_asset_loaded','sdk_script_error','sdk_script_failed','sdk_ready','sdk_ready_timeout','sdk_request_error','loader_error','local_capture_error'}
 MEASUREMENT_PAGES = {'landing','app','login','pricing','question','question_hub','guide','place','city','near','need','rent_report','area','info'}
 
 @app.post('/api/measurement/health/{stage}')

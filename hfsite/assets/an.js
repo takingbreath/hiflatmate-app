@@ -7,7 +7,7 @@
   var GA = '', PH = '', PHHOST = 'https://us.i.posthog.com', CL = '';
   var q = [], ready = false;
   // A separate first-party health signal reports loader failures, never browsing
-  // actions, URLs, contacts or error text. It does not retry blocked tracking.
+  // actions, URLs, contacts or error text.
   var healthSeen = {}, healthPage = '', healthTimer;
   try { healthPage = window.crypto.randomUUID().replace(/-/g, ''); } catch (e) { healthPage = (Date.now().toString(16) + Math.random().toString(16).slice(2) + '00000000000000000000000000000000').slice(0,32); }
   // The navigation response carries an independent, per-document reference.
@@ -43,6 +43,8 @@
       var data = {page_type:pageType(location.pathname), pending:Math.min(q.length,1000), diagnostic_test:measurement().is_internal_traffic};
       if (Number.isInteger(status) && status >= 0 && status <= 599) data.status = status;
       var url = '/api/measurement/health/' + stage + '?p=' + healthPage, body = JSON.stringify(data);
+      if (edgePage) url += '&d=' + edgePage;
+      if (data.diagnostic_test) url += '&qa=1';
       if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], {type:'application/json'}))) return;
       if (window.fetch) window.fetch(url, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:body,keepalive:true}).catch(function(){});
     } catch (e) {} // Failure reporting must never interfere with access or checkout.
@@ -136,7 +138,7 @@
   window.gtag('js', new Date()); window.gtag('config', GA, Object.assign({page_type:base.page_type},measurement()));
   function run(x) {
     var ph = window.posthog;
-    if (x[0] === 'capture') { ph.capture(x[1], x[2]); }
+    if (x[0] === 'capture') { ph.capture(x[1], x[2], x[3] ? {timestamp:new Date(x[3])} : undefined); }
     else if (x[0] === 'identify') {
       var prior=ph.get_distinct_id&&ph.get_distinct_id();
       if(prior&&/^u_\d+$/.test(prior)&&prior!==x[1])ph.reset();
@@ -160,7 +162,7 @@
     try { window.gtag('event', name, p); } catch (e) {}
     adEvent(name, p);
     var phProps = edgePage && coverageAllowed() ? Object.assign({}, p, {hf_document_id:edgePage}) : p;
-    send(['capture', name, phProps]);
+    send(['capture', name, phProps, Date.now()]);
   };
   window.hfTrack('hf_page_view');
   if(base.landing_experiment&&new URL(location.href).searchParams.get('utm_campaign')==='p6-city-flexible-72h')window.hfTrack('landing_experiment_viewed',{entry_path:location.pathname}); // versioned entry event; keep existing SDK pageviews for historical dashboards
@@ -197,34 +199,71 @@
     }
   } catch (e) {}
 
+  function loadPostHogScript(url, retry) {
+    var script = document.createElement('script');
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.src = url;
+    script.onload = function () { health('sdk_asset_loaded'); };
+    script.onerror = function () {
+      script.onerror = null;
+      if (retry) {
+        health('sdk_script_failed');
+        return;
+      }
+      health('sdk_script_error');
+      // One retry on the same provider URL. Privacy preferences and blockers
+      // still apply. The full bundle includes the recorder.
+      setTimeout(function () {
+        if (!ready && coverageAllowed()) loadPostHogScript(url, true);
+      }, 700);
+    };
+    document.head.appendChild(script);
+  }
   function load() {
     try { var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA; document.head.appendChild(s); } catch (e) {} // One provider must not prevent another from starting.
     if (META) { var fs = document.createElement('script'); fs.async = true; fs.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.appendChild(fs); }
     if (RDT) { var rs = document.createElement('script'); rs.async = true; rs.src = 'https://www.redditstatic.com/ads/pixel.js'; document.head.appendChild(rs); }
-    !function (t, e) { var o, n, p, r; e.__SV || (window.posthog = e, e._i = [], e.init = function (i, s, a) { function g(t, e) { var o = e.split('.'); 2 == o.length && (t = t[o[0]], e = o[1]), t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))) } } (p = t.createElement('script')).type = 'text/javascript', p.crossOrigin = 'anonymous', p.async = !0, p.src = s.api_host.replace('.i.posthog.com', '-assets.i.posthog.com') + '/static/array.js', p.onerror = function(){health('sdk_script_error');}, p.onload = function(){health('sdk_asset_loaded');}, (r = t.getElementsByTagName('script')[0]).parentNode.insertBefore(p, r); var u = e; for (void 0 !== a ? u = e[a] = [] : a = 'posthog', u.people = u.people || [], u.toString = function (t) { var e = 'posthog'; return 'posthog' !== a && (e += '.' + a), t || (e += ' (stub)'), e }, u.people.toString = function () { return u.toString(1) + '.people (stub)' }, o = 'init capture register register_once unregister identify alias reset group set_config get_distinct_id people.set'.split(' '), n = 0; n < o.length; n++) g(u, o[n]); e._i.push([i, s, a]) }, e.__SV = 1) }(document, window.posthog || []);
-    window.posthog.init(PH, { api_host: PHHOST, person_profiles: 'identified_only',
-      disable_session_recording: measurement().environment!=='production', disable_surveys: true,
-      capture_pageview: 'history_change', capture_pageleave: true, autocapture: true,
-      capture_performance:false, enable_recording_console_log:false,
-      session_recording:{maskAllInputs:true,maskTextSelector:'.hfj-credit,.ph-mask,[data-replay-private],[data-clarity-mask="true"]',
-        blockSelector:'.ph-no-capture,[data-clarity-mask="true"],iframe,object,embed',
-        recordHeaders:false,recordBody:false,captureJsonLd:false,
-        maskAttributeFn:function(name,value){return /^(value|data-.*|placeholder|title|aria-label)$/i.test(name)?'[masked]':value;},
-        maskCapturedNetworkRequestFn:function(request){if(request.name){try{var u=new URL(request.name,location.origin);request.name=u.origin+u.pathname;}catch(e){return null;}}delete request.requestBody;delete request.responseBody;delete request.requestHeaders;delete request.responseHeaders;return request;}},
-      before_send:window.hfMeasurementEvent,
-      on_request_error:function(response){health('sdk_request_error',response&&response.statusCode);},
-      loaded:function(ph){var old=ph.get_distinct_id&&ph.get_distinct_id();if(window.hfIdentify._known&&old&&/^u_\d+$/.test(old)&&old!==window.hfIdentify._id)ph.reset();ph.register(Object.assign({},base,measurement()));ready=true;clearTimeout(healthTimer);health('sdk_ready');q.forEach(function(x){try{run(x);}catch(e){health('local_capture_error');}});q=[];try{sessionStorage.removeItem(CARRY);}catch(e){}} });
+    if (coverageAllowed()) {
+      var queue = window.posthog || [];
+      if (!queue.__SV) {
+        window.posthog = queue;
+        queue.__SV = 1;
+        queue._i = [];
+        queue.init = function (token, config) {
+          queue.people = queue.people || [];
+          'capture register register_once unregister identify alias reset group set_config get_distinct_id'.split(' ').forEach(function (method) {
+            queue[method] = function () { queue.push([method].concat(Array.prototype.slice.call(arguments))); };
+          });
+          queue.people.set = function () { queue.people.push(['set'].concat(Array.prototype.slice.call(arguments))); };
+          queue._i.push([token, config, 'posthog']);
+          loadPostHogScript(config.api_host.replace('.i.posthog.com','-assets.i.posthog.com')+'/static/array.full.js',false);
+        };
+      }
+      window.posthog.init(PH, { api_host: PHHOST, person_profiles: 'identified_only',
+        disable_session_recording: measurement().environment!=='production', disable_surveys: true,
+        capture_pageview: 'history_change', capture_pageleave: true, autocapture: true,
+        capture_performance:false, enable_recording_console_log:false,
+        session_recording:{maskAllInputs:true,maskTextSelector:'.hfj-credit,.ph-mask,[data-replay-private],[data-clarity-mask="true"]',
+          blockSelector:'.ph-no-capture,[data-clarity-mask="true"],iframe,object,embed',
+          recordHeaders:false,recordBody:false,captureJsonLd:false,
+          maskAttributeFn:function(name,value){return /^(value|data-.*|placeholder|title|aria-label)$/i.test(name)?'[masked]':value;},
+          maskCapturedNetworkRequestFn:function(request){if(request.name){try{var u=new URL(request.name,location.origin);request.name=u.origin+u.pathname;}catch(e){return null;}}delete request.requestBody;delete request.responseBody;delete request.requestHeaders;delete request.responseHeaders;return request;}},
+        before_send:window.hfMeasurementEvent,
+        on_request_error:function(response){health('sdk_request_error',response&&response.statusCode);},
+        loaded:function(ph){var old=ph.get_distinct_id&&ph.get_distinct_id();if(window.hfIdentify._known&&old&&/^u_\d+$/.test(old)&&old!==window.hfIdentify._id)ph.reset();ph.register(Object.assign({},base,measurement()));ready=true;clearTimeout(healthTimer);health('sdk_ready');q.forEach(function(x){try{run(x);}catch(e){health('local_capture_error');}});q=[];try{sessionStorage.removeItem(CARRY);}catch(e){}} });
+    }
     // Microsoft Clarity (pages that do not have it inline yet; the app page still loads it inline)
     if (!window.clarity) { (function (c, l, a, r, i, t, y) { c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments) }; t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i; y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y); })(window, document, 'clarity', 'script', CL); }
   }
-  // Load the tools after the first interaction, or when the browser is idle some seconds after load (SEO layer 2: keeps them off the first view).
+  // Load after the first interaction or DOM readiness, with no dependency on photos.
   var started = false, EV = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'];
   function start() { if (started) return; started = true; EV.forEach(function (e) { window.removeEventListener(e, start, true); });
     health('bootstrap');healthTimer=setTimeout(function(){if(!ready)health('sdk_ready_timeout');},8000);
     try { load(); } catch(e) { health('loader_error'); }
   }
   EV.forEach(function (e) { window.addEventListener(e, start, { capture: true, passive: true, once: true }); });
-  function later() { if(window.requestIdleCallback)window.requestIdleCallback(start,{timeout:1000});else setTimeout(start,1); }
+  function later() { setTimeout(start,0); }
   // Start at DOM readiness so a slow photo cannot hold up the first visit.
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later, {once:true}); else later();
 

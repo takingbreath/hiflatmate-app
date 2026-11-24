@@ -1,7 +1,7 @@
 /* Versioned measurement contracts only. No network scripts or live analytics. */
 const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const {JSDOM}=require('jsdom');
 const source=fs.readFileSync(__dirname+'/../hfsite/assets/an.js','utf8');const VERSION='acquisition-2026-11-20-v1';
-function fixture(url='https://hiflatmate.com/app/',storage={}){const d=new JSDOM('<!doctype html><head></head><body></body>',{url,runScripts:'outside-only'});for(const [k,v] of Object.entries(storage))d.window.sessionStorage.setItem(k,v);d.window.eval(source);return d;}
+function fixture(url='https://hiflatmate.com/app/',storage={},beforeLoad=()=>{}){const d=new JSDOM('<!doctype html><head></head><body></body>',{url,runScripts:'outside-only'});for(const [k,v] of Object.entries(storage))d.window.sessionStorage.setItem(k,v);beforeLoad(d.window);d.window.eval(source);return d;}
 function event(w,name){return w.dataLayer.filter(x=>x[0]==='event'&&x[1]===name).at(-1)?.[2];}
 test('future page entry and custom events carry immutable production cohort fields',()=>{const d=fixture();try{const w=d.window;assert.equal(event(w,'hf_page_view').measurement_version,VERSION);w.hfTrack('plan_selected',{measurement_version:'caller-override',is_internal_traffic:true,event_source:'server'});const p=event(w,'plan_selected');assert.equal(p.measurement_version,VERSION);assert.equal(p.site_host,'hiflatmate.com');assert.equal(p.environment,'production');assert.equal(p.event_source,'browser');assert.equal(p.is_internal_traffic,false);assert.equal(p.identity_class,'anonymous_unclassified');}finally{d.window.close();}});
 test('owner identification marks future and queued traffic without forwarding user details',()=>{const d=fixture();try{const w=d.window;w.hfIdentify({id:1,email:'private@example.invalid',phone:'9000000000',name:'Private fixture'});w.hfTrack('pricing_viewed');assert.equal(event(w,'pricing_viewed').is_internal_traffic,true);assert.equal(w.localStorage.getItem('hf_internal_browser'),'1');const queued=JSON.parse(w.sessionStorage.getItem('hf_carry'));assert(queued.every(x=>x[2].is_internal_traffic));assert(!JSON.stringify(queued).includes('private@example.invalid'));w.hfReset();w.hfTrack('after_logout');assert.equal(event(w,'after_logout').logged_in,false);assert.equal(event(w,'after_logout').is_internal_traffic,true);}finally{d.window.close();}});
@@ -27,9 +27,32 @@ test('switching known accounts resets stale identity before any queued events ar
 test('expired login resets an identified browser while anonymous login can retain earlier browsing',()=>{for(const old of ['u_77','random-anonymous']){const d=fixture();try{d.window.hfIdentify(null);const calls=sdkFixture(d.window,old);assert.equal(calls.some(x=>x[0]==='reset'),old==='u_77');}finally{d.window.close();}}});
 test('partial OTP response cannot overwrite server tester classification',()=>{const d=fixture();try{d.window.hfIdentify({id:42});const calls=sdkFixture(d.window,'random-anonymous');const p=calls.find(x=>x[0]==='identify')[2];assert(!('is_internal_user' in p));assert(!('$internal_or_test_user' in p));}finally{d.window.close();}});
 
-test('analytics starts at DOM readiness even while external resources are loading',()=>{const d=fixture();try{const w=d.window;let timeout;w.requestIdleCallback=(fn,opts)=>{timeout=opts.timeout;fn();};w.document.dispatchEvent(new w.Event('DOMContentLoaded'));assert.equal(timeout,1000);assert.equal(w.posthog._i.length,1);}finally{d.window.close();}});
+test('analytics starts at DOM readiness even while external resources are loading',()=>{const d=fixture();try{const w=d.window,timers=[];w.setTimeout=(fn,ms)=>{timers.push([fn,ms]);return timers.length;};w.document.dispatchEvent(new w.Event('DOMContentLoaded'));assert.equal(timers[0][1],0);timers[0][0]();assert.equal(w.posthog._i.length,1);}finally{d.window.close();}});
 test('alternative listing opens retain their result group without becoming contact events',()=>{const d=fixture();try{const w=d.window;w.document.body.innerHTML='<section data-result-group="budget"><article data-listing-card="fixture"><button data-act="open"><span id="photo">Photo</span></button></article></section>';w.document.querySelector('#photo').click();assert.equal(event(w,'listing_card_clicked').result_group,'budget');assert.equal(event(w,'listing_card_clicked').item_id,'fixture');assert.equal(event(w,'contact_click'),undefined);}finally{d.window.close();}});
 
-test('blocked SDK reports a bounded diagnostic independently and never fabricates browser success',()=>{const d=fixture('https://hiflatmate.com/app/?hf_test=1');try{const w=d.window,calls=[],timers=[];w.navigator.sendBeacon=(url,body)=>{calls.push({url,body});return true;};w.setTimeout=(fn,ms)=>{timers.push({fn,ms});return timers.length;};w.document.dispatchEvent(new w.Event('pointerdown'));const sdk=[...w.document.scripts].find(x=>/posthog.*array/.test(x.src));assert(sdk);sdk.onerror();sdk.onerror();timers.find(t=>t.ms===8000).fn();assert.equal(calls.filter(c=>c.url.includes('/sdk_script_error?')).length,1);assert.equal(calls.filter(c=>c.url.includes('/sdk_ready_timeout?')).length,1);assert(!calls.some(c=>c.url.includes('/sdk_ready?')));assert(calls.every(c=>/^\/api\/measurement\/health\/[a-z_]+\?p=[0-9a-f]{32}$/.test(c.url)));assert(!event(w,'purchase'));}finally{d.window.close();}});
+test('SDK and replay bundle retries the same URL once and reports a terminal failure for this document',()=>{
+  const calls=[],timers=[],ref='11111111-1111-4111-8111-111111111111';
+  const d=fixture('https://hiflatmate.com/app/?hf_test=1',{},w=>{
+    w.performance.getEntriesByType=()=>[{serverTiming:[{name:'hfpage',description:ref}]}];
+    w.navigator.sendBeacon=(url,body)=>{calls.push({url,body});return true;};
+    w.setTimeout=(fn,ms)=>{timers.push({fn,ms});return timers.length;};
+  });
+  try {
+    const w=d.window;
+    w.document.dispatchEvent(new w.Event('pointerdown'));
+    const bundles=()=>[...w.document.scripts].filter(x=>/posthog.*array\.full/.test(x.src));
+    assert.equal(bundles().length,1);
+    const first=bundles()[0];
+    first.onerror();
+    assert(!calls.some(c=>c.url.includes('/sdk_script_failed?')));
+    timers.find(t=>t.ms===700).fn();
+    assert.equal(bundles().length,2);
+    assert.equal(bundles()[1].src,first.src);
+    bundles()[1].onerror();
+    assert.equal(calls.filter(c=>c.url.includes('/sdk_script_failed?')&&c.url.includes('&d='+ref+'&qa=1')).length,1);
+    assert(!calls.some(c=>c.url.includes('/sdk_ready?')));
+    assert(!event(w,'purchase'));
+  } finally {d.window.close();}
+});
 test('SDK request diagnostics forward status only, never request bodies or private error text',async()=>{const d=fixture();try{const w=d.window,calls=[];w.navigator.sendBeacon=()=>false;w.fetch=(url,opts)=>{calls.push({url,body:JSON.parse(opts.body)});return Promise.resolve({ok:true});};w.document.dispatchEvent(new w.Event('pointerdown'));const cfg=w.posthog._i[0][1];cfg.on_request_error({statusCode:429,text:'private-token phone email',json:{secret:'private'}});const report=calls.find(x=>x.url.includes('/sdk_request_error?'));assert.equal(report.body.status,429);assert.deepEqual(Object.keys(report.body).sort(),['diagnostic_test','page_type','pending','status']);assert(!JSON.stringify(report).includes('private'));}finally{d.window.close();}});
-test('diagnostics respect browser privacy choices without retrying blocked analytics',()=>{const d=fixture();try{const w=d.window,calls=[];Object.defineProperty(w.navigator,'doNotTrack',{value:'1'});w.navigator.sendBeacon=url=>{calls.push(url);return true;};w.document.dispatchEvent(new w.Event('pointerdown'));const sdk=[...w.document.scripts].find(x=>/posthog.*array/.test(x.src));sdk.onerror();assert.equal(calls.length,0);}finally{d.window.close();}});
+test('diagnostics respect browser privacy choices without retrying blocked analytics',()=>{const d=fixture();try{const w=d.window,calls=[];Object.defineProperty(w.navigator,'doNotTrack',{value:'1'});w.navigator.sendBeacon=url=>{calls.push(url);return true;};w.document.dispatchEvent(new w.Event('pointerdown'));assert(![...w.document.scripts].some(x=>/posthog.*array/.test(x.src)));assert.equal(calls.length,0);}finally{d.window.close();}});
