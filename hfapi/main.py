@@ -175,6 +175,34 @@ def ph(event, uid, props=None, set_=None, set_once=None):
         except Exception: pass
     import threading; threading.Thread(target=go, daemon=True).start()
 
+MEASUREMENT_STAGES = {'bootstrap','sdk_asset_loaded','sdk_script_error','sdk_ready','sdk_ready_timeout','sdk_request_error','loader_error','local_capture_error'}
+MEASUREMENT_PAGES = {'landing','app','login','pricing','question','question_hub','guide','place','city','near','need','rent_report','area','info'}
+
+@app.post('/api/measurement/health/{stage}')
+async def measurement_health(stage: str, req: Request):
+    """Minimal loader diagnostics, independent of the browser SDK. Never a funnel step.
+
+    Anonymous reports remain first-party HTTP diagnostics; only an authenticated
+    account can emit a private PostHog health event. Identity comes from our session,
+    never from the supplied page nonce. An SDK-ready report does not prove ingestion.
+    """
+    if req.headers.get('origin') != SITE.rstrip('/'): raise HTTPException(403, 'Same-origin diagnostics only.')
+    if req.headers.get('dnt') == '1' or req.headers.get('sec-gpc') == '1': return Response(status_code=204)
+    page = req.query_params.get('p', '')
+    if stage not in MEASUREMENT_STAGES or not re.fullmatch(r'[0-9a-f]{32}', page): raise HTTPException(400, 'Invalid diagnostic.')
+    limit('measurement-health:' + ip(req), 60, 60)
+    raw = await req.body()
+    if len(raw) > 900: raise HTTPException(400, 'Diagnostic too large.')
+    try: body = json.loads(raw)
+    except ValueError: raise HTTPException(400, 'Invalid diagnostic.')
+    if not isinstance(body, dict) or set(body) - {'page_type','pending','diagnostic_test','status'}: raise HTTPException(400, 'Unsupported diagnostic fields.')
+    if body.get('page_type') not in MEASUREMENT_PAGES or type(body.get('pending')) is not int or not 0 <= body['pending'] <= 1000 or type(body.get('diagnostic_test')) is not bool: raise HTTPException(400, 'Invalid diagnostic fields.')
+    if 'status' in body and (type(body['status']) is not int or not 0 <= body['status'] <= 599): raise HTTPException(400, 'Invalid diagnostic status.')
+    u = user(req)
+    if u:
+        ph('browser_measurement_health', u['id'], {**body,'stage':stage,'measurement_page_id':page,'diagnostic_version':'browser-health-2026-11-24-v1'})
+    return Response(status_code=204)
+
 def entitled(uid, listing_id=None):
     now = int(time.time())
     with closing(db()) as c:

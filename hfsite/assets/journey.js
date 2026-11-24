@@ -120,7 +120,9 @@
     const ctx=context(el);el.innerHTML='<p class="hfj-note" role="status">Checking your access…</p>';
     try{const [m,d]=await Promise.all([me(),listing(ctx)]);if(!el.isConnected)return;
       const closed=(m.closed||[]).includes(ctx.id),unlocked=!d.locked;
-      if(unlocked){if(window.clarity)window.clarity('pause');el.innerHTML=(d.review_hold?'<p class="hfj-note">This listing is under review. Your previously unlocked details remain available.</p>':closed?'<p class="hfj-note">This place has been reported taken. Your unlocked details remain available.</p>':'<p class="hfj-active">✓ Contact unlocked</p>')+contactHTML(d,ctx);trackOnce('contact:'+ctx.id,'contact_viewed',{item_id:ctx.id});
+      // Private contact markup is masked below. Pausing the entire recorder here
+      // also silently stopped all later public browsing on this page.
+      if(unlocked){el.innerHTML=(d.review_hold?'<p class="hfj-note">This listing is under review. Your previously unlocked details remain available.</p>':closed?'<p class="hfj-note">This place has been reported taken. Your unlocked details remain available.</p>':'<p class="hfj-active">✓ Contact unlocked</p>')+contactHTML(d,ctx);trackOnce('contact:'+ctx.id,'contact_viewed',{item_id:ctx.id});
         const viewed=new Set(storage.get('hfj:viewed')||[]);viewed.add(ctx.id);storage.set('hfj:viewed',[...viewed].slice(-100));
         if(viewed.size>=3){request('/api/offers?listing_id='+encodeURIComponent(ctx.id)).then(e=>{if((e.concierge||e.up_concierge)&&el.isConnected){const b=document.createElement('button');b.type='button';b.className='hfj-btn';b.textContent='Need help checking places? See Concierge';b.onclick=()=>hfOffers.concierge(p=>begin(p,ctx,true).catch(showError),'third_contact_help');el.appendChild(b);}}).catch(()=>{});}}
       else if(d.unavailable)el.innerHTML='<p class="hfj-note">This place is no longer available.</p><a class="hfj-btn primary" href="/app/">Find another place</a>';

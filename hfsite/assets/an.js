@@ -6,6 +6,22 @@
   if(window.hfLandingRedirecting)return;
   var GA = '', PH = '', PHHOST = 'https://us.i.posthog.com', CL = '';
   var q = [], ready = false;
+  // A separate first-party health signal reports loader failures, never browsing
+  // actions, URLs, contacts or error text. It does not retry blocked tracking.
+  var healthSeen = {}, healthPage = '', healthTimer;
+  try { healthPage = window.crypto.randomUUID().replace(/-/g, ''); } catch (e) { healthPage = (Date.now().toString(16) + Math.random().toString(16).slice(2) + '00000000000000000000000000000000').slice(0,32); }
+  function health(stage, status) {
+    try {
+      if (healthSeen[stage] || !/^(www\.)?hiflatmate\.com$/.test(location.hostname) || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
+      if (window.posthog && typeof window.posthog.has_opted_out_capturing === 'function' && window.posthog.has_opted_out_capturing()) return;
+      healthSeen[stage] = true;
+      var data = {page_type:pageType(location.pathname), pending:Math.min(q.length,1000), diagnostic_test:measurement().is_internal_traffic};
+      if (Number.isInteger(status) && status >= 0 && status <= 599) data.status = status;
+      var url = '/api/measurement/health/' + stage + '?p=' + healthPage, body = JSON.stringify(data);
+      if (navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body], {type:'application/json'}))) return;
+      if (window.fetch) window.fetch(url, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:body,keepalive:true}).catch(function(){});
+    } catch (e) {} // Failure reporting must never interfere with access or checkout.
+  }
   function pageType(p) {
     if (p === '/' || p === '/index.html') return 'landing';
     if (p.indexOf('/app/') === 0) return 'app';
@@ -108,7 +124,7 @@
   // Events sent before the tools load are kept in sessionStorage, so a click that opens the next page is not lost.
   var CARRY = 'hf_carry';
   function carry() { try { sessionStorage.setItem(CARRY, JSON.stringify(q.filter(function (x) { return x[0] === 'capture'; }))); } catch (e) {} }
-  function send(x) { if (ready) { try { run(x); } catch (e) {} } else { q.push(x); if (x[0] === 'capture') carry(); } }
+  function send(x) { if (ready) { try { run(x); } catch (e) { health('local_capture_error'); } } else { q.push(x); if (x[0] === 'capture') carry(); } }
   try { (JSON.parse(sessionStorage.getItem(CARRY) || '[]') || []).forEach(function (x) { if(!x[2].measurement_version)x[2].measurement_version='legacy-unversioned';try { window.gtag('event', x[1], x[2]); } catch (e) {} q.push(x); }); } catch (e) {}
   window.hfTrack = function (name, params) {
     var p = {}, k; params = params || {};
@@ -156,10 +172,10 @@
   } catch (e) {}
 
   function load() {
-    var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA; document.head.appendChild(s);
+    try { var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA; document.head.appendChild(s); } catch (e) {} // One provider must not prevent another from starting.
     if (META) { var fs = document.createElement('script'); fs.async = true; fs.src = 'https://connect.facebook.net/en_US/fbevents.js'; document.head.appendChild(fs); }
     if (RDT) { var rs = document.createElement('script'); rs.async = true; rs.src = 'https://www.redditstatic.com/ads/pixel.js'; document.head.appendChild(rs); }
-    !function (t, e) { var o, n, p, r; e.__SV || (window.posthog = e, e._i = [], e.init = function (i, s, a) { function g(t, e) { var o = e.split('.'); 2 == o.length && (t = t[o[0]], e = o[1]), t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))) } } (p = t.createElement('script')).type = 'text/javascript', p.crossOrigin = 'anonymous', p.async = !0, p.src = s.api_host.replace('.i.posthog.com', '-assets.i.posthog.com') + '/static/array.js', (r = t.getElementsByTagName('script')[0]).parentNode.insertBefore(p, r); var u = e; for (void 0 !== a ? u = e[a] = [] : a = 'posthog', u.people = u.people || [], u.toString = function (t) { var e = 'posthog'; return 'posthog' !== a && (e += '.' + a), t || (e += ' (stub)'), e }, u.people.toString = function () { return u.toString(1) + '.people (stub)' }, o = 'init capture register register_once unregister identify alias reset group set_config get_distinct_id people.set'.split(' '), n = 0; n < o.length; n++) g(u, o[n]); e._i.push([i, s, a]) }, e.__SV = 1) }(document, window.posthog || []);
+    !function (t, e) { var o, n, p, r; e.__SV || (window.posthog = e, e._i = [], e.init = function (i, s, a) { function g(t, e) { var o = e.split('.'); 2 == o.length && (t = t[o[0]], e = o[1]), t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))) } } (p = t.createElement('script')).type = 'text/javascript', p.crossOrigin = 'anonymous', p.async = !0, p.src = s.api_host.replace('.i.posthog.com', '-assets.i.posthog.com') + '/static/array.js', p.onerror = function(){health('sdk_script_error');}, p.onload = function(){health('sdk_asset_loaded');}, (r = t.getElementsByTagName('script')[0]).parentNode.insertBefore(p, r); var u = e; for (void 0 !== a ? u = e[a] = [] : a = 'posthog', u.people = u.people || [], u.toString = function (t) { var e = 'posthog'; return 'posthog' !== a && (e += '.' + a), t || (e += ' (stub)'), e }, u.people.toString = function () { return u.toString(1) + '.people (stub)' }, o = 'init capture register register_once unregister identify alias reset group set_config get_distinct_id people.set'.split(' '), n = 0; n < o.length; n++) g(u, o[n]); e._i.push([i, s, a]) }, e.__SV = 1) }(document, window.posthog || []);
     window.posthog.init(PH, { api_host: PHHOST, person_profiles: 'identified_only',
       disable_session_recording: measurement().environment!=='production', disable_surveys: true,
       capture_pageview: 'history_change', capture_pageleave: true, autocapture: true,
@@ -170,15 +186,19 @@
         maskAttributeFn:function(name,value){return /^(value|data-.*|placeholder|title|aria-label)$/i.test(name)?'[masked]':value;},
         maskCapturedNetworkRequestFn:function(request){if(request.name){try{var u=new URL(request.name,location.origin);request.name=u.origin+u.pathname;}catch(e){return null;}}delete request.requestBody;delete request.responseBody;delete request.requestHeaders;delete request.responseHeaders;return request;}},
       before_send:window.hfMeasurementEvent,
-      loaded:function(ph){var old=ph.get_distinct_id&&ph.get_distinct_id();if(window.hfIdentify._known&&old&&/^u_\d+$/.test(old)&&old!==window.hfIdentify._id)ph.reset();ph.register(Object.assign({},base,measurement()));ready=true;q.forEach(function(x){try{run(x);}catch(e){}});q=[];try{sessionStorage.removeItem(CARRY);}catch(e){}} });
+      on_request_error:function(response){health('sdk_request_error',response&&response.statusCode);},
+      loaded:function(ph){var old=ph.get_distinct_id&&ph.get_distinct_id();if(window.hfIdentify._known&&old&&/^u_\d+$/.test(old)&&old!==window.hfIdentify._id)ph.reset();ph.register(Object.assign({},base,measurement()));ready=true;clearTimeout(healthTimer);health('sdk_ready');q.forEach(function(x){try{run(x);}catch(e){health('local_capture_error');}});q=[];try{sessionStorage.removeItem(CARRY);}catch(e){}} });
     // Microsoft Clarity (pages that do not have it inline yet; the app page still loads it inline)
     if (!window.clarity) { (function (c, l, a, r, i, t, y) { c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments) }; t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i; y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y); })(window, document, 'clarity', 'script', CL); }
   }
   // Load the tools after the first interaction, or when the browser is idle some seconds after load (SEO layer 2: keeps them off the first view).
   var started = false, EV = ['pointerdown', 'keydown', 'touchstart', 'scroll', 'mousemove'];
-  function start() { if (started) return; started = true; EV.forEach(function (e) { window.removeEventListener(e, start, true); }); load(); }
+  function start() { if (started) return; started = true; EV.forEach(function (e) { window.removeEventListener(e, start, true); });
+    health('bootstrap');healthTimer=setTimeout(function(){if(!ready)health('sdk_ready_timeout');},8000);
+    try { load(); } catch(e) { health('loader_error'); }
+  }
   EV.forEach(function (e) { window.addEventListener(e, start, { capture: true, passive: true, once: true }); });
-  function later() { (window.requestIdleCallback || function (f) { setTimeout(f, 1); })(start, { timeout: 1000 }); }
+  function later() { if(window.requestIdleCallback)window.requestIdleCallback(start,{timeout:1000});else setTimeout(start,1); }
   if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
 
   // One page per question: say which question was read (page_type "question" rides on every event).

@@ -181,3 +181,5 @@ test('review holds stay distinct from server failures and unavailable listings',
  try{await flush();assert.match(h.w.document.querySelector('[data-hfj-sticky]').textContent,/Explore other places/);mode='gone';h.w.hfJourney.refresh();await flush();assert.match(h.w.document.querySelector('[data-hfj-sticky]').textContent,/Find another place/);assert.equal(h.state.orders.length,0);
  }finally{h.close();}
 });
+
+test('unlocking keeps private contacts masked without pausing all later browsing in Clarity',async()=>{const h=harness();try{const clarity=[];h.w.clarity=(...args)=>clarity.push(args);h.state.freeClaimed=true;await h.w.hfJourney.refresh();await flush();const contact=h.w.document.querySelector('.hfj-contact');assert(contact);assert.equal(contact.getAttribute('data-clarity-mask'),'true');assert(contact.classList.contains('ph-no-capture'));assert([...contact.querySelectorAll('[data-hfj-target]')].every(x=>x.getAttribute('data-clarity-mask')==='true'));assert(!contact.outerHTML.includes('9999999999'));assert(!clarity.some(x=>x[0]==='pause'));}finally{h.close();}});
