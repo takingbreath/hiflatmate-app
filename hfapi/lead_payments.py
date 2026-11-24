@@ -331,7 +331,7 @@ def payment_page(title,note,action='',js=False,status=200):
     script = '<script src="/pay/lead-checkout.js" defer></script>' if js else ''
     return HTMLResponse(f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>{escape(title)} · HiFlatmate</title>{script}
+<title>{escape(title)} · HiFlatmate</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">{script}
 <style>body{{margin:0;padding:24px;min-height:80vh;display:grid;place-items:center;background:#f8f7f2;color:#20223a;font:16px/1.5 system-ui,sans-serif}}
 main{{width:min(100%,430px);border:1px solid #e6e5df;border-radius:24px;background:white;padding:24px;box-sizing:border-box}}
 strong{{color:#65385a}}h1{{line-height:1.1;margin:18px 0}}p{{overflow-wrap:anywhere}}.amount{{font-size:38px;font-weight:800;margin:16px 0 0}}.cta,.secondary{{box-sizing:border-box;display:block;text-align:center;width:100%;border:1px solid #a35970;border-radius:12px;padding:11px;background:#ffa7bc;color:#20223a;font:700 16px system-ui;text-decoration:none;cursor:pointer}}
