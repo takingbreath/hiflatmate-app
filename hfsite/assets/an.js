@@ -10,6 +10,31 @@
   // actions, URLs, contacts or error text. It does not retry blocked tracking.
   var healthSeen = {}, healthPage = '', healthTimer;
   try { healthPage = window.crypto.randomUUID().replace(/-/g, ''); } catch (e) { healthPage = (Date.now().toString(16) + Math.random().toString(16).slice(2) + '00000000000000000000000000000000').slice(0,32); }
+  // The navigation response carries an independent, per-document reference.
+  var edgePage = '';
+  try {
+    var nav = performance.getEntriesByType('navigation')[0];
+    var metric = nav.serverTiming.find(function (row) { return row.name === 'hfpage'; });
+    if (/^[0-9a-f-]{36}$/.test(metric.description)) edgePage = metric.description;
+  } catch (e) {}
+  function coverageAllowed() {
+    return navigator.doNotTrack !== '1' && navigator.globalPrivacyControl !== true &&
+      !(window.posthog && typeof window.posthog.has_opted_out_capturing === 'function' && window.posthog.has_opted_out_capturing());
+  }
+  // Corroborate key product requests against the document's received events.
+  if (edgePage && window.fetch) {
+    var nativeFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      try {
+        if (typeof input === 'string' && /^\/api\/(view|free\/claim|auth\/otp\/start|contact\/attempt|pay\/order|concierge\/brief)$/.test(input) && coverageAllowed()) {
+          init = Object.assign({}, init);
+          init.headers = new Headers(init.headers);
+          init.headers.set('X-HF-Page', edgePage);
+        }
+      } catch (e) {}
+      return nativeFetch(input, init);
+    };
+  }
   function health(stage, status) {
     try {
       if (healthSeen[stage] || !/^(www\.)?hiflatmate\.com$/.test(location.hostname) || navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
@@ -125,7 +150,7 @@
   var CARRY = 'hf_carry';
   function carry() { try { sessionStorage.setItem(CARRY, JSON.stringify(q.filter(function (x) { return x[0] === 'capture'; }))); } catch (e) {} }
   function send(x) { if (ready) { try { run(x); } catch (e) { health('local_capture_error'); } } else { q.push(x); if (x[0] === 'capture') carry(); } }
-  try { (JSON.parse(sessionStorage.getItem(CARRY) || '[]') || []).forEach(function (x) { if(!x[2].measurement_version)x[2].measurement_version='legacy-unversioned';try { window.gtag('event', x[1], x[2]); } catch (e) {} q.push(x); }); } catch (e) {}
+  try { (JSON.parse(sessionStorage.getItem(CARRY) || '[]') || []).forEach(function (x) { if(!x[2].measurement_version)x[2].measurement_version='legacy-unversioned';try { var gaProps=Object.assign({},x[2]);delete gaProps.hf_document_id;window.gtag('event', x[1], gaProps); } catch (e) {} q.push(x); }); } catch (e) {}
   window.hfTrack = function (name, params) {
     var p = {}, k; params = params || {};
     for (k in base) p[k] = base[k];
@@ -134,7 +159,8 @@
     if(name==='purchase'&&p.transaction_id&&!p.items)p.items=[{item_id:p.plan||p.item_id||'access',item_name:p.plan||'HiFlatmate access',price:p.value,quantity:1}];
     try { window.gtag('event', name, p); } catch (e) {}
     adEvent(name, p);
-    send(['capture', name, p]);
+    var phProps = edgePage && coverageAllowed() ? Object.assign({}, p, {hf_document_id:edgePage}) : p;
+    send(['capture', name, phProps]);
   };
   window.hfTrack('hf_page_view');
   if(base.landing_experiment&&new URL(location.href).searchParams.get('utm_campaign')==='p6-city-flexible-72h')window.hfTrack('landing_experiment_viewed',{entry_path:location.pathname}); // versioned entry event; keep existing SDK pageviews for historical dashboards
@@ -199,7 +225,8 @@
   }
   EV.forEach(function (e) { window.addEventListener(e, start, { capture: true, passive: true, once: true }); });
   function later() { if(window.requestIdleCallback)window.requestIdleCallback(start,{timeout:1000});else setTimeout(start,1); }
-  if (document.readyState === 'complete') later(); else window.addEventListener('load', later);
+  // Start at DOM readiness so a slow photo cannot hold up the first visit.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later, {once:true}); else later();
 
   // One page per question: say which question was read (page_type "question" rides on every event).
   if (base.page_type === 'question') { var qm = location.pathname.match(/^\/bangalore\/questions\/([^/]+)\//); if (qm) window.hfTrack('question_view', { question: qm[1] }); }

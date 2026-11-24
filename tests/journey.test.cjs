@@ -183,3 +183,20 @@ test('review holds stay distinct from server failures and unavailable listings',
 });
 
 test('unlocking keeps private contacts masked without pausing all later browsing in Clarity',async()=>{const h=harness();try{const clarity=[];h.w.clarity=(...args)=>clarity.push(args);h.state.freeClaimed=true;await h.w.hfJourney.refresh();await flush();const contact=h.w.document.querySelector('.hfj-contact');assert(contact);assert.equal(contact.getAttribute('data-clarity-mask'),'true');assert(contact.classList.contains('ph-no-capture'));assert([...contact.querySelectorAll('[data-hfj-target]')].every(x=>x.getAttribute('data-clarity-mask')==='true'));assert(!contact.outerHTML.includes('9999999999'));assert(!clarity.some(x=>x[0]==='pause'));}finally{h.close();}});
+
+test('paid checkout emits an ordered browser journey with a matching purchase receipt',async()=>{
+ const h=harness();
+ try {
+  h.state.founder=true;
+  await h.show();
+  h.w.document.querySelector('[data-hfj-plan=month]').click();
+  await flush();
+  assert.equal(h.state.events.some(e=>e.n==='purchase'),false);
+  await h.state.checkout.handler({razorpay_order_id:'fixture-order'});
+  await flush();
+  const stages=['plan_selected','unlock_click','checkout_terms_presented','begin_checkout','purchase'];
+  assert.deepEqual(h.state.events.map(e=>e.n).filter(n=>stages.includes(n)),stages);
+  assert.equal(h.state.events.find(e=>e.n==='purchase').p.transaction_id,h.state.checkout.order_id);
+  assert.equal(h.heading(),'You’re in!');
+ } finally { h.close(); }
+});
