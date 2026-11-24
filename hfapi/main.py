@@ -317,6 +317,10 @@ async def otp_verify(req: Request):
     resp = JSONResponse({'ok': True, 'new_user': not bool(u or link_user), 'uid': uid}); start_session(resp, uid); return resp
 
 # ---------- Google login ----------
+def google_redirect(destination):
+    return RedirectResponse(destination, status_code=303,
+                            headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'})
+
 @app.get('/api/auth/google/start')
 def google_start(req: Request, next: str = '/app/', link: bool = False):
     if not E('GOOGLE_CLIENT_ID'): return RedirectResponse('/login/?error=google_not_ready')
@@ -324,7 +328,7 @@ def google_start(req: Request, next: str = '/app/', link: bool = False):
     state = secrets.token_urlsafe(24)
     nxt = next if next.startswith('/') and not next.startswith('//') and '\\' not in next and '|' not in next and not any(ord(c)<32 for c in next) else '/app/'
     url = 'https://accounts.google.com/o/oauth2/v2/auth?' + urllib.parse.urlencode({'client_id': E('GOOGLE_CLIENT_ID'), 'redirect_uri': f'{SITE}/api/auth/google/callback', 'response_type': 'code', 'scope': 'openid email profile', 'state': state, 'prompt': 'select_account'})
-    resp = RedirectResponse(url); resp.set_cookie('hf_g', f'{state}|{nxt}|{link_uid}', max_age=600, httponly=True, secure=True, samesite='lax', path='/api/auth/google'); return resp
+    resp = google_redirect(url); resp.set_cookie('hf_g', f'{state}|{nxt}|{link_uid}', max_age=600, httponly=True, secure=True, samesite='lax', path='/api/auth/google'); return resp
 
 @app.get('/api/auth/google/callback')
 async def google_cb(req: Request, code: str = '', state: str = ''):
@@ -335,10 +339,15 @@ async def google_cb(req: Request, code: str = '', state: str = ''):
     def failed(reason):
         params={'error':reason,'next':nxt}
         if link_uid: params['verify']='1'
-        return RedirectResponse('/login/?'+urllib.parse.urlencode(params))
+        return google_redirect('/login/?'+urllib.parse.urlencode(params))
     current = user(req)
     if link_uid and (not current or current['id'] != link_uid): return failed('link_session')
-    if not code or not st or not hmac.compare_digest(st, state): return failed('google')
+    if not code or not st or not hmac.compare_digest(st, state):
+        # Changing browser view can revisit Google's return after hf_g was
+        # cleared. Honor the existing session without exchanging the code.
+        if current and code and state and not st:
+            return google_redirect('/app/')
+        return failed('google')
     async with httpx.AsyncClient(timeout=10) as h:
         t = await h.post('https://oauth2.googleapis.com/token', data={'code': code, 'client_id': E('GOOGLE_CLIENT_ID'), 'client_secret': E('GOOGLE_CLIENT_SECRET'), 'redirect_uri': f'{SITE}/api/auth/google/callback', 'grant_type': 'authorization_code'})
         if t.status_code != 200: return failed('google')
@@ -366,7 +375,7 @@ async def google_cb(req: Request, code: str = '', state: str = ''):
     ph('user_logged_in', uid, {'method': 'google', 'new_user': not bool(u or link_uid)}, set_={'last_login_method': 'google'})
     dest = nxt if nxt.startswith('/') and not nxt.startswith('//') and '\\' not in nxt and not any(ord(c)<32 for c in nxt) else '/app/'
     dest += ('&' if '?' in dest else '?') + 'login=google' + ('' if u or link_uid else '&new=1')
-    resp = RedirectResponse(dest); start_session(resp, uid); resp.delete_cookie('hf_g', path='/api/auth/google'); return resp
+    resp = google_redirect(dest); start_session(resp, uid); resp.delete_cookie('hf_g', path='/api/auth/google'); return resp
 
 @app.post('/api/logout')
 def logout(req: Request):

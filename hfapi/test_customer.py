@@ -3,6 +3,7 @@ import concurrent.futures, hashlib, hmac, json, os, tempfile, time, unittest
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 from fastapi.testclient import TestClient
 
 _fixture = tempfile.TemporaryDirectory()
@@ -133,6 +134,42 @@ class JourneyTests(unittest.TestCase):
         Provider.calls=[];self.client.cookies.set('hf_s','missing')
         bad=self.client.get('/api/auth/google/callback?code=fixture&state=state',follow_redirects=False)
         self.assertIn('link_session',bad.headers['location']);self.assertFalse(Provider.calls)
+    def test_google_callback_replay_after_switching_browser_view_keeps_session(self):
+        mobile = {'User-Agent': 'Mozilla/5.0 (Linux; Android 10) Chrome/157 Mobile Safari/537.36',
+                  'Sec-CH-UA-Mobile': '?1'}
+        desktop = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) Chrome/157 Safari/537.36',
+                   'Sec-CH-UA-Mobile': '?0'}
+        target = '/app/?area=Whitefield&open=a'
+        start = self.client.get('/api/auth/google/start', params={'next':target},
+                                headers=mobile, follow_redirects=False)
+        state = parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+        callback = '/api/auth/google/callback'
+        signed_in = self.client.get(callback, params={'code':'first-code','state':state},
+                                    headers=desktop, follow_redirects=False)
+        self.assertEqual(signed_in.headers['location'],target+'&login=google&new=1')
+        self.assertEqual(signed_in.headers['cache-control'],'no-store')
+        account = self.client.get('/api/me',headers=desktop).json()['user']['id']
+        original_session = self.client.cookies.get('hf_s')
+        self.assertIsNotNone(original_session)
+        self.assertIsNone(self.client.cookies.get('hf_g'))
+
+        Provider.calls.clear()
+        replay = self.client.get(callback, params={'code':'second-code','state':state},
+                                headers=mobile, follow_redirects=False)
+        self.assertEqual((replay.status_code,replay.headers['location']),(303,'/app/'))
+        self.assertEqual(replay.headers['referrer-policy'],'no-referrer')
+        self.assertEqual(self.client.get('/api/me',headers=mobile).json()['user']['id'],account)
+        self.assertEqual(self.client.cookies.get('hf_s'),original_session)
+        self.assertFalse(Provider.calls)
+        self.assertEqual(self.events.count('user_logged_in'),1)
+
+        anonymous = TestClient(api.app,base_url='https://testserver')
+        denied = anonymous.get(callback,params={'code':'second-code','state':state},
+                               headers=mobile,follow_redirects=False)
+        self.assertTrue(denied.headers['location'].startswith('/login/?error=google'))
+        self.assertIsNone(anonymous.get('/api/me').json()['user'])
+        self.assertFalse(Provider.calls)
+
     def test_google_link_preserves_both_accounts_and_safe_redirect(self):
         self.user();self.sql('UPDATE users SET google_sub=NULL,google_verified=0 WHERE id=1');self.user(2)
         self.sql('UPDATE users SET phone=NULL,phone_verified=0 WHERE id=2');self.access(2)
