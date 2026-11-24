@@ -7,6 +7,7 @@ from customer import init as customer_init, merge_users, claim_free, feedback
 import retention
 import founders
 import analytics_identity
+import lead_payments
 from fastapi import FastAPI, Request, Response, HTTPException
 from fastapi.responses import JSONResponse, RedirectResponse
 
@@ -62,6 +63,7 @@ with closing(db()) as c:
     c.commit()
     customer_init(c)
     retention.init(c)
+    c.executescript(lead_payments.SCHEMA)
 
 def src_of(req: Request):
     """The hf_src cookie as compact JSON text, or None. Only known keys, short values."""
@@ -609,14 +611,23 @@ def complete_payment(oid,pid,via,req=None):
         c.commit()
         row=c.execute('SELECT * FROM payments WHERE order_id=?',(oid,)).fetchone()
     if first:
-        props={'order_id':oid,'plan':row['plan'],'item_id':row['listing_id'],'value':row['amount']/100,'currency':'INR','via':via,'acquisition_cohort':row['acquisition_cohort'],**src_props(row['src'])}
-        ph('payment_captured',row['user_id'],props,set_={'paid':True,'plan':row['plan'],**({'acquisition_cohort':row['acquisition_cohort'],'founder_member':True} if row['acquisition_cohort'] else {})})
-        if acquired: ph('customer_acquired',row['user_id'],props)
-        capi_purchase(row['user_id'],row,req)
-        if row['plan'] in CONCIERGE:
-            with closing(db()) as c: cu=c.execute('SELECT * FROM users WHERE id=?',(row['user_id'],)).fetchone()
-            if cu: concierge_notify(dict(cu),row)
-        import threading; threading.Thread(target=send_receipts,daemon=True).start()
+        notify_paid_order(row,via,acquired,req)
+
+
+def notify_paid_order(row,via,acquired,req=None):
+    oid=row['order_id']
+    props={'order_id':oid,'plan':row['plan'],'item_id':row['listing_id'],'value':row['amount']/100,'currency':'INR','via':via,'acquisition_cohort':row['acquisition_cohort'],**src_props(row['src'])}
+    ph('payment_captured',row['user_id'],props,set_={'paid':True,'plan':row['plan'],**({'acquisition_cohort':row['acquisition_cohort'],'founder_member':True} if row['acquisition_cohort'] else {})})
+    if acquired: ph('customer_acquired',row['user_id'],props)
+    if via!='lead_link': capi_purchase(row['user_id'],row,req)
+    if row['plan'] in CONCIERGE:
+        with closing(db()) as c: cu=c.execute('SELECT * FROM users WHERE id=?',(row['user_id'],)).fetchone()
+        if cu: concierge_notify(dict(cu),row)
+    import threading; threading.Thread(target=send_receipts,daemon=True).start()
+
+
+lead_checkout = lead_payments.LeadPayments(db,E,SITE,user,grant,notify_paid_order,retention.POLICY,retention.GUARANTEE)
+lead_payments.register(app,lead_checkout,limit,ip)
 
 
 def payment_summary(oid,uid):
@@ -670,6 +681,7 @@ async def pay_webhook(req:Request):
         p=ev.get('payload',{}).get('payment',{}).get('entity',{})
         with closing(db()) as c: row=c.execute('SELECT * FROM payments WHERE order_id=?',(p.get('order_id'),)).fetchone()
         if row and p.get('status')=='captured' and p.get('amount')==row['amount'] and p.get('currency')=='INR': complete_payment(row['order_id'],p['id'],'webhook')
+        elif not row: lead_checkout.webhook(p)
     return {'ok':True}
 
 # ---------- email (SES) and alerts ----------

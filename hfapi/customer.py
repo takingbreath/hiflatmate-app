@@ -37,7 +37,7 @@ def merge_users(c, keep, other):
         c.execute(f'DELETE FROM {table} WHERE user_id=?', (other,))
     c.execute('INSERT OR IGNORE INTO contact_outcomes SELECT ?,listing_id,outcome,attempt_id,updated_at FROM contact_outcomes WHERE user_id=?', (keep, other))
     c.execute('DELETE FROM contact_outcomes WHERE user_id=?', (other,))
-    for table in ('sessions', 'payments', 'entitlements', 'alerts', 'reports', 'concierge', 'survey', 'rescue_mail', 'followup_mail', 'free_unlocks', 'contact_attempts', 'retention_offers'):
+    for table in ('sessions', 'payments', 'entitlements', 'alerts', 'reports', 'concierge', 'survey', 'rescue_mail', 'followup_mail', 'free_unlocks', 'contact_attempts', 'retention_offers', 'lead_payment_links'):
         c.execute(f'UPDATE {table} SET user_id=? WHERE user_id=?', (keep, other))
     import retention
     retention.merge_identities(c,keep,other)

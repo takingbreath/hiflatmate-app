@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 from fastapi.testclient import TestClient
+import httpx
 
 _fixture = tempfile.TemporaryDirectory()
 os.environ['HF_BASE'] = _fixture.name
@@ -177,6 +178,95 @@ class JourneyTests(unittest.TestCase):
         result=self.client.get('/api/auth/google/callback?code=fixture&state=state',follow_redirects=False)
         self.assertTrue(result.headers['location'].startswith('/app/'))
         self.assertNotIn('new=1',result.headers['location']);self.assertEqual(self.sql('SELECT user_id FROM entitlements')[0]['user_id'],1)
+    def issue_lead_quote(self, uid=None, plan='month', phone='916000000002'):
+        link_id, created = 'c' * 32, int(time.time())
+        expires = created + 48 * 3600
+        self.sql('INSERT INTO lead_payment_links(id,lead_id,phone,user_id,plan,amount,created_at,expires_at)'
+                 ' VALUES(?,?,?,?,?,?,?,?)',
+                 (link_id, 'dddddddd-dddd-dddd-dddd-dddddddddddd', phone, uid, plan, 23950, created, expires))
+        return {'id': link_id, 'created_at': created, 'expires_at': expires}, api.lead_checkout.path(link_id)
+
+    def captured(self, order_id='order_fixture', amount=23950):
+        payment={'id':'pay_fixture','order_id':order_id,'amount':amount,'currency':'INR','status':'captured'}
+        payload=json.dumps({'event':'payment.captured','payload':{'payment':{'entity':payment}}}).encode()
+        signature=hmac.new(b'fixture',payload,hashlib.sha256).hexdigest()
+        result=self.client.post('/api/pay/webhook',content=payload,headers={'X-Razorpay-Signature':signature})
+        self.assertEqual(result.status_code,200)
+        return payment
+
+    def test_guest_link_price_expiry_capture_and_verified_phone_claim(self):
+        quote,path=self.issue_lead_quote()
+        headers={'Origin':api.SITE}
+        self.assertEqual(quote['expires_at']-quote['created_at'],48*3600)
+        view=self.client.get(path)
+        self.assertIn('₹239.50',view.text)
+        self.assertNotIn('6000000002',view.text)
+        self.assertEqual(view.headers['cache-control'],'no-store')
+        self.assertEqual(self.client.post(path+'start').status_code,403)
+        self.assertEqual(self.client.get(path.replace('c','d',1)).status_code,404)
+        self.assertFalse(self.sql('SELECT order_id FROM lead_payment_links WHERE order_id IS NOT NULL'))
+
+        class CheckoutProvider(Provider):
+            async def post(self,url,**kw):
+                self.calls.append((url,kw['json']))
+                return httpx.Response(200,request=httpx.Request('POST',url),
+                    json={'id':'order_fixture','amount':23950,'currency':'INR'})
+            async def get(self,url,**kw):
+                return httpx.Response(200,request=httpx.Request('GET',url),json=self.payment)
+        with patch.object(api.httpx,'AsyncClient',CheckoutProvider), patch.dict(api.ENV,{'RAZORPAY_KEY_ID':'fixture'}):
+            start=self.client.post(path+'start',headers=headers,json={'amount':100}).json()
+            self.assertEqual(start['amount'],23950)
+            self.assertEqual(start['order_id'],'order_fixture')
+            self.assertEqual(len([x for x in Provider.calls if isinstance(x,tuple)]),1)
+            self.assertEqual(self.client.post(path+'verify',headers=headers,json={
+                'razorpay_order_id':'order_fixture','razorpay_payment_id':'pay_fixture','razorpay_signature':'bad'}).status_code,400)
+
+            self.captured(amount=100)
+            self.assertFalse(self.sql('SELECT paid_at FROM lead_payment_links WHERE paid_at IS NOT NULL'))
+            CheckoutProvider.payment=self.captured()
+            self.captured()
+            self.assertEqual(self.client.post(path+'status',headers=headers).json()['status'],'paid')
+            self.assertFalse(self.sql('SELECT * FROM payments'))
+            login=self.client.get(path+'sign-in',follow_redirects=False)
+            self.assertEqual(parse_qs(urlsplit(login.headers['location']).query)['next'],['/pay/return/'])
+            self.assertEqual(self.client.get('/pay/return/',follow_redirects=False).headers['location'],path)
+
+            self.user(3)
+            self.assertEqual(self.client.post(path+'claim',headers=headers).status_code,403)
+            self.user(2)
+            self.sql('UPDATE users SET phone_verified=0 WHERE id=2')
+            login=self.client.get(path+'sign-in',follow_redirects=False)
+            self.assertIn('verify=1',login.headers['location'])
+            self.assertEqual(self.client.post(path+'claim',headers=headers).status_code,403)
+            self.sql('UPDATE users SET phone_verified=1 WHERE id=2')
+            self.sql('UPDATE lead_payment_links SET expires_at=?',(int(time.time())-1,))
+            self.assertEqual(self.client.post(path+'claim',headers=headers).json()['next'],'/app/?acct=1')
+            self.assertEqual(self.client.post(path+'claim',headers=headers).status_code,200)
+        self.assertEqual(self.sql('SELECT user_id,amount,status FROM payments'),[{'user_id':2,'amount':23950,'status':'paid'}])
+        self.assertEqual(len(self.sql('SELECT * FROM entitlements')),1)
+        self.assertEqual(self.events.count('payment_captured'),1)
+
+    def test_existing_concierge_account_gets_paid_access_from_webhook_without_sign_in(self):
+        self.user(2)
+        self.client.cookies.clear()
+        quote,path=self.issue_lead_quote(uid=2,plan='concierge')
+        self.assertIn('Money-back guarantee',self.client.get(path).text)
+        self.sql("UPDATE lead_payment_links SET order_id='order_fixture'")
+        self.captured()
+        self.captured()
+        self.assertEqual(self.sql('SELECT user_id FROM concierge'),[{'user_id':2}])
+        self.assertEqual(self.client.post(path+'status',headers={'Origin':api.SITE}).json()['status'],'claimed')
+        self.assertIn('Sign in to your account',self.client.get(path).text)
+        self.client.cookies.set('hf_s','session-2')
+        self.assertIn('Complete your Concierge brief',self.client.get(path).text)
+
+    def test_expired_unused_link_does_not_create_a_razorpay_order(self):
+        quote,path=self.issue_lead_quote()
+        self.sql('UPDATE lead_payment_links SET expires_at=?',(int(time.time())-1,))
+        self.assertEqual(self.client.get(path).status_code,410)
+        self.assertEqual(self.client.post(path+'start',headers={'Origin':api.SITE}).status_code,409)
+        self.assertFalse(Provider.calls)
+
     def test_feedback_entitlement_one_vote_and_two_distinct_reports(self):
         self.user();body={'listing_id':'a','outcome':'already_taken'}
         self.assertEqual(self.client.post('/api/contact/feedback',json=body).status_code,403)
