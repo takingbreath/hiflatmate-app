@@ -226,7 +226,12 @@ details[open] summary .i{transform:rotate(90deg)}
 .sentinel{display:flex;justify-content:center;padding:28px 0}
 .rrow{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .age{font-size:12px;color:var(--muted);white-space:nowrap}
-.prompt{max-width:560px;padding-right:4px}
+.prompt{position:relative;max-width:560px;padding-right:4px}
+.area-suggestions{position:absolute;top:calc(100% + 8px);inset-inline:0;z-index:24;max-height:min(260px,38dvh);overflow-y:auto;overscroll-behavior:contain;margin:0;padding:4px;list-style:none;border:1px solid var(--line);border-radius:14px;background:var(--white);color:var(--ink);box-shadow:0 8px 24px #20223a26}
+.area-suggestions[hidden]{display:none}
+.area-suggestions [role="option"]{display:flex;align-items:center;gap:9px;min-height:44px;padding:8px 10px;border-radius:9px;cursor:pointer;font-size:14px;font-weight:600}
+.area-suggestions [role="option"]:hover,.area-suggestions [aria-selected="true"]{background:#f1ebff}
+.area-suggestions .i{flex:none;width:16px;height:16px;color:#57516d}
 .prompt .go{height:34px;border:0;background:var(--blush);color:var(--navy);font-weight:800;padding:0 14px;cursor:pointer}
 .acct{width:42px;height:42px;border:2px solid var(--lav);background:transparent;color:var(--white);display:grid;place-items:center;flex:none}
 .extra{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--muted);margin-top:2px}
@@ -694,6 +699,101 @@ function seeker(r){
 }
 
 const app=document.getElementById('app'),frame=document.getElementById('frame'),sheet=document.getElementById('sheet'),scrim=document.getElementById('scrim');
+function bindAreaSuggestions(){
+  const form=document.getElementById('promptf'), input=form.querySelector('input');
+  const options=document.createElement('ul');
+  options.id='prompt-areas'; options.className='area-suggestions'; options.hidden=true;
+  options.setAttribute('role','listbox'); options.setAttribute('aria-label','Bangalore areas');
+  input.setAttribute('role','combobox'); input.setAttribute('aria-autocomplete','list');
+  input.setAttribute('aria-controls',options.id); input.setAttribute('aria-expanded','false');
+  form.append(options);
+
+  const normalize=name=>name.toLowerCase().replace(/[^a-z0-9]/g,'');
+  const areas=new Map();
+  // Keep inventory names first, then add known Bangalore areas without listings.
+  for(const name of [...DATA.filter(r=>OFFER.has(r.kind)).map(r=>r.loc),...Object.keys(AREA_POINTS)]){
+    if(typeof name!=='string') continue;
+    const key=normalize(name);
+    if(key && !areas.has(key)) areas.set(key,name);
+  }
+  const commonWords=new Set(['in','on','at','or','of','to','by','an','no','for','and','near','with','room','rooms','flat','flats','under','over','above','rent','bhk','pg','rk']);
+  const areaWords=/[A-Za-z0-9][A-Za-z0-9'’-]*(?:[ \t]+[A-Za-z0-9][A-Za-z0-9'’-]*)*$/;
+  let match=null, active=-1;
+
+  function close(){
+    match=null; active=-1; options.hidden=true; options.replaceChildren();
+    input.setAttribute('aria-expanded','false'); input.removeAttribute('aria-activedescendant');
+  }
+
+  function suggestions(){
+    close();
+    const caret=input.selectionStart;
+    if(caret!==input.selectionEnd) return;
+    const left=input.value.slice(0,caret);
+    const segment=left.match(areaWords)?.[0];
+    if(!segment) return;
+    const words=[...segment.matchAll(/[A-Za-z0-9][A-Za-z0-9'’-]*/g)];
+    const tail=input.value.slice(caret);
+    const end=caret+(tail.match(/^[A-Za-z0-9'’-]*/)?.[0].length||0);
+    for(let i=Math.max(0,words.length-5);i<words.length;i++){
+      const key=normalize(words.slice(i).map(word=>word[0]).join(' '));
+      if(key.length<2||/^\d/.test(key)||commonWords.has(key)) continue;
+      const names=[];
+      for(const [prefix,name] of areas){
+        if(prefix.startsWith(key)){
+          names.push(name);
+          if(names.length===6) break;
+        }
+      }
+      if(!names.length) continue;
+      if(names.length===1 && normalize(names[0])===key && end===caret) return;
+      match={start:caret-segment.length+words[i].index,end,names};
+      names.forEach((name,index)=>{
+        const option=document.createElement('li');
+        option.setAttribute('role','option'); option.setAttribute('aria-selected','false');
+        option.id='prompt-area-'+index; option.dataset.index=index;
+        option.innerHTML=ic('map-pin','s'); option.append(document.createTextNode(name)); options.append(option);
+      });
+      options.hidden=false; input.setAttribute('aria-expanded','true');
+      return;
+    }
+  }
+
+  function select(index){
+    const {start,end,names}=match;
+    const suffix=input.value.slice(end);
+    const separator=/^[\s,.;!?)]/.test(suffix)?'':' ';
+    input.setRangeText(names[index]+separator,start,end,'end');
+    input.focus(); close();
+  }
+
+  input.addEventListener('input',e=>{ if(!e.isComposing) suggestions(); });
+  input.addEventListener('compositionstart',close);
+  input.addEventListener('compositionend',suggestions);
+  input.addEventListener('blur',close);
+  input.addEventListener('click',suggestions);
+  form.addEventListener('submit',close);
+  options.addEventListener('mousedown',e=>{ if(e.target.closest('[role="option"]')) e.preventDefault(); });
+  options.addEventListener('click',e=>{ const option=e.target.closest('[role="option"]'); if(option&&match) select(Number(option.dataset.index)); });
+  input.addEventListener('keydown',e=>{
+    if(e.isComposing||!match) return;
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      e.preventDefault();
+      const length=match.names.length;
+      active=e.key==='ArrowDown'?(active+1)%length:(active<=0?length-1:active-1);
+      [...options.children].forEach((option,index)=>option.setAttribute('aria-selected',String(index===active)));
+      const option=options.children[active];
+      input.setAttribute('aria-activedescendant',option.id);
+      option.scrollIntoView?.({block:'nearest'});
+    } else if(e.key==='Enter' && active>=0){
+      e.preventDefault(); select(active);
+    } else if(e.key==='Escape'){
+      e.preventDefault(); e.stopPropagation(); close();
+    } else if(['Tab','ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+      close();
+    }
+  });
+}
 function shell(){
   app.innerHTML=`<header class="hdr gut"><div class="wrap"><a class="logo" href="/app/" data-act="top" aria-label="HiFlatmate: clear optional filters"><span class="hi">hi</span>flatmate</a>
       <button class="city" data-act="panel" data-v="city" id="r-city"></button>
@@ -701,6 +801,7 @@ function shell(){
       <div class="hright"><span id="r-save"></span><button class="acct" data-act="acct" id="r-acct" aria-label="Your account"></button></div></div></header>
     <div class="qbar"><div class="wrap gut" id="r-q"></div><div class="wrap gut" id="r-active"></div><div class="panel" id="r-panel" hidden></div></div>
     <main class="gut"><div class="wrap"><div id="r-reset"></div><div id="r-ai"></div><div class="rhead" id="r-head"></div><div id="r-pref"></div><section id="r-results" aria-live="polite"></section><div id="r-more"></div><div style="height:80px"></div></div></main>`;
+  bindAreaSuggestions();
   update();
 }
 function pills(){

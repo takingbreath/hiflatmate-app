@@ -46,3 +46,46 @@ test('removable filter chips update the URL; reload cannot restore a removed bud
 test('a remembered search preference is optional and an explicit URL wins',async()=>{const h=harness('/app/',{storage:{'hf:room-preference':'Female'}});try{await tick();assert.equal(h.w.document.querySelector('.preference [data-v="Female"]').getAttribute('aria-pressed'),'true');click(h.w,'.preference [data-v="any"]');assert.equal(h.w.localStorage.getItem('hf:room-preference'),'any');}finally{h.close();}const direct=harness('/app/?for=Male',{storage:{'hf:room-preference':'Female'}});try{await tick();assert.equal(direct.w.document.querySelector('.preference [data-v="Male"]').getAttribute('aria-pressed'),'true');}finally{direct.close();}});
 test('a shared results URL restores parsed filters without asking AI to reinterpret them',async()=>{const h=harness('/app/?sf=1&for=Female&max=10000&must=Gym&prompt=quiet%20room&q=quiet');try{await tick();assert(!h.calls.some(p=>p==='/api/parse'));assert.equal(h.w.document.querySelector('#q').value,'quiet room');assert.equal(new URLSearchParams(h.w.location.search).get('must'),'Gym');assert.equal(new URLSearchParams(h.w.location.search).get('max'),'10000');}finally{h.close();}});
 test('alternatives appear after all exact results, with no duplicate listing IDs',async()=>{const rows=Array.from({length:50},(_,i)=>f('exact-'+i)).concat(f('higher',{rent:11000}));const h=harness('/app/?kind=room&max=10000',{rows});try{await tick();assert.equal(ids(h.w).length,48);assert.equal(h.w.document.querySelector('[data-result-group="budget"]'),null);click(h.w,'[data-act="more"]');assert.equal(ids(h.w).length,50);assert.deepEqual(ids(h.w,'budget'),['higher']);}finally{h.close();}});
+
+test('area suggestions complete the current phrase and wait for an explicit search',async()=>{
+ const h=harness('/app/?hf_test=1',{points:{'Sarjapur Road':[12.9,77.7]}});
+ try {
+  await tick();
+  const {w}=h, input=w.document.querySelector('#q');
+  input.focus();
+  input.value='room under 20k near Sarjapur Ro';
+  input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(input.getAttribute('aria-expanded'),'true');
+  const option=w.document.querySelector('#prompt-areas [role="option"]');
+  assert.equal(option.textContent,'Sarjapur Road');
+  option.click();
+  assert.equal(input.value,'room under 20k near Sarjapur Road ');
+  assert.equal(w.document.activeElement,input);
+  assert.equal(input.getAttribute('aria-expanded'),'false');
+  assert(!h.calls.includes('/api/parse'));
+  input.form.requestSubmit();
+  assert(h.calls.includes('/api/parse'));
+  await tick();
+ } finally {h.close();}
+});
+
+test('keyboard selection replaces only the area and keeps the remaining search text',async()=>{
+ const h=harness();
+ try {
+  await tick();
+  const {w}=h, input=w.document.querySelector('#q');
+  input.focus();
+  input.value='2BHK in Whitef under 30k';
+  input.setSelectionRange(14,14);
+  input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  const key=name=>input.dispatchEvent(new w.KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true}));
+  assert.equal(key('ArrowDown'),false);
+  assert.equal(input.getAttribute('aria-activedescendant'),'prompt-area-0');
+  assert.equal(key('Enter'),false);
+  assert.equal(input.value,'2BHK in Whitefield under 30k');
+  assert(!h.calls.includes('/api/parse'));
+  input.value='rooms in';
+  input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.equal(input.getAttribute('aria-expanded'),'false');
+ } finally {h.close();}
+});
