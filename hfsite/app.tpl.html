@@ -699,25 +699,73 @@ function seeker(r){
 }
 
 const app=document.getElementById('app'),frame=document.getElementById('frame'),sheet=document.getElementById('sheet'),scrim=document.getElementById('scrim');
+const placeKey=name=>name.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]/gu,'');
+const placeAliases={
+  'HSR':'HSR Layout','E City':'Electronic City','Electronics City':'Electronic City',
+  'E City Phase 1':'Electronic City Phase 1','Lal Bagh':'Lalbagh Botanical Garden',
+  'Lalbagh Botanical Gardens':'Lalbagh Botanical Garden','Lalbagh Garden':'Lalbagh Botanical Garden',
+  'ITPL':'International Tech Park Bangalore','IISc':'Indian Institute of Science',
+  'KIA':'Kempegowda International Airport','BLR Airport':'Kempegowda International Airport',
+  'Koramangla':'Koramangala','Sadashivnagar':'Sadashivanagar','Yeshwantpur':'Yeshwanthpur'
+};
+const placeWords=/[\p{L}\p{N}\p{M}][\p{L}\p{N}\p{M}'’.-]*(?:[ \t]+[\p{L}\p{N}\p{M}][\p{L}\p{N}\p{M}'’.-]*)*$/u;
+const placeWord=/[\p{L}\p{N}\p{M}][\p{L}\p{N}\p{M}'’.-]*/gu;
+const placeRemainder=/^[\p{L}\p{N}\p{M}'’.-]*/u;
+const commonPlaceWords=new Set(['in','on','at','or','of','to','by','an','no','for','and','near','with','room','rooms','flat','flats','under','over','above','rent','bhk','pg','rk','a','the']);
+let promptPlaces, promptPlaceAliases, selectedPromptPlace;
+function indexPromptPlaces(){
+  promptPlaces=new Map();
+  function add(name,point,area=false){
+    if(typeof name!=='string') return;
+    const key=placeKey(name);
+    if(!key) return;
+    const existing=promptPlaces.get(key);
+    if(existing){
+      if(!existing.point && point) existing.point={name:existing.name,lat:point[0],lng:point[1]};
+      return;
+    }
+    promptPlaces.set(key,{name,area,point:point?{name,lat:point[0],lng:point[1]}:null});
+  }
+  for(const {loc,kind,city} of DATA) if(OFFER.has(kind)&&(city||'Bangalore')==='Bangalore') add(loc,AREA_POINTS[loc],true);
+  for(const [name,point] of Object.entries(AREA_POINTS)) add(name,point);
+  for(const [name,point] of Object.entries(PLACES)) add(name,point);
+  for(const [name,lat,lng] of BANGALORE_PLACES) add(name,[lat,lng]);
+  promptPlaceAliases=new Map();
+  for(const [alias,name] of Object.entries(placeAliases)){
+    const place=promptPlaces.get(placeKey(name));
+    if(place) promptPlaceAliases.set(placeKey(alias),place);
+  }
+}
+function queryIncludesPlace(query,name){
+  const words=query.match(placeWord)||[];
+  const target=placeKey(name);
+  // Allow punctuation and spacing variants, with word boundaries on both sides.
+  for(let start=0;start<words.length;start++){
+    let prefix='';
+    for(let i=start;i<words.length;i++){
+      prefix+=placeKey(words[i]);
+      if(prefix===target) return true;
+      if(!target.startsWith(prefix)) break;
+    }
+  }
+  return false;
+}
+function promptLandmark(q){
+  const selected=selectedPromptPlace && queryIncludesPlace(q,selectedPromptPlace.name)?selectedPromptPlace:null;
+  const key=placeKey(q);
+  const place=selected||promptPlaceAliases.get(key)||promptPlaces.get(key);
+  return place&&!place.area?place.point:null;
+}
 function bindAreaSuggestions(){
+  indexPromptPlaces();
   const form=document.getElementById('promptf'), input=form.querySelector('input');
   const options=document.createElement('ul');
   options.id='prompt-areas'; options.className='area-suggestions'; options.hidden=true;
-  options.setAttribute('role','listbox'); options.setAttribute('aria-label','Bangalore areas');
+  options.setAttribute('role','listbox'); options.setAttribute('aria-label','Bangalore areas and landmarks');
   input.setAttribute('role','combobox'); input.setAttribute('aria-autocomplete','list');
   input.setAttribute('aria-controls',options.id); input.setAttribute('aria-expanded','false');
   form.append(options);
 
-  const normalize=name=>name.toLowerCase().replace(/[^a-z0-9]/g,'');
-  const areas=new Map();
-  // Keep inventory names first, then add known Bangalore areas without listings.
-  for(const name of [...DATA.filter(r=>OFFER.has(r.kind)).map(r=>r.loc),...Object.keys(AREA_POINTS)]){
-    if(typeof name!=='string') continue;
-    const key=normalize(name);
-    if(key && !areas.has(key)) areas.set(key,name);
-  }
-  const commonWords=new Set(['in','on','at','or','of','to','by','an','no','for','and','near','with','room','rooms','flat','flats','under','over','above','rent','bhk','pg','rk']);
-  const areaWords=/[A-Za-z0-9][A-Za-z0-9'’-]*(?:[ \t]+[A-Za-z0-9][A-Za-z0-9'’-]*)*$/;
   let match=null, active=-1;
 
   function close(){
@@ -730,25 +778,26 @@ function bindAreaSuggestions(){
     const caret=input.selectionStart;
     if(caret!==input.selectionEnd) return;
     const left=input.value.slice(0,caret);
-    const segment=left.match(areaWords)?.[0];
+    const segment=left.match(placeWords)?.[0];
     if(!segment) return;
-    const words=[...segment.matchAll(/[A-Za-z0-9][A-Za-z0-9'’-]*/g)];
+    const words=[...segment.matchAll(placeWord)];
     const tail=input.value.slice(caret);
-    const end=caret+(tail.match(/^[A-Za-z0-9'’-]*/)?.[0].length||0);
+    const end=caret+(tail.match(placeRemainder)?.[0].length||0);
     for(let i=Math.max(0,words.length-5);i<words.length;i++){
-      const key=normalize(words.slice(i).map(word=>word[0]).join(' '));
-      if(key.length<2||/^\d/.test(key)||commonWords.has(key)) continue;
-      const names=[];
-      for(const [prefix,name] of areas){
-        if(prefix.startsWith(key)){
-          names.push(name);
-          if(names.length===6) break;
+      const key=placeKey(words.slice(i).map(word=>word[0]).join(' '));
+      if(key.length<2||/^\d/.test(key)||commonPlaceWords.has(key)) continue;
+      const results=new Set([promptPlaceAliases.get(key),promptPlaces.get(key)].filter(Boolean));
+      for(const index of [promptPlaces,promptPlaceAliases]){
+        for(const [prefix,place] of index){
+          if(results.size===6) break;
+          if(prefix.startsWith(key)) results.add(place);
         }
       }
-      if(!names.length) continue;
-      if(names.length===1 && normalize(names[0])===key && end===caret) return;
-      match={start:caret-segment.length+words[i].index,end,names};
-      names.forEach((name,index)=>{
+      const places=[...results];
+      if(!places.length) continue;
+      if(places.length===1 && placeKey(places[0].name)===key && end===caret) return;
+      match={start:caret-segment.length+words[i].index,end,places};
+      places.forEach(({name},index)=>{
         const option=document.createElement('li');
         option.setAttribute('role','option'); option.setAttribute('aria-selected','false');
         option.id='prompt-area-'+index; option.dataset.index=index;
@@ -760,14 +809,18 @@ function bindAreaSuggestions(){
   }
 
   function select(index){
-    const {start,end,names}=match;
+    const {start,end,places}=match;
     const suffix=input.value.slice(end);
     const separator=/^[\s,.;!?)]/.test(suffix)?'':' ';
-    input.setRangeText(names[index]+separator,start,end,'end');
+    selectedPromptPlace=places[index];
+    input.setRangeText(selectedPromptPlace.name+separator,start,end,'end');
     input.focus(); close();
   }
 
-  input.addEventListener('input',e=>{ if(!e.isComposing) suggestions(); });
+  input.addEventListener('input',e=>{
+    if(selectedPromptPlace && !queryIncludesPlace(input.value,selectedPromptPlace.name)) selectedPromptPlace=null;
+    if(!e.isComposing) suggestions();
+  });
   input.addEventListener('compositionstart',close);
   input.addEventListener('compositionend',suggestions);
   input.addEventListener('blur',close);
@@ -779,7 +832,7 @@ function bindAreaSuggestions(){
     if(e.isComposing||!match) return;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
-      const length=match.names.length;
+      const length=match.places.length;
       active=e.key==='ArrowDown'?(active+1)%length:(active<=0?length-1:active-1);
       [...options.children].forEach((option,index)=>option.setAttribute('aria-selected',String(index===active)));
       const option=options.children[active];
@@ -1080,7 +1133,16 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(!sheet.hidden)
 document.addEventListener('submit',e=>{ e.preventDefault(); if(e.target.id==='promptf'){ runParse(document.getElementById('q').value); } else if(e.target.id==='nearf'){ T('search',{search_term:String(document.getElementById('nearq').value||'').slice(0,100),how:'near_box'}); setNear(document.getElementById('nearq').value); } else if(e.target.id==='alertf'){ const email=document.getElementById('alertemail').value; fetch('/api/alerts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,city:S.city,areas:[...S.areas],max:S.max||null,dep:S.dep||null,for:S.forG!=='any'?S.forG:null,by:S.by!=='any'?S.by:null,noDate:S.noDate,kinds:[...S.kinds],bhk:[...S.bhk],homes:[...S.homes],vibes:[...S.vibes],must:[...S.must],q:S.q||null,near:S.near?{...S.near,radius:S.radius}:null})}).then(async r=>{ const j=await r.json(); if(r.ok){ T('alert_created',{areas:S.areas.size,max_rent:S.max||undefined,for:S.forG!=='any'?S.forG:undefined,near:S.near?S.near.name:undefined}); toast('Alert is on. We sent a confirmation email.'); closeSheet(); loadMe(); } else { T('alert_error',{reason:String(j.detail||r.status).slice(0,80)}); toast(j.detail||'Could not turn on the alert.'); } }); } });
 async function runParse(q){ T('search',{search_term:String(q||'').slice(0,100),how:'text',page:'app'}); q=String(q||'').trim(); if(!q){ S.ai=''; S.q=''; update(); return; } S.ai=q; document.getElementById('r-ai').innerHTML=`<div class="aiq">✨ Reading “${esc(q)}”…</div>`;
   const areas=[...new Set(DATA.map(r=>r.loc).filter(Boolean))];
-  let how='ai'; try{ const r=await fetch('/api/parse',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q,areas})}); const j=await r.json(); if(!r.ok) throw 0; applyParse(j.filters||{}, j.near); }catch(e){ how='words'; S.q=q; update(); }
+  const landmark=promptLandmark(q);
+  let how='ai'; try{
+    const r=await fetch('/api/parse',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q,areas})});
+    const j=await r.json(); if(!r.ok) throw 0;
+    const filters=j.filters||{};
+    if(landmark && Array.isArray(filters.areas)){
+      filters.areas=filters.areas.filter(name=>queryIncludesPlace(q,String(name))&&!queryIncludesPlace(landmark.name,String(name)));
+    }
+    applyParse(filters,landmark||j.near);
+  }catch(e){ how='words'; S.q=q; update(); }
   T('search_results',{search_term:q.slice(0,100),how,results:RES(),near:S.near?S.near.name:undefined,areas:S.areas.size||undefined,max_rent:S.max||undefined,widened_from:S.widened||undefined}); }
 function applyParse(f,near){ Object.assign(S,{by:'any',noDate:true,max:0,dep:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),near:null,q:'',sort:'best'});
   const locs=[...new Set(DATA.map(r=>r.loc).filter(Boolean))];
@@ -1094,6 +1156,7 @@ function applyParse(f,near){ Object.assign(S,{by:'any',noDate:true,max:0,dep:0,a
   update(); }
 document.addEventListener('change',e=>{ if(e.target.id==='sort'){ S.sort=e.target.value; update(); T('filter_applied',{filter:'sort',filter_value:S.sort,results:RES()}); } });
 const PLACES=__PLACES__;
+const BANGALORE_PLACES=__BANGALORE_PLACES__;
 new MutationObserver(()=>avatars()).observe(document.body,{childList:true,subtree:true});
 new MutationObserver(()=>document.body.classList.toggle('sheet-open',!sheet.hidden)).observe(sheet,{attributes:true,attributeFilter:['hidden']});
 const searchKeys=['near','radius','dep','ai','city','tab','q','by','noDate','max','forG','sort','view','savedOnly'];

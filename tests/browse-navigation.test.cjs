@@ -2,14 +2,15 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM,VirtualConsole}=require('jsdom');
 const template=fs.readFileSync(__dirname+'/../hfsite/app.tpl.html','utf8');
+const catalog=require('../hfsite/assets/bangalore-places.json').places;
 const fixture=id=>({id,kind:'Room in shared flat',city:'Bangalore',posted:'2026-11-23T00:00',poster:id,loc:'Whitefield',photos:['fixture.jpg','fixture2.jpg'],rent:9000,tags:[],amen:[],inHome:[],extras:[],rules:[],idealFor:[],summary:'A public fixture',for:'Female'});
 const source=[...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('const DATA ='));
 const tick=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));await new Promise(r=>setTimeout(r,15));};
-function harness(path='/app/?hf_test=1',{rows=[fixture('a'),fixture('b')],points={},storage={},saved=[]}={}){
- const script=source.replace('__DATA__',JSON.stringify(rows)).replace('__ICONS__','{}').replace('__GIFS__','{}').replace('__PLACES__','{}').replace('__AREA_POINTS__',JSON.stringify(points));
+function harness(path='/app/?hf_test=1',{rows=[fixture('a'),fixture('b')],points={},places={},catalogPlaces=[],parsed={locked:true},storage={},saved=[]}={}){
+ const script=source.replace('__DATA__',JSON.stringify(rows)).replace('__ICONS__','{}').replace('__GIFS__','{}').replace('__PLACES__',JSON.stringify(places)).replace('__AREA_POINTS__',JSON.stringify(points)).replace('__BANGALORE_PLACES__',JSON.stringify(catalogPlaces));
  const dom=new JSDOM(template.replace(/<script[\s\S]*?<\/script>/g,''),{url:'https://fixture.invalid'+path,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()}),w=dom.window,calls=[];
  w.ResizeObserver=class{observe(){}};w.IntersectionObserver=class{observe(){}disconnect(){}};w.scrollTo=()=>{};
- Object.entries(storage).forEach(([k,v])=>w.localStorage.setItem(k,v));w.hfJourney={scan(){}};w.fetch=async p=>{calls.push(p);return {ok:true,json:async()=>p==='/api/me'?{user:null,closed:[],saved}:p==='/api/stats'?{}:{locked:true}};};w.eval(script);
+ Object.entries(storage).forEach(([k,v])=>w.localStorage.setItem(k,v));w.hfJourney={scan(){}};w.fetch=async p=>{calls.push(p);return {ok:true,json:async()=>p==='/api/me'?{user:null,closed:[],saved}:p==='/api/stats'?{}:p==='/api/parse'?parsed:{locked:true}};};w.eval(script);
  return {w,calls,close:()=>w.close()};
 }
 test('a listing deep link goes Back to matching app results and Forward reopens it',async()=>{
@@ -87,5 +88,66 @@ test('keyboard selection replaces only the area and keeps the remaining search t
   input.value='rooms in';
   input.dispatchEvent(new w.Event('input',{bubbles:true}));
   assert.equal(input.getAttribute('aria-expanded'),'false');
+ } finally {h.close();}
+});
+
+const typePrompt=(w,value)=>{
+ const input=w.document.querySelector('#q');
+ input.focus();
+ input.value=value;
+ input.dispatchEvent(new w.Event('input',{bubbles:true}));
+ return input;
+};
+const firstSuggestion=w=>w.document.querySelector('#prompt-areas [role="option"]');
+
+test('Bangalore shortcuts are suggested first and expand inside a prompt',async()=>{
+ const h=harness('/app/',{catalogPlaces:catalog});
+ try {
+  await tick();
+  for(const [shortcut,name] of [['HSR','HSR Layout'],['e city','Electronic City'],['E-City','Electronic City']]){
+   const input=typePrompt(h.w,'room near '+shortcut);
+   const first=firstSuggestion(h.w);
+   assert.equal(first.textContent,name);
+   first.click();
+   assert.equal(input.value,'room near '+name+' ');
+  }
+  assert(!h.calls.includes('/api/parse'));
+ } finally {h.close();}
+});
+
+test('a landmark outside inventory searches by distance and keeps the parsed budget and radius',async()=>{
+ const name='Lalbagh Botanical Garden';
+ const [,lat,lng]=catalog.find(row=>row[0]===name);
+ const rows=[f('nearby',{loc:'Basavanagudi',lat,lng}),f('outside',{loc:'Whitefield',lat:13,lng:77.75}),f('expensive',{loc:'Mavalli',lat,lng,rent:30000})];
+ const h=harness('/app/',{rows,catalogPlaces:catalog,parsed:{filters:{areas:['Mavalli'],max_rent:20000,radius_km:2},near:null}});
+ try {
+  await tick();
+  const input=typePrompt(h.w,'room near Lalbagh Bota');
+  assert.equal(firstSuggestion(h.w).textContent,name);
+  firstSuggestion(h.w).click();
+  typePrompt(h.w,input.value+'under 20k within 2 km');
+  input.form.requestSubmit();
+  await tick();
+  const params=new URLSearchParams(h.w.location.search);
+  assert.equal(params.get('near'),name);
+  assert.equal(params.get('area'),null);
+  assert.equal(params.get('radius'),'2');
+  assert.equal(params.get('max'),'20000');
+  assert.deepEqual(ids(h.w),['nearby']);
+  typePrompt(h.w,'room under 20k');
+  input.form.requestSubmit();
+  await tick();
+  assert.equal(new URLSearchParams(h.w.location.search).get('near'),null);
+ } finally {h.close();}
+});
+
+test('the full name of a map landmark works without selecting a suggestion',async()=>{
+ const h=harness('/app/',{catalogPlaces:catalog});
+ try {
+  await tick();
+  const input=typePrompt(h.w,'Agara Lake');
+  input.form.requestSubmit();
+  await tick();
+  assert.equal(new URLSearchParams(h.w.location.search).get('near'),'Agara Lake');
  } finally {h.close();}
 });
