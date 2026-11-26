@@ -644,13 +644,13 @@ const moreCount=()=>S.kinds.size+S.bhk.size+S.homes.size+S.vibes.size+S.must.siz
 const activeCount=()=>(S.by!=='any'?1:0)+(S.areas.size?1:0)+(S.max?1:0)+(S.forG!=='any'?1:0)+(S.near?1:0)+moreCount()+(S.ai||S.q?1:0);
 const tog=(set,v)=>set.has(v)?set.delete(v):set.add(v);
 
-function media(r,big){
+function media(r,big,lead){
   const g=!big&&GIFS[r.gif];
   if(r.photos.length||g){
     const sz=big?'(max-width:700px) 100vw, 560px':'(max-width:600px) 92vw, 320px';
     const slides=r.photos.map((p,i)=>{const b=p.slice(0,-4),set=`/p/${b}-360.webp 360w, /p/${b}.webp 640w, /p/${b}-1280.webp 1280w`,alt=esc((r.captions&&r.captions[i])||'Photo of the home');
       if(!big&&i>0)return `<picture data-wait><source type="image/webp" data-srcset="${set}" sizes="${sz}"><img data-src="/p/${p}" alt="${alt}" decoding="async" width="640" height="480"></picture>`;
-      return `<picture><source type="image/webp" srcset="${set}" sizes="${sz}"><img src="/p/${p}" alt="${alt}" loading="lazy" decoding="async" width="640" height="480"${!big&&i===0?` data-first="${r.id}"`:''}></picture>`;});
+      return `<picture><source type="image/webp" srcset="${set}" sizes="${sz}"><img src="/p/${p}" alt="${alt}" ${lead&&i===0?'fetchpriority="high"':'loading="lazy"'} decoding="async" width="640" height="480"${!big&&i===0?` data-first="${r.id}"`:''}></picture>`;});
     if(g){
       if(!slides.length)slides.push('<div class="nophoto"><div>No photos shared</div></div>');
       slides.splice(r.photos.length?1:0,0,`<figure class="vibe-slide"><picture ${r.photos.length?'data-wait':''}><source media="(prefers-reduced-motion: reduce)" ${r.photos.length?'data-srcset':'srcset'}="https://media.giphy.com/media/${esc(g.id)}/480w_s.jpg"><img ${r.photos.length?'data-src':'src'}="https://media.giphy.com/media/${esc(g.id)}/giphy.webp" loading="lazy" alt="Vibe check: ${esc(g.line)}" decoding="async" width="640" height="480"></picture><figcaption><b>${r.photos.length?'Vibe check':'Vibe illustration · No photos shared'} · ${esc(g.line)}</b><span>${esc(g.src)} · <a href="https://giphy.com/gifs/${esc(g.id)}" target="_blank" rel="noopener">via GIPHY</a></span></figcaption></figure>`);
@@ -682,10 +682,10 @@ function extraLine(r){ const parts=[]; const d=distTo(r); if(d!=null) parts.push
 const rentHTML=r=>r.rent?inr(r.rent)+'<small>/mo</small>':'<small style="font-size:15px">Rent not given</small>';
 const contactLabel=r=>r.kind==='Room in shared flat'?'Contact the flatmate':(r.kind==='PG / co-living'?'Contact the PG':'Contact the poster');
 const byHTML=r=>r.by?`<div class="by"><span class="ini" data-p="${r.av?esc(r.poster||''):''}">${esc(r.by[0])}</span>${esc(r.by)}</div>`:'';
-function card(r){
+function card(r,i){
   return `<article class="card" data-listing-card="${r.id}" data-id="${r.id}">
     <button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r)+' in '+place(r))}"></button>
-    <div class="media" data-act="open" data-v="${r.id}">${media(r)}${hotBadge(r)}<button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Shortlist">${ic('bookmark-simple')}</button>${sticker(r)}</div>
+    <div class="media" data-act="open" data-v="${r.id}">${media(r,false,i===0)}${hotBadge(r)}<button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Shortlist">${ic('bookmark-simple')}</button>${sticker(r)}</div>
     <div class="cb"><div class="rrow"><div class="rent">${rentHTML(r)}</div><span class="age">${ago(r.posted)}</span></div>${moneyLine(r)}<div class="ttl">${esc(title(r))} · ${esc(place(r))}</div>${socLine(r)}${metaCard(r)}${extraLine(r)}${r.quote?`<p class="quote">“${esc(r.quote)}”</p>`:''}${byHTML(r)}</div></article>`;
 }
 function row(r){
@@ -848,12 +848,14 @@ function bindAreaSuggestions(){
   });
 }
 function shell(){
+  const typed=(document.getElementById('q')||{}).value||'';
   app.innerHTML=`<header class="hdr gut"><div class="wrap"><a class="logo" href="/app/" data-act="top" aria-label="HiFlatmate: clear optional filters"><span class="hi">hi</span>flatmate</a>
       <button class="city" data-act="panel" data-v="city" id="r-city"></button>
       <form class="search prompt" id="promptf" role="search">${ic('sparkle')}<input id="q" type="search" placeholder="Try: 2BHK near Manyata under 30k" autocomplete="off" aria-label="Describe the place you want"><button class="go" type="submit">Search</button></form>
       <div class="hright"><span id="r-save"></span><button class="acct" data-act="acct" id="r-acct" aria-label="Your account"></button></div></div></header>
     <div class="qbar"><div class="wrap gut" id="r-q"></div><div class="wrap gut" id="r-active"></div><div class="panel" id="r-panel" hidden></div></div>
     <main class="gut"><div class="wrap"><div id="r-reset"></div><div id="r-ai"></div><div class="rhead" id="r-head"></div><div id="r-pref"></div><section id="r-results" aria-live="polite"></section><div id="r-more"></div><div style="height:80px"></div></div></main>`;
+  if(typed) document.getElementById('q').value=typed;
   bindAreaSuggestions();
   update();
 }
@@ -929,7 +931,11 @@ function gifBlock(r){
   const g=GIFS[r.gif]; if(!g) return '';
   return `<div class="sec"><div class="vibehead"><h4>Vibe check</h4>${sticker(r)}</div><figure class="gif"><picture><source srcset="https://media.giphy.com/media/${g.id}/480w_s.jpg" media="(prefers-reduced-motion: reduce)"><img src="https://media.giphy.com/media/${g.id}/giphy.webp" alt="${esc(g.src)} GIF" loading="lazy" decoding="async" style="--ar:${g.w}/${g.h}"></picture><figcaption><b>${esc(g.line)}</b><span>${esc(g.src)} · <a href="https://giphy.com/gifs/${g.id}" target="_blank" rel="noopener">via GIPHY</a></span></figcaption></figure></div>`;
 }
+const DETAIL_URL=window.HF_DETAIL||null; let detailP=null, detailDone=!DETAIL_URL;
+function loadDetail(){ if(detailDone) return Promise.resolve(); return detailP||(detailP=fetch(DETAIL_URL).then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(j=>{ DATA.forEach(r=>{ if(j[r.id]) Object.assign(r,j[r.id]); }); detailDone=true; }).catch(()=>{ detailP=null; })); }
 function renderDetail(){
+  if(!detailDone){ const id=S.open; if(sheet.dataset.loading!==id){ sheet.dataset.loading=id; sheet.innerHTML=`<div class="sh-head"><h2>Loading the place…</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div><div class="sh-body"><p class="note">Loading the details…</p></div>`; } loadDetail().then(()=>{ if(S.open===id&&S.sheet==='detail'){ if(detailDone){ renderDetail(); if(window.hfJourney) hfJourney.scan(); } else sheet.querySelector('.sh-body').innerHTML='<p class="note">Could not load this place. Please check your connection and try again.</p>'; } }); return; }
+  delete sheet.dataset.loading;
   const r=DATA.find(x=>x.id===S.open),st=status(r),offer=OFFER.has(r.kind);
   const LL=LOCK[r.id]||{}; const addr=LL.link?(LL.society&&!(LL.area||'').toLowerCase().includes(LL.society.toLowerCase())?LL.society+', '+(LL.area||r.loc||''):(LL.area||r.loc||'')):(r.soc?r.soc+', ':'')+(r.loc||'Bangalore')+' · contact after unlock';
   const nz=v=>v||'<span class="muted">Not given</span>';
@@ -939,7 +945,7 @@ function renderDetail(){
   const L=LOCK[r.id], open=L&&L.link, d=distTo(r);
   sheet.innerHTML=`<div class="sh-head"><h2>${esc(offer?title(r)+' · '+place(r):'Looking for a place')}</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div>
   <div class="sh-body">
-    ${offer?`<div class="d-media media">${media(r,true)}</div>
+    ${offer?`<div class="d-media media">${media(r,true,true)}</div>
     <div class="d-top"><div class="rent">${rentHTML(r)}</div><div class="meta" style="font-size:14px"><span class="st ${st.cls}">${st.txt}</span>${r.home?`<span>${HOME_S[r.home]}</span>`:''}</div><div class="addr">${esc(addr)}</div><div class="interest">${heat(r)>=HOT?'🔥 In demand · ':''}${interest(r)?interest(r)+' · ':''}posted ${ago(r.posted)}${r.metro?` · 🚇 ${mtxt(r)}`:''}${d!=null?` · ${d.toFixed(1)} km from ${esc(S.near.name)}`:''}</div></div>
     ${r.by?`<div class="poster"><span class="ini" data-p="${r.av?esc(r.poster||''):''}">${esc(r.by[0])}</span><div><b>Posted by ${esc(r.by)}</b><span>Last name hidden for privacy</span></div></div>`:''}
     ${shareBox(r)}
@@ -1197,12 +1203,16 @@ async function boot(){ await loadMe();
   if(P.get('open')){ prepareDetailHistory(P.get('open')); const b=document.createElement('button'); b.dataset.act='open'; b.dataset.v=P.get('open'); b.hidden=true; document.body.appendChild(b); b.click(); b.remove(); }
   if(ME&&P.get('save')&&DATA.some(x=>x.id===P.get('save'))&&!S.saved.has(P.get('save'))){const id=P.get('save');try{const r=await fetch('/api/save',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,on:true})});if(r.ok){S.saved.add(id);toast('Place shortlisted.');T('save_place',{item_id:id,on:true,after_login:true});}}catch(e){toast('Could not shortlist. Please try again.');}}
   if(P.has('save')||P.has('restore')){const clean=new URL(location.href);clean.searchParams.delete('save');clean.searchParams.delete('restore');history.replaceState(history.state,'',clean.pathname+clean.search);}
-  T('app_loaded',{entry_area:P.get('area')||undefined,entry_near:P.get('near')||undefined,entry_q:P.get('q')?P.get('q').slice(0,100):undefined,entry_open:P.get('open')||undefined,results:RES(),widened_from:S.widened||undefined});
+  T('app_loaded',{prerendered:window.__hfPre?true:undefined,entry_area:P.get('area')||undefined,entry_near:P.get('near')||undefined,entry_q:P.get('q')?P.get('q').slice(0,100):undefined,entry_open:P.get('open')||undefined,results:RES(),widened_from:S.widened||undefined});
   if(P.get('acct')&&ME){ openSheet('acct',acctHTML()); }
   if(P.get('alert')){ if(ME) openSheet('alert',alertHTML()); }
   if(window.hfOffers){ hfOffers.eligible().then(e=>{ CONC=!!e.concierge; if(CONC) update(); });
     if(ME&&P.get('concierge')==='1') hfOffers.concierge(p=>pay2(p,S.open),'link');
     else if(ME&&P.get('offer')==='249'&&P.get('open')) hfOffers.dismissed('one',P.get('open'),p=>pay(p,P.get('open'))); }
-  browseReady=true;update(); }
+  browseReady=true;update();
+  window.__hfBooted=1; const pend=window.__hfPending; window.__hfPending=null;
+  if(pend&&pend.submit){ const f=document.getElementById('promptf'); if(f) f.requestSubmit?f.requestSubmit():runParse(document.getElementById('q').value); }
+  else if(pend){ const el=[...document.querySelectorAll('[data-act]')].find(x=>x.dataset.act===pend.act&&(x.dataset.v||'')===(pend.v||'')&&!x.closest('#sheet')); if(el) el.click(); }
+  if(DETAIL_URL) (window.requestIdleCallback||setTimeout)(()=>loadDetail(),{timeout:3000}); }
 boot();
 </script>

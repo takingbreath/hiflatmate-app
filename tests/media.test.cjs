@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {JSDOM}=require('jsdom');
 const template=fs.readFileSync(__dirname+'/../hfsite/app.tpl.html','utf8');
-const source=template.slice(template.indexOf('function media(r,big){'),template.indexOf('window.hfListingPreview='));
+const source=template.slice(template.indexOf('function media('),template.indexOf('window.hfListingPreview='));
 function render(photos,big=false,gif='chosen'){
  const ctx={GIFS:{chosen:{id:'fixtureGif',line:'Sunny and social',src:'Fixture',w:320,h:240}},esc:s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),ic:()=>'',KIND_S:{room:'Room'}};
  vm.createContext(ctx);vm.runInContext(source,ctx);

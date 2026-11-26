@@ -243,7 +243,7 @@
       window.posthog.init(PH, { api_host: PHHOST, person_profiles: 'identified_only',
         disable_session_recording: measurement().environment!=='production', disable_surveys: true,
         capture_pageview: 'history_change', capture_pageleave: true, autocapture: true,
-        capture_performance:false, enable_recording_console_log:false,
+        capture_performance:{web_vitals:true,network_timing:false}, enable_recording_console_log:false,
         session_recording:{maskAllInputs:true,maskTextSelector:'.hfj-credit,.ph-mask,[data-replay-private],[data-clarity-mask="true"]',
           blockSelector:'.ph-no-capture,[data-clarity-mask="true"],iframe,object,embed',
           recordHeaders:false,recordBody:false,captureJsonLd:false,

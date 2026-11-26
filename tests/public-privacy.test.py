@@ -38,7 +38,8 @@ class PublicPrivacy(unittest.TestCase):
             raise AssertionError('Build public pages before running the privacy scan')
 
     def test_public_pages_and_javascript_do_not_expose_owner_details(self):
-        targets = self.pages + list((SITE/'assets').glob('*.js'))
+        # /b/: app code and listing data split out of /app/index.html (26 Nov 2026)
+        targets = self.pages + list((SITE/'assets').glob('*.js')) + list((SITE/'b').glob('*.js')) + list((SITE/'b').glob('*.json'))
         for path in targets:
             text = path.read_text()
             for label, pattern in FORBIDDEN.items():
