@@ -972,16 +972,17 @@ PARSE_PROMPT = '''You turn a flat-hunting request in Bangalore into search filte
 Keys (omit a key when the request does not say it):
 "kinds": list from ["Room in shared flat","Whole flat for rent","PG / co-living"] (a room/flatmate/sharing = Room in shared flat; a 1BHK/2BHK/whole flat/house = Whole flat for rent; PG/hostel/co-living = PG / co-living)
 "bhk": list from ["1RK","1BHK","2BHK","3BHK","4BHK"]
+"homes": list from ["Gated society","Apartment building","Independent house","PG / co-living"] when the building type is requested
 "max_rent": integer INR per month ("20k" = 20000)
 "max_deposit": integer INR
-"for": "Female" or "Male" (who the place is for: "for women", "girls only", "I am a woman" = Female)
+"for": "Female", "Male" or "Any" ("for women", "girls only", "I am a woman" = Female; "for men", "boys only", "I am a man" = Male; "open to all", "any gender", "male or female" = Any. Omit when no preference is stated. Any means explicitly open to all, not no preference.)
 "areas": list of Bangalore localities named in the request, exactly as in this list when possible: AREAS
 "near": the office, college, metro station or landmark the person wants to be close to, as written (e.g. "Manyata Tech Park", "Christ University")
 "radius_km": number, if a distance is given ("within 5 km")
 "by": move-in date as YYYY-MM-DD if a date is given ("by 1st Dec" = 2026-12-01, "now"/"immediately" = TODAY)
 "must": list from ["Attached bath","Furnished","No brokerage","Non-veg OK","Veg only","Pets at home","No smoking","Gym","Pool","Parking","Cook","Maid","Wi-Fi","Near metro"]
 "vibe": list from ["Social","Calm","Fitness","Food","Pets","Work from home","Big society","Just the flat"]
-"words": up to 3 other important words to search in the post text
+"words": up to 3 other important words or short phrases to search in the post text, including in combination with other filters (e.g. "lake view"). Do not repeat anything represented by another filter.
 Today is TODAY.'''
 
 @app.post('/api/parse')
@@ -990,7 +991,7 @@ async def parse(req: Request):
     b = await req.json(); q = str(b.get('q', ''))[:300].strip()
     if not q: raise HTTPException(400, 'Type what you are looking for.')
     areas = b.get('areas') or []
-    prompt = PARSE_PROMPT.replace('AREAS', ', '.join(areas[:120])).replace('TODAY', time.strftime('%Y-%m-%d'))
+    prompt = PARSE_PROMPT.replace('AREAS', ', '.join(areas[:120])).replace('TODAY', time.strftime('%Y-%m-%d', time.gmtime(time.time() + 19800)))
     f = {}
     try:
         async with httpx.AsyncClient(timeout=20) as h:

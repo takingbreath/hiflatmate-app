@@ -6,11 +6,11 @@ const catalog=require('../hfsite/assets/bangalore-places.json').places;
 const fixture=id=>({id,kind:'Room in shared flat',city:'Bangalore',posted:'2026-11-23T00:00',poster:id,loc:'Whitefield',photos:['fixture.jpg','fixture2.jpg'],rent:9000,tags:[],amen:[],inHome:[],extras:[],rules:[],idealFor:[],summary:'A public fixture',for:'Female'});
 const source=[...template.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).find(s=>s.includes('const DATA ='));
 const tick=async()=>{for(let i=0;i<6;i++)await new Promise(r=>setImmediate(r));await new Promise(r=>setTimeout(r,15));};
-function harness(path='/app/?hf_test=1',{rows=[fixture('a'),fixture('b')],points={},places={},catalogPlaces=[],parsed={locked:true},storage={},saved=[]}={}){
+function harness(path='/app/?hf_test=1',{rows=[fixture('a'),fixture('b')],points={},places={},catalogPlaces=[],parsed={locked:true},storage={},saved=[],parseResponse}={}){
  const script=source.replace('__DATA__',JSON.stringify(rows)).replace('__ICONS__','{}').replace('__GIFS__','{}').replace('__PLACES__',JSON.stringify(places)).replace('__AREA_POINTS__',JSON.stringify(points)).replace('__BANGALORE_PLACES__',JSON.stringify(catalogPlaces));
  const dom=new JSDOM(template.replace(/<script[\s\S]*?<\/script>/g,''),{url:'https://fixture.invalid'+path,runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:new VirtualConsole()}),w=dom.window,calls=[];
  w.ResizeObserver=class{observe(){}};w.IntersectionObserver=class{observe(){}disconnect(){}};w.scrollTo=()=>{};
- Object.entries(storage).forEach(([k,v])=>w.localStorage.setItem(k,v));w.hfJourney={scan(){}};w.fetch=async p=>{calls.push(p);return {ok:true,json:async()=>p==='/api/me'?{user:null,closed:[],saved}:p==='/api/stats'?{}:p==='/api/parse'?parsed:{locked:true}};};w.eval(script);
+ Object.entries(storage).forEach(([k,v])=>w.localStorage.setItem(k,v));w.hfJourney={scan(){}};w.fetch=async (p,options)=>{calls.push(p);if(p==='/api/parse'&&parseResponse)return parseResponse(JSON.parse(options.body));return {ok:true,json:async()=>p==='/api/me'?{user:null,closed:[],saved}:p==='/api/stats'?{}:p==='/api/parse'?parsed:{locked:true}};};w.eval(script);
  return {w,calls,close:()=>w.close()};
 }
 test('a listing deep link goes Back to matching app results and Forward reopens it',async()=>{
@@ -150,4 +150,86 @@ test('the full name of a map landmark works without selecting a suggestion',asyn
   await tick();
   assert.equal(new URLSearchParams(h.w.location.search).get('near'),'Agara Lake');
  } finally {h.close();}
+});
+
+const chips=w=>[...w.document.querySelectorAll('#r-active .active-chip')].map(e=>e.textContent.trim());
+const submitPrompt=async(w,q)=>{typePrompt(w,q).form.requestSubmit();await tick();};
+test('Kasavanahalli produces one real area chip; removing it clears the search through reload',async()=>{
+ const rows=[f('target',{loc:'Kasavanahalli'}),f('other')];
+ const h=harness('/app/?hf_test=1',{rows,parsed:{filters:{areas:['Kasavanahalli']}}});let next;
+ try{await tick();await submitPrompt(h.w,'Kasavanahalli');assert.deepEqual(chips(h.w),['Kasavanahalli']);assert.deepEqual(ids(h.w),['target']);
+ click(h.w,'#r-active [data-v="areas"]');assert.deepEqual(chips(h.w),[]);assert.deepEqual(ids(h.w),['other','target']);assert.equal(h.w.document.querySelector('#q').value,'');assert.equal(new URLSearchParams(h.w.location.search).get('prompt'),null);next=h.w.location.pathname+h.w.location.search;
+ }finally{h.close();}
+ const again=harness(next,{rows});try{await tick();assert.deepEqual(chips(again.w),[]);assert.deepEqual(ids(again.w),['other','target']);assert(!again.calls.includes('/api/parse'));}finally{again.close();}
+});
+test('parsed keywords combine with area, rent, deposit, preference, kind, BHK, date, amenities and vibe',async()=>{
+ const exact=f('exact',{loc:'Kasavanahalli',rent:15000,depositAmt:30000,bhk:'2BHK',avail:'2026-12-01',bath:'Attached',furn:'Fully furnished',tags:['Gym','Parking'],vgroup:'Calm',summary:'Lake view'});
+ const failures={area:{loc:'Whitefield'},rent:{rent:21000},deposit:{depositAmt:50000},preference:{for:'Male'},kind:{kind:'PG / co-living'},bhk:{bhk:'3BHK'},date:{avail:'2027-01-01'},bath:{bath:'Shared'},furn:{furn:'Unfurnished'},gym:{tags:['Parking']},parking:{tags:['Gym']},vibe:{vgroup:'Social'},words:{summary:'Road view'}};
+ const rows=[exact,...Object.entries(failures).map(([id,change])=>({...exact,...change,id,poster:id}))];
+ const h=harness('/app/',{rows,parsed:{filters:{areas:['Kasavanahalli'],max_rent:20000,max_deposit:40000,for:'Female',kinds:['Room in shared flat'],bhk:['2BHK'],by:'2026-12-15',must:['Gym','Parking','Attached bath','Furnished'],vibe:['Calm'],words:['lake']}}});
+ try{await tick();await submitPrompt(h.w,'quiet furnished 2BHK room for women in Kasavanahalli under 20k deposit 40k by 15 Dec gym parking lake');assert.deepEqual(ids(h.w),['exact']);assert(chips(h.w).includes('lake'));assert.equal(new URLSearchParams(h.w.location.search).get('q'),'lake');}finally{h.close();}
+});
+test('keyword-only results work when AI returns empty filter arrays',async()=>{
+ const h=harness('/app/',{rows:[f('lake',{summary:'Lake view'}),f('road')],parsed:{filters:{areas:[],kinds:[],words:['lake']}}});try{await tick();await submitPrompt(h.w,'lake');assert.deepEqual(ids(h.w),['lake']);assert.deepEqual(chips(h.w),['lake']);}finally{h.close();}
+});
+test('a failed parse replaces previous filters with a visible keyword search',async()=>{
+ const h=harness('/app/?area=Whitefield&max=10000&must=Gym',{rows:[f('lake',{loc:'Kasavanahalli',rent:25000,summary:'Lake view'}),f('other')],parseResponse:async()=>{throw Error('offline');}});
+ try{await tick();await submitPrompt(h.w,'lake');assert.deepEqual(ids(h.w),['lake']);assert.deepEqual(chips(h.w),['lake']);for(const key of ['area','max','must'])assert.equal(new URLSearchParams(h.w.location.search).get(key),null);}finally{h.close();}
+});
+test('a slow earlier parse cannot overwrite a newer search',async()=>{
+ const pending=[];const h=harness('/app/',{parseResponse:()=>new Promise(resolve=>pending.push(resolve))});
+ try{await tick();typePrompt(h.w,'old search').form.requestSubmit();typePrompt(h.w,'new search').form.requestSubmit();pending[1]({ok:true,json:async()=>({filters:{max_rent:20000}})});await tick();pending[0]({ok:true,json:async()=>({filters:{max_rent:10000}})});await tick();assert.equal(new URLSearchParams(h.w.location.search).get('max'),'20000');assert.equal(new URLSearchParams(h.w.location.search).get('prompt'),'new search');}finally{h.close();}
+});
+test('clearing filters while AI is reading prevents late filters from returning',async()=>{
+ let resolve;const h=harness('/app/?max=10000',{parseResponse:()=>new Promise(r=>resolve=r)});
+ try{await tick();typePrompt(h.w,'room under 20k').form.requestSubmit();click(h.w,'[data-act="clear"]');resolve({ok:true,json:async()=>({filters:{max_rent:20000}})});await tick();assert.deepEqual(chips(h.w),[]);assert.equal(new URLSearchParams(h.w.location.search).get('max'),null);}finally{h.close();}
+});
+test('clearing the input cancels a pending parse without removing existing structured filters',async()=>{
+ let resolve;const h=harness('/app/?max=10000',{parseResponse:()=>new Promise(r=>resolve=r)});
+ try{await tick();typePrompt(h.w,'room under 20k').form.requestSubmit();await submitPrompt(h.w,'');resolve({ok:true,json:async()=>({filters:{max_rent:20000}})});await tick();assert.equal(new URLSearchParams(h.w.location.search).get('max'),'10000');assert.equal(new URLSearchParams(h.w.location.search).get('prompt'),null);}finally{h.close();}
+});
+
+test('AI words already covered by structured filters never create duplicate chips or extra constraints',async()=>{
+ const h=harness('/app/',{rows:[f('target',{loc:'Kasavanahalli',tags:['Gym']})],parsed:{filters:{areas:['kasavanahalli'],must:['Gym'],words:['Kasavanahalli','Gym']}}});try{await tick();await submitPrompt(h.w,'Kasavanahalli gym');assert.deepEqual(chips(h.w),['Kasavanahalli','Gym']);assert.deepEqual(ids(h.w),['target']);assert.equal(new URLSearchParams(h.w.location.search).get('q'),null);}finally{h.close();}
+});
+test('removing a keyword keeps structured filters and removes obsolete prompt text',async()=>{
+ const h=harness('/app/',{rows:[f('lake',{summary:'Lake view'}),f('road')],parsed:{filters:{areas:['Whitefield'],words:['lake']}}});try{await tick();await submitPrompt(h.w,'lake in Whitefield');click(h.w,'#r-active [data-v="q"]');assert.deepEqual(chips(h.w),['Whitefield']);assert.deepEqual(ids(h.w),['lake','road']);assert.equal(new URLSearchParams(h.w.location.search).get('prompt'),null);}finally{h.close();}
+});
+test('multiple areas are alternatives, while amenities must all match',async()=>{
+ const h=harness('/app/',{rows:[f('white',{tags:['Gym','Pool']}),f('kasa',{loc:'Kasavanahalli',tags:['Gym','Pool']}),f('no-pool',{tags:['Gym']}),f('elsewhere',{loc:'Hoodi',tags:['Gym','Pool']})],parsed:{filters:{areas:['Whitefield','Kasavanahalli','Whitefield'],must:['Gym','Pool']}}});try{await tick();await submitPrompt(h.w,'Whitefield or Kasavanahalli with gym and pool');assert.deepEqual(ids(h.w),['kasa','white']);assert.equal(chips(h.w).filter(s=>s==='Whitefield').length,1);}finally{h.close();}
+});
+test('empty and substring area names cannot accidentally choose the first locality',async()=>{
+ const h=harness('/app/',{parsed:{filters:{areas:['','field',null]}}});try{await tick();await submitPrompt(h.w,'field');assert.equal(new URLSearchParams(h.w.location.search).get('area'),null);}finally{h.close();}
+});
+test('AI bounds, enums, and list values cannot create invalid filters',async()=>{
+ const h=harness('/app/',{parsed:{filters:{max_rent:-1,max_deposit:'Infinity',radius_km:-3,for:'unknown',areas:'Whitefield',kinds:'Room in shared flat',bhk:['invalid'],must:['invalid'],vibe:['invalid']},near:{name:'Fixture',lat:12.97,lng:77.75}}});try{await tick();await submitPrompt(h.w,'near Fixture');const p=new URLSearchParams(h.w.location.search);assert.equal(p.get('radius'),'5');for(const key of ['max','dep','area','kind','bhk','must','vibe'])assert.equal(p.get(key),null);}finally{h.close();}
+});
+test('now and move-in-date-stated filters both have removable applied chips',async()=>{
+ const h=harness('/app/?noDate=0',{rows:[f('today',{avail:'2026-01-01'}),f('later',{avail:'2027-01-01'})],parsed:{filters:{by:'now'}}});try{await tick();assert(chips(h.w).includes('Move-in date stated'));assert(h.w.document.querySelector('[data-act="clear"]'));await submitPrompt(h.w,'available now');assert.deepEqual(ids(h.w),['today']);assert.deepEqual(chips(h.w),['Move in now']);}finally{h.close();}
+});
+test('combined AI filters, keywords and exact results survive a shared URL without reparsing',async()=>{
+ const rows=[f('lake',{loc:'Kasavanahalli',summary:'Lake view',rent:9000,tags:['Gym']}),f('road',{loc:'Kasavanahalli',tags:['Gym']})];
+ const h=harness('/app/?hf_test=1',{rows,parsed:{filters:{areas:['Kasavanahalli'],max_rent:10000,must:['Gym'],words:['lake']}}});let next,before;
+ try{await tick();await submitPrompt(h.w,'lake view Kasavanahalli under 10k gym');before=chips(h.w);next=h.w.location.pathname+h.w.location.search;h.w.hfSearch.persist();}finally{h.close();}
+ const again=harness(next,{rows});try{await tick();assert.deepEqual(chips(again.w),before);assert.deepEqual(ids(again.w),['lake']);assert(!again.calls.includes('/api/parse'));}finally{again.close();}
+});
+
+test('building type from AI is enforced and removable like the manual building filter',async()=>{
+ const h=harness('/app/',{rows:[f('gated',{home:'Gated society'}),f('apartment',{home:'Apartment building'})],parsed:{filters:{homes:['Gated society'],words:[]}}});try{await tick();await submitPrompt(h.w,'gated society');assert.deepEqual(ids(h.w),['gated']);assert.deepEqual(chips(h.w),['Gated society']);click(h.w,'#r-active [data-v="homes"]');assert.deepEqual(ids(h.w),['apartment','gated']);}finally{h.close();}
+});
+test('an empty parse cannot silently turn a nonempty request into an unfiltered search',async()=>{
+ const h=harness('/app/',{rows:[f('lake',{summary:'lake view'}),f('road')],parsed:{filters:{areas:[],kinds:[],words:[]}}});try{await tick();await submitPrompt(h.w,'lake');assert.deepEqual(ids(h.w),['lake']);assert.deepEqual(chips(h.w),['lake']);}finally{h.close();}
+});
+test('a manual landmark selection cancels AI in flight and clears its obsolete prompt',async()=>{
+ let resolve;const h=harness('/app/',{places:{'Manyata Tech Park':[13.04,77.62]},parseResponse:()=>new Promise(r=>resolve=r)});
+ try{await tick();typePrompt(h.w,'under 20k').form.requestSubmit();click(h.w,'[data-act="panel"][data-v="near"]');click(h.w,'[data-act="nearp"][data-v="Manyata Tech Park"]');resolve({ok:true,json:async()=>({filters:{max_rent:20000}})});await tick();const p=new URLSearchParams(h.w.location.search);assert.equal(p.get('near'),'Manyata Tech Park');assert.equal(p.get('max'),null);assert.equal(p.get('prompt'),null);}finally{h.close();}
+});
+
+test('each filter chip removes its real constraint while preserving unrelated URL attribution',async()=>{
+ const cases=[['areas','area=Whitefield','area'],['max','max=10000','max'],['dep','dep=25000','dep'],['for','for=Female','for'],['kinds','kind=room','kind'],['bhk','bhk=2BHK','bhk'],['homes','home=Gated+society','home'],['must','must=Gym','must'],['vibes','vibe=Calm','vibe'],['near','near=Fixture&lat=12.97&lng=77.75&radius=2','near'],['by','by=2026-12-15','by'],['noDate','noDate=0','noDate'],['savedOnly','shortlist=1','shortlist'],['q','q=lake','q']];
+ for(const [key,query,param]of cases){const h=harness('/app/?hf_test=1&sf=1&gclid=fixture&'+query);try{await tick();click(h.w,`#r-active [data-v="${key}"]`);const p=new URLSearchParams(h.w.location.search);assert.equal(p.get(param),key==='for'?'any':null,key);assert.equal(p.get('gclid'),'fixture',key);assert.deepEqual(chips(h.w),[],key);}finally{h.close();}}
+});
+test('a login return restores the same effective AI search from its saved session',async()=>{
+ const rows=[f('lake',{summary:'lake view',tags:['Gym']})];const h=harness('/app/',{rows,parsed:{filters:{areas:['Whitefield'],must:['Gym'],words:['lake']}}});
+ try{await tick();await submitPrompt(h.w,'lake view in Whitefield with gym');h.w.hfSearch.persist();const snapshot=h.w.sessionStorage.getItem('hf:search');h.w.sessionStorage.setItem('hf:search',snapshot);h.w.history.replaceState(null,'','/app/?restore=1');await h.w.boot();await tick();assert.deepEqual(ids(h.w),['lake']);assert.deepEqual(chips(h.w),['Whitefield','Gym','lake']);assert.equal(h.calls.filter(p=>p==='/api/parse').length,1);assert.equal(new URLSearchParams(h.w.location.search).get('restore'),null);}finally{h.close();}
 });

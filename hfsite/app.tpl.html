@@ -612,7 +612,7 @@ function filterChips(){
  if(S.forG!=='any'&&sharedSearch())add('for',preferenceLabel(S.forG));
  S.areas.forEach(v=>add('areas',v,v));if(S.max)add('max','Rent up to '+inr(S.max));if(S.dep)add('dep','Deposit up to '+inr(S.dep));
  if(S.near)add('near',S.radius+' km of '+S.near.name);if(S.by!=='any')add('by',S.by==='now'?'Move in now':'Move by '+dShort(S.by));if(!S.noDate)add('noDate','Move-in date stated');
- for(const k of ['kinds','bhk','homes','vibes','must'])S[k].forEach(v=>add(k,KIND_S[v]||v,v));if(S.ai||S.q)add('q',S.ai||S.q);if(S.savedOnly)add('savedOnly','Shortlist only');
+ for(const k of ['kinds','bhk','homes','vibes','must'])S[k].forEach(v=>add(k,KIND_S[v]||v,v));if(S.q)add('q',S.q);if(S.savedOnly)add('savedOnly','Shortlist only');
  return chips.length?`<div class="active-filters" aria-label="Applied filters">${chips.join('')}</div>`:'';
 }
 function removeFilter(key,value){
@@ -620,9 +620,11 @@ function removeFilter(key,value){
  else if(key==='for'){S.forG='any';rememberPreference();}else if(key==='near'){S.near=null;if(S.sort==='near')S.sort='best';}
  else if(key==='by')S.by='any';else if(key==='noDate')S.noDate=true;else if(key==='savedOnly')S.savedOnly=false;
  else if(key==='q'){S.q='';S.ai='';document.getElementById('q').value='';}else if(['max','dep'].includes(key))S[key]=0;
+ clearPrompt();
 }
 function rememberPreference(){try{localStorage.setItem('hf:room-preference',S.forG);}catch(e){}}
 function resetOptional(){
+ ++parseVersion;
  resetUndo={};searchKeys.forEach(k=>resetUndo[k]=S[k]);setKeys.forEach(k=>resetUndo[k]=[...S[k]]);
  Object.assign(S,{ai:'',q:'',near:null,radius:5,dep:0,by:'any',noDate:true,sort:'best',max:0,areas:new Set(),kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),savedOnly:false,tab:'places',panel:null,limit:PAGE});
  document.getElementById('q').value='';closeSheet();const u=new URL(location.href);u.searchParams.delete('open');try{history.replaceState({...history.state,open:null},'',u.pathname+u.search+u.hash);}catch(e){}
@@ -641,7 +643,7 @@ function resultMarkup(rows){return S.view==='list'?`<div class="list">${rows.map
 const cnt=(skip,pred)=>DATA.reduce((n,r)=>n+(match(r,skip)&&pred(r)?1:0),0);
 function list(){ const l=DATA.filter(r=>match(r)); const sc=r=>(r.photos.length?2:0)+(r.avail?1:0)+(r.rent?1:0)+(r.quote?1:0); l.sort((a,b)=>S.sort==='near'?((distTo(a)??1e9)-(distTo(b)??1e9)):S.sort==='hot'?(heat(b)-heat(a)||b.posted.localeCompare(a.posted)):S.sort==='best'?(sc(b)-sc(a)||b.posted.localeCompare(a.posted)):S.sort==='rent'?(a.rent||1e9)-(b.rent||1e9):S.sort==='soon'?(a.avail||'9').localeCompare(b.avail||'9'):b.posted.localeCompare(a.posted)); return l; }
 const moreCount=()=>S.kinds.size+S.bhk.size+S.homes.size+S.vibes.size+S.must.size+(S.dep?1:0);
-const activeCount=()=>(S.by!=='any'?1:0)+(S.areas.size?1:0)+(S.max?1:0)+(S.forG!=='any'?1:0)+(S.near?1:0)+moreCount()+(S.ai||S.q?1:0);
+const activeCount=()=>(S.by!=='any'?1:0)+(S.areas.size?1:0)+(S.max?1:0)+(S.forG!=='any'&&sharedSearch()?1:0)+(S.near?1:0)+moreCount()+(S.q?1:0)+(!S.noDate?1:0)+(S.savedOnly?1:0);
 const tog=(set,v)=>set.has(v)?set.delete(v):set.add(v);
 
 function media(r,big,lead){
@@ -877,7 +879,7 @@ function panelHTML(){
 }
 function budgetHTML(){ return `<h3>Highest rent per month</h3><div class="opts">${BUDGETS.map(([v,l])=>opt('max',v,v?'Up to '+l:l,S.max===v,v?cnt('max',r=>r.rent&&r.rent<=v):null)).join('')}</div><h3>Highest deposit</h3><div class="opts">${DEPOSITS.map(([v,l])=>opt('dep',v,v?'Up to '+l:l,S.dep===v,v?cnt('dep',r=>r.depositAmt&&r.depositAmt<=v):null)).join('')}</div>`; }
 function nearHTML(){ return `<h3>Where do you go every day? We sort places by distance from it.</h3><form class="nearf" id="nearf"><input id="nearq" placeholder="Office, college or metro station" value="${S.near?esc(S.near.name):''}" autocomplete="off"><button class="btn" type="submit">Set place</button></form><div class="opts">${POPULAR.map(p=>opt('nearp',p,esc(p),S.near&&S.near.name===p)).join('')}</div><h3>Within</h3><div class="opts">${[2,5,10,15].map(k=>opt('radius',k,k+' km',S.radius===k,S.near?cnt('near',r=>r.lat!=null&&km(r.lat,r.lng,S.near.lat,S.near.lng)<=k):null)).join('')}${S.near?`<button class="opt" data-act="nearclear">Clear place</button>`:''}</div><p class="note">Distances are straight-line and use the area or society in the post, so they are approximate.</p>`; }
-async function setNear(q){ q=String(q||'').trim(); if(!q) return; const key=q.toLowerCase(); let hit=Object.entries(PLACES).find(([n])=>n.toLowerCase()===key)||Object.entries(PLACES).find(([n])=>key.length>3&&n.toLowerCase().includes(key)); let pl=hit?{name:hit[0],lat:hit[1][0],lng:hit[1][1]}:null; if(!pl){ try{ const j=await (await fetch('/api/geocode?q='+encodeURIComponent(q))).json(); pl=j.place; }catch(e){} } if(!pl){ T('near_set',{search_term:q.slice(0,100),found:false}); toast('We could not find that place. Try a nearby landmark or area.'); return; } S.near=pl; if(S.sort==='best') S.sort='near'; S.panel=null; update(); T('near_set',{search_term:q.slice(0,100),found:true,place:pl.name,results:RES(),widened_from:S.widened||undefined,radius:S.radius}); }
+async function setNear(q){ q=String(q||'').trim(); if(!q) return; clearPrompt(); const key=q.toLowerCase(); let hit=Object.entries(PLACES).find(([n])=>n.toLowerCase()===key)||Object.entries(PLACES).find(([n])=>key.length>3&&n.toLowerCase().includes(key)); let pl=hit?{name:hit[0],lat:hit[1][0],lng:hit[1][1]}:null; if(!pl){ try{ const j=await (await fetch('/api/geocode?q='+encodeURIComponent(q))).json(); pl=j.place; }catch(e){} } if(!pl){ T('near_set',{search_term:q.slice(0,100),found:false}); toast('We could not find that place. Try a nearby landmark or area.'); return; } S.near=pl; if(S.sort==='best') S.sort='near'; S.panel=null; update(); T('near_set',{search_term:q.slice(0,100),found:true,place:pl.name,results:RES(),widened_from:S.widened||undefined,radius:S.radius}); }
 function bestAreas(){ const m={}; DATA.forEach(r=>{ if(!OFFER.has(r.kind)||HIDE.has(r.id)||r.lat==null||!r.loc) return; const d=km(r.lat,r.lng,S.near.lat,S.near.lng); if(d>S.radius) return; (m[r.loc]=m[r.loc]||{n:0,d:99}).n++; m[r.loc].d=Math.min(m[r.loc].d,d); });
   const top=Object.entries(m).sort((a,b)=>(a[1].d>3.5)-(b[1].d>3.5)||b[1].n-a[1].n).slice(0,4); if(!top.length) return '';
   return `<div class="bestareas"><b>Best areas for ${esc(S.near.name)}</b>${top.map(([a,v])=>`<button class="chip" data-act="area" data-v="${esc(a)}">${esc(a)} <span>${v.d.toFixed(1)} km · ${v.n}</span></button>`).join('')}</div>`; }
@@ -1085,7 +1087,7 @@ document.addEventListener('click',e=>{
   if(a==='share'){ const rr=DATA.find(x=>x.id===v)||{}; navigator.share({title:(OFFER.has(rr.kind)?title(rr)+' · '+place(rr):'HiFlatmate'),url:LINK(v)}).then(()=>T('share',{method:'native',item_id:v,page:'app'})).catch(()=>{}); return; }
   if(a==='filters'){ T('filter_panel_opened',{panel:'more'}); openFilters(); update(); return; }
   if(a==='slide'){ const it=S.open||((t.closest('[data-id]')||{}).dataset||{}).id||''; once('ph:'+it,'photo_browse',{item_id:it,where:S.open?'detail':'card'}); const tr=t.parentElement.querySelector('.track'); wake(tr); tr.scrollBy({left:(+v)*tr.clientWidth,behavior:'smooth'}); return; }
-  if(FILT[a]) setTimeout(()=>T('filter_applied',{filter:FILT[a],filter_value:v==null?'':String(v),results:RES(),near:S.near?S.near.name:undefined}),0);
+  if(FILT[a]){clearPrompt();setTimeout(()=>T('filter_applied',{filter:FILT[a],filter_value:v==null?'':String(v),results:RES(),near:S.near?S.near.name:undefined}),0);}
   if(a==='panel'){ if(S.panel!==v) T('filter_panel_opened',{panel:v}); S.panel=S.panel===v?null:v; }
   else if(a==='by'){ S.by=v; S.panel=null; }
   else if(a==='nodate') S.noDate=!S.noDate;
@@ -1137,28 +1139,34 @@ addEventListener('popstate',()=>{ const id=new URLSearchParams(location.search).
   else if(!id&&S.sheet==='detail'){ closeSheet(); update(); } });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(!sheet.hidden){ closeDetailUrl(); closeSheet(); update(); } else if(S.panel){ S.panel=null; update(); } } });
 document.addEventListener('submit',e=>{ e.preventDefault(); if(e.target.id==='promptf'){ runParse(document.getElementById('q').value); } else if(e.target.id==='nearf'){ T('search',{search_term:String(document.getElementById('nearq').value||'').slice(0,100),how:'near_box'}); setNear(document.getElementById('nearq').value); } else if(e.target.id==='alertf'){ const email=document.getElementById('alertemail').value; fetch('/api/alerts',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email,city:S.city,areas:[...S.areas],max:S.max||null,dep:S.dep||null,for:S.forG!=='any'?S.forG:null,by:S.by!=='any'?S.by:null,noDate:S.noDate,kinds:[...S.kinds],bhk:[...S.bhk],homes:[...S.homes],vibes:[...S.vibes],must:[...S.must],q:S.q||null,near:S.near?{...S.near,radius:S.radius}:null})}).then(async r=>{ const j=await r.json(); if(r.ok){ T('alert_created',{areas:S.areas.size,max_rent:S.max||undefined,for:S.forG!=='any'?S.forG:undefined,near:S.near?S.near.name:undefined}); toast('Alert is on. We sent a confirmation email.'); closeSheet(); loadMe(); } else { T('alert_error',{reason:String(j.detail||r.status).slice(0,80)}); toast(j.detail||'Could not turn on the alert.'); } }); } });
-async function runParse(q){ T('search',{search_term:String(q||'').slice(0,100),how:'text',page:'app'}); q=String(q||'').trim(); if(!q){ S.ai=''; S.q=''; update(); return; } S.ai=q; document.getElementById('r-ai').innerHTML=`<div class="aiq">✨ Reading “${esc(q)}”…</div>`;
+let parseVersion=0;
+function clearPrompt(){++parseVersion;S.ai='';const input=document.getElementById('q');if(input)input.value=S.q;}
+async function runParse(q){ const version=++parseVersion; T('search',{search_term:String(q||'').slice(0,100),how:'text',page:'app'}); q=String(q||'').trim(); if(!q){ S.ai=''; S.q=''; update(); return; } S.ai=q; document.getElementById('r-ai').innerHTML=`<div class="aiq">✨ Reading “${esc(q)}”…</div>`;
   const areas=[...new Set(DATA.map(r=>r.loc).filter(Boolean))];
   const landmark=promptLandmark(q);
   let how='ai'; try{
     const r=await fetch('/api/parse',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({q,areas})});
     const j=await r.json(); if(!r.ok) throw 0;
+    if(version!==parseVersion)return;
     const filters=j.filters||{};
     if(landmark && Array.isArray(filters.areas)){
       filters.areas=filters.areas.filter(name=>queryIncludesPlace(q,String(name))&&!queryIncludesPlace(landmark.name,String(name)));
     }
     applyParse(filters,landmark||j.near);
-  }catch(e){ how='words'; S.q=q; update(); }
+  }catch(e){ if(version!==parseVersion)return;how='words';applyParse({words:[q]},landmark); }
   T('search_results',{search_term:q.slice(0,100),how,results:RES(),near:S.near?S.near.name:undefined,areas:S.areas.size||undefined,max_rent:S.max||undefined,widened_from:S.widened||undefined}); }
-function applyParse(f,near){ Object.assign(S,{by:'any',noDate:true,max:0,dep:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),near:null,q:'',sort:'best'});
+function applyParse(f,near){ Object.assign(S,{by:'any',noDate:true,max:0,dep:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),near:null,radius:5,q:'',sort:'best'});
+  const values=k=>Array.isArray(f[k])?f[k].filter(v=>typeof v==='string'&&v.trim()).map(v=>v.trim()):[];
   const locs=[...new Set(DATA.map(r=>r.loc).filter(Boolean))];
-  (f.kinds||[]).forEach(k=>OFFER.has(k)&&S.kinds.add(k)); (f.bhk||[]).forEach(b=>S.bhk.add(b));
-  if(f.max_rent) S.max=+f.max_rent; if(f.max_deposit) S.dep=+f.max_deposit; if(['Female','Male','Any'].includes(f.for)) S.forG=f.for;
-  (f.areas||[]).forEach(a=>{ const m=locs.find(l=>l.toLowerCase()===String(a).toLowerCase())||locs.find(l=>l.toLowerCase().includes(String(a).toLowerCase())||String(a).toLowerCase().includes(l.toLowerCase())); if(m) S.areas.add(m); });
-  if(near){ S.near=near; S.radius=+f.radius_km||5; S.sort='near'; }
-  if(f.by&&/^\d{4}-\d{2}-\d{2}$/.test(f.by)) S.by=f.by<TODAY?'now':f.by;
-  (f.must||[]).forEach(m=>MUST.includes(m)&&S.must.add(m)); (f.vibe||[]).forEach(v=>S.vibes.add(v));
-  if(f.words&&f.words.length&&!f.kinds&&!f.areas&&!near&&!f.max_rent) S.q=f.words.join(' ');
+  values('kinds').forEach(k=>OFFER.has(k)&&S.kinds.add(k)); values('bhk').forEach(b=>['1RK','1BHK','2BHK','3BHK','4BHK'].includes(b)&&S.bhk.add(b));values('homes').forEach(h=>Object.hasOwn(HOME_S,h)&&S.homes.add(h));
+  if(Number.isFinite(+f.max_rent)&&+f.max_rent>0) S.max=+f.max_rent; if(Number.isFinite(+f.max_deposit)&&+f.max_deposit>0) S.dep=+f.max_deposit; if(['Female','Male','Any'].includes(f.for)) S.forG=f.for;
+  values('areas').forEach(a=>{ const m=locs.find(l=>placeKey(l)===placeKey(a)); if(m) S.areas.add(m); });
+  if(near&&typeof near.name==='string'&&Number.isFinite(near.lat)&&Number.isFinite(near.lng)){ S.near=near; S.radius=Number.isFinite(+f.radius_km)&&+f.radius_km>0?+f.radius_km:5; S.sort='near'; }
+  if(f.by==='now')S.by='now';else if(f.by&&/^\d{4}-\d{2}-\d{2}$/.test(f.by)&&!Number.isNaN(Date.parse(f.by))&&new Date(f.by).toISOString().slice(0,10)===f.by) S.by=f.by<TODAY?'now':f.by;
+  values('must').forEach(m=>MUST.includes(m)&&S.must.add(m)); values('vibe').forEach(v=>VIBES.some(([name])=>name===v)&&S.vibes.add(v));
+  const represented=[...S.areas,...S.kinds,...S.bhk,...S.homes,...S.must,...S.vibes,...(S.near?[S.near.name]:[])];
+  S.q=values('words').filter(w=>!represented.some(label=>queryIncludesPlace(label,w))).join(' ');
+  if(!activeCount()&&S.ai)S.q=S.ai;
   update(); }
 document.addEventListener('change',e=>{ if(e.target.id==='sort'){ S.sort=e.target.value; update(); T('filter_applied',{filter:'sort',filter_value:S.sort,results:RES()}); } });
 const PLACES=__PLACES__;
