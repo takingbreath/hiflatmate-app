@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 BASE = os.environ.get('HF_BASE', './local-data')
 SITE = os.environ.get('HF_SITE', 'https://hiflatmate.com')
-DATA = os.environ.get('HF_DATA', '/var/www/hiflatmate/data.json')
+DATA = os.environ.get('HF_DATA', os.path.join(BASE, 'data', 'data.json'))   # private since 29 Nov 2026
 ENV = {}
 try:
     with open(f'{BASE}/.env') as config_file:
