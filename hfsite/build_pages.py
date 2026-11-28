@@ -5,6 +5,7 @@ try:
     REPORTED_CLOSED = set(json.load(open('server/availability.json')).get('closed', []))
 except FileNotFoundError:
     REPORTED_CLOSED = set()
+from live_rule import is_open
 icons = {}
 J = lambda o: json.dumps(o, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
 # ---- app page ----
@@ -45,12 +46,9 @@ OFFER = {'Room in shared flat', 'Whole flat for rent', 'PG / co-living'}
 def live(r):
     try: p = dt.datetime.strptime(r['posted'][:16], '%Y-%m-%dT%H:%M')
     except Exception: return False
-    if r.get('gone') or r['id'] in REPORTED_CLOSED or (NOW - p).days > 30 or (r.get('city') or 'Bangalore') != 'Bangalore': return False
-    if r['kind'] in OFFER and r.get('avail'):
-        try:
-            if dt.date.fromisoformat(r['avail'][:10]) < NOW.date() - dt.timedelta(days=21): return False
-        except Exception: pass
-    return True
+    if r.get('gone') or r['id'] in REPORTED_CLOSED or (r.get('city') or 'Bangalore') != 'Bangalore': return False
+    if r['kind'] in OFFER: return is_open(p, r.get('avail'), NOW)
+    return (NOW - p).days <= 30
 rows = sorted((row for row in d['rows'] if live(row)), key=lambda row: row['posted'], reverse=True)
 # SEO layer 2 (20 Nov): av=1 only when the poster has a photo, so the app never asks /api/avatar for a missing one (404)
 AVS = {f[:-4] for f in os.listdir('server/avatars') if f.endswith('.jpg')} if os.path.isdir('server/avatars') else set()

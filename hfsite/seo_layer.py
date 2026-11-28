@@ -447,7 +447,7 @@ def near_page(sl, x):
         if best: faq_x.append({'id': 'office-areas', 'q': f'Which areas are good to live in near {name}?', 'a': 'Areas with places now, closest first: ' + ', '.join(f'{a} ({d:.1f} km)' for d, a, n in sorted(best)) + '. Travel time depends on traffic.'})
     if rs:
         rng = f' A single room in a shared flat typically costs {money(s_["median"])} a month.' if s_['median'] else (f' Rents start at {money(s_["any"])} a month.' if s_['any'] else '')
-        answer = f'{len(rs)} rooms, flats and PGs are within {rad:g} km of {label}, posted in the last 30 days.{rng}'
+        answer = f'{len(rs)} rooms, flats and PGs are within {rad:g} km of {label}, posted in the last few weeks.{rng}'
     else:
         answer = f'No place within {rad:g} km of {label} is listed right now. New places come in every day: see the nearest areas below or search all of Bangalore.'
     crumb_items = [('Home', '/'), ('Bangalore', '/bangalore/'), ('Near offices and metro', '/bangalore/near/'), (f'Near {short}', path)]
@@ -544,7 +544,7 @@ def rent_report():
 <section class="sec"><h2>Bangalore at a glance</h2>{ctab}</section>
 <section class="sec"><h2>Rent and supply by area</h2>{table}</section>
 <section class="sec"><h2>How we count</h2><div class="prose">
-<p>We use every live place on HiFlatmate: rooms, whole flats and PGs posted in the last 30 days that are still open. A repost or the same flat posted by two people counts once. Posts that look like broker posts are left out.</p>
+<p>We use every live place on HiFlatmate: rooms, whole flats and PGs posted in the last few weeks that are still open. A repost or the same flat posted by two people counts once. Posts that look like broker posts are left out.</p>
 <p>The median is the middle value: half of the places cost less, half cost more. We show a median only when an area has at least 3 values. The number in brackets is the number of single-room rents behind the median.</p>
 <p>Rent is the monthly amount in the post. Maintenance, electricity and food are usually extra. Deposits are for single rooms only. Small areas and new areas change fast, so check the date above.</p>
 </div></section>

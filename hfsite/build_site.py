@@ -98,15 +98,10 @@ def slug_of(r): return slug(title_of(r) + ('-' + FOR[r['for']] if r.get('for') i
 
 def is_live(r):
     if r.get('gone') or r['id'] in REPORTED_CLOSED: return False
-    if (NOW - posted(r)).days > 30: return False
-    a = r.get('avail')
-    if a:
-        try:
-            if dt.date.fromisoformat(a[:10]) < TODAY - dt.timedelta(days=21): return False
-        except Exception: pass
-    return True
+    return is_open(posted(r), r.get('avail'), NOW)
 offers = sorted([r for r in ROWS if r['kind'] in OFFER and (r.get('city') or 'Bangalore') == 'Bangalore'], key=posted, reverse=True)
 import sys; sys.path.insert(0, HERE)
+from live_rule import is_open
 LIVE = [row for row in offers if is_live(row)]
 GONE = [row for row in offers if not is_live(row)]
 DUP = {}
@@ -565,7 +560,7 @@ for a in sorted(AREA_PAGES):
     indexable = bool(tx.get('guide'))   # the page exists only while it meets its threshold (or is held 7 days)
     fem_ok = PS.hold(f'{path}female/', sum(r.get('for') == 'Female' for r in rs) >= 5)
     rng = f' Single rooms in shared flats cost {money(s["min"])} to {money(s["max"])} a month (typical {money(s["median"])}).' if s['median'] and s['rooms'] >= 2 else ''
-    answer = f'HiFlatmate has {s["n"]} rooms, flats and PGs in {a}{" (" + ALSO[a] + ")" if a in ALSO else ""}, posted in the last 30 days.{rng}'
+    answer = f'HiFlatmate has {s["n"]} rooms, flats and PGs in {a}{" (" + ALSO[a] + ")" if a in ALSO else ""}, posted in the last few weeks.{rng}'
     title = f'Flats and Flatmates in {a}, Bangalore: {s["n"]} rooms{" from " + money(s["min"]) if s["min"] else ""} | HiFlatmate'
     desc = f'{s["n"]} rooms, flats and PGs in {a}, Bangalore. Rent, deposit, move-in date and nearest metro for each. Updated {UPDATED}.'
     cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), (a, path)])
@@ -606,7 +601,7 @@ for a in sorted(AREA_PAGES):
         bodyf = f'''{head(f'Female Flatmates in {a}, Bangalore: {len(fem)} rooms for women | HiFlatmate', f'{len(fem)} rooms and flats for women in {a}, Bangalore. Rent, deposit, move-in date and metro for each.', fp, 'index,follow' if indexable else 'noindex,follow', f'/assets/og/{sl}.png', [ldf])}
 {header()}<div class="gut">{crf}</div>
 <main class="page gut"><div class="wrap"><h1>Female flatmates in {esc(a)}, Bangalore</h1>
-<p class="answer">{len(fem)} places in {esc(a)} are for women, posted in the last 30 days.{" Single rooms typically cost " + money(sf["median"]) + " a month." if sf["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
+<p class="answer">{len(fem)} places in {esc(a)} are for women, posted in the last few weeks.{" Single rooms typically cost " + money(sf["median"]) + " a month." if sf["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
 <section class="sec"><div class="grid">{''.join(card(r) for r in fem)}</div><p><a class="more" href="{path}">All places in {esc(a)} →</a></p></section>
 {(lambda fq: f'<section class="sec"><h2>Questions about rooms for women in {esc(a)}</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('area-female', fem, a, [], 'areas', None, {'area': a}))}</div></main>{footer()}'''
         write(fp, bodyf)
@@ -629,8 +624,8 @@ for sl, h1, noun, f, q in NEEDS:
     s = stats_for(rs)
     cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), (h1.replace(' in Bangalore', ''), path)])
     by_a = Counter(r.get('loc') for r in rs if r.get('loc') in AREA_PAGES)
-    npg = extra_pages(path, h1, f'{len(rs)} {noun} in Bangalore, posted in the last 30 days.', h1, rs, PER_PAGE, lambda r, e: card(r, eager=e), [('Home', '/'), ('Bangalore', '/bangalore/'), (h1.replace(' in Bangalore', ''), path)])
-    body = f'''{head(f'{h1}: {len(rs)} places | HiFlatmate', f'{len(rs)} {noun} in Bangalore, posted in the last 30 days. Rent, deposit, move-in date and nearest metro for each.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
+    npg = extra_pages(path, h1, f'{len(rs)} {noun} in Bangalore, posted in the last few weeks.', h1, rs, PER_PAGE, lambda r, e: card(r, eager=e), [('Home', '/'), ('Bangalore', '/bangalore/'), (h1.replace(' in Bangalore', ''), path)])
+    body = f'''{head(f'{h1}: {len(rs)} places | HiFlatmate', f'{len(rs)} {noun} in Bangalore, posted in the last few weeks. Rent, deposit, move-in date and nearest metro for each.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1>
 <p class="answer">Explore {esc(noun)} in Bangalore. New listings added every day.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
@@ -655,7 +650,7 @@ for sl, (h, pt, near) in NEAR.items():
     body = f'''{head(f'Flatmates near {name}: {len(rs)} rooms within 5 km | HiFlatmate', f'{len(rs)} rooms, flats and PGs within 5 km of {name}, Bangalore, nearest first. Best areas to live for this office.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Flatmates near {esc(name)}</h1>
-<p class="answer">{len(rs)} rooms, flats and PGs are within 5 km of {esc(name)}, posted in the last 30 days.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
+<p class="answer">{len(rs)} rooms, flats and PGs are within 5 km of {esc(name)}, posted in the last few weeks.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
 <section class="sec"><h2>Best areas for {esc(name)}</h2><div class="tiles">{best_html}</div>{f'<p class="prose" style="margin-top:12px">{esc(tx["about"])}</p>' if tx.get('about') else ''}{hub_offices_here(sl)}</section>
 <section class="sec"><h2>Places nearest first</h2><div class="grid">{''.join(card(r, (name, d), eager=i < 2) for i, (d, r) in enumerate(near[:PER_PAGE]))}</div>{pager(path, extra_pages(path, f'Flatmates near {name}', f'Rooms, flats and PGs within 5 km of {name}, nearest first.', f'Flatmates near {name}', near, PER_PAGE, lambda x, e: card(x[1], (name, x[0]), eager=e), [('Home', '/'), ('Bangalore', '/bangalore/'), (f'Near {name}', path)]), 1)}
 <p><a class="more" href="/app/?near={qs(name)}">Change distance or filters →</a></p></section>{alert_box('near=' + qs(name), 'near ' + name)}</div></main>{footer()}'''
@@ -801,7 +796,7 @@ simple('/how-it-works/', 'How HiFlatmate works', 'How HiFlatmate works | HiFlatm
        '''<p><b>1. Search for free.</b> Type your office, college or area. You see every matching place with photos, rent, deposit, move-in date, who lives there and the nearest metro. No login needed.</p>
 <p><b>2. Shortlist.</b> Log in with your phone or Google to save places and get an email when a new place matches.</p>
 <p><b>3. Unlock and message.</b> Standard prices are ₹499 for Single (one listing for 30 days) and ₹699 for All Access (every listing for 90 days, including new listings). The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment. You get the poster's contact and the full post. You talk to the person directly. We charge no brokerage and take nothing from the rent.</p>
-<p><b>New places every day.</b> New listings are added every day. We show each one in the same format: rent, deposit, move-in date, area, photos and who lives there. Posts that look like broker posts are left out, and a place leaves the site 30 days after it was posted.</p>
+<p><b>New places every day.</b> New listings are added every day. We show each one in the same format: rent, deposit, move-in date, area, photos and who lives there. Posts that look like broker posts are left out, and a place leaves the site 14 days after its move-in date, or 21 days after its newest post when it gives no date, and at once when the post is deleted or the place is taken.</p>
 <p><b>Too busy to call?</b> With Concierge (standard ₹2,499), we check availability and your agreed requirements with the poster and send up to 5 availability-checked matches within 48 hours of your completed brief. Viewing support and All Access for 90 days are included. <a href="/pricing/#find">See how it works</a>.</p>
 <p><b>Is this your post?</b> Open it and choose "I posted this: remove it". We remove it within 2 working days.</p>''')
 simple('/safety/', 'Safety when you look for a room', 'Safety tips for finding flatmates in Bangalore | HiFlatmate', 'How to avoid rent and token-money scams when you look for a room or flatmates in Bangalore.',
