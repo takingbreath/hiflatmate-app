@@ -40,7 +40,8 @@ class PageState:
         body = m.group(0) if m else html
         head = ' '.join(_re.findall(r'<title>[^<]*</title>|<meta name="(?:description|robots)" content="[^"]*">', html))
         t = head + body
-        t = _re.sub(r'<a class="card" href="[^"]*" data-id="([^"]+)">.*?</a>', r'[card \1]', t, flags=_re.S)
+        # 29 Nov 2026: cards also carry data-listing-card; without [^>]* the card (with its view count) stayed in the hash
+        t = _re.sub(r'<a class="card" href="[^"]*" data-id="([^"]+)"[^>]*>.*?</a>', r'[card \1]', t, flags=_re.S)
         t = _re.sub(r'(<a class="tile[^"]*"[^>]*>[^<]*)<span>[^<]*</span>', r'\1', t)          # other pages' counts on tiles
         t = _re.sub(r'\b\d+ h ago\b|\b\d+ days ago\b|\byesterday\b|\bjust now\b', '', t)
         t = _re.sub(r'\d+ new today\.?|New today|Newest places|🔥 In demand ·?|\d+ (?:people|person) interested ·?', '', t)
