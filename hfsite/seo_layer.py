@@ -133,7 +133,7 @@ def hub_links():
     out = ''
     if ms: out += '<section class="sec"><h2>Near a metro station</h2><div class="tiles">' + ''.join(t(*y) for y in ms) + '</div></section>'
     if offs: out += ('<section class="sec"><h2>More offices and tech parks</h2><div class="tiles">' + ''.join(t(*y) for y in offs[:24]) + '</div>'
-                     f'<p><a class="more" href="/bangalore/near/">All {sum(1 for x in NP.values() if x["state"] == "index") + len(NEAR_PAGES)} offices, colleges and metro stations →</a></p></section>')
+                     '<p><a class="more" href="/bangalore/near/">All offices, colleges and metro stations →</a></p></section>')
     out += '<section class="sec"><h2>Rents by area</h2><p class="prose">Typical single-room rent, deposit and the number of places in each area, from live posts. <a href="/bangalore/rent-report/">Open the Bangalore rent report →</a></p></section>'
     return out
 
@@ -403,6 +403,48 @@ def _best_areas(pt, rs):
 def _area_tiles(best):
     return ''.join((f'<a class="tile col" href="/bangalore/{AREA[a]}/">' if a in AREA_PAGES else '<div class="tile col">') + f'<b>{esc(a)}</b><small>{d:.1f} km away · {n} {"place" if n == 1 else "places"}</small>' + ('</a>' if a in AREA_PAGES else '</div>') for d, a, n in best)
 
+# ---------- 30 Nov 2026 (owner): office pages for women and for men ----------
+NEAR_SUBS = [('female', 'Female', 'women', 'For women', 'a woman flatmate'), ('male', 'Male', 'men', 'For men', 'a man flatmate')]
+_SUB_PLAN, _SUB_SEEN = {}, defaultdict(list)   # parent path -> keys made; key -> [(pt, rad, first-page ids)] of pages made
+def _near_sub_plan(path, near, pt, rad):
+    """Which sub pages a near page gets: 5+ places for that group (7-day hold), and the first-page places must not overlap
+    70%+ both ways with a sub page already made within 1 km with the same radius (the seo_check 'overlap' rule).
+    Hub offices are planned first, so the bigger page keeps its sub pages."""
+    if path in _SUB_PLAN: return _SUB_PLAN[path]
+    keys = []
+    for key, val, w, chip, who in NEAR_SUBS:
+        ids = {r['id'] for _, r in [y for y in near if y[1].get('for') == val][:PER_PAGE]}
+        if not PS.hold(f'{path}{key}/', len(ids) >= 5): continue
+        if any(rd == rad and km(p2, pt) <= 1.0 and len(ids & s2) >= 0.7 * len(ids) and len(ids & s2) >= 0.7 * len(s2) for p2, rd, s2 in _SUB_SEEN[key]): continue
+        _SUB_SEEN[key].append((pt, rad, ids)); keys.append(key)
+    _SUB_PLAN[path] = keys
+    return keys
+def near_sub_chips(path, near, pt, rad):
+    ch = ''.join(f'<a class="chip" href="{path}{key}/">{chip} <span aria-hidden="true">↗</span></a>' for key, val, w, chip, _ in NEAR_SUBS if key in _near_sub_plan(path, near, pt, rad))
+    return f'<div class="chips" style="margin-top:10px">{ch}</div>' if ch else ''
+def near_subs(path, name, pt, near, rad, crumb_items, idx, kind, where=None):
+    """near = [(km, row)] nearest first; name goes into the app link, where (name plus place, unique) into the page text."""
+    app_name, name = name, where or name
+    for key, val, w, chip, who in NEAR_SUBS:
+        if key not in _near_sub_plan(path, near, pt, rad): continue
+        sp = f'{path}{key}/'; sub = [(d, r) for d, r in near if r.get('for') == val]; srs = [r for _, r in sub]; ss = stats_for(srs)
+        h1 = f'Rooms for {w} near {name}'
+        cr_, ld_ = crumbs(list(crumb_items) + [(chip, sp)])
+        areas = Counter(r.get('loc') for r in srs if r.get('loc'))
+        top = [a for a, _ in areas.most_common(4)]
+        typ = f' A single room typically costs {money(ss["median"])} a month.' if ss['median'] else ''
+        faqs = [{'id': f'near-{key}-only', 'q': f'Are these rooms only for {w}?', 'a': f'Each place says who it is for. "{chip}" means the poster asked for {who}. Ask the poster about guests and house rules before you pay anything.'}]
+        if top: faqs.append({'id': f'near-{key}-areas', 'q': f'Which areas near {name} have rooms for {w}?', 'a': 'Most of these places are in ' + ', '.join(top) + '. Travel time depends on traffic.'})
+        faqs.append({'id': f'near-{key}-check', 'q': 'Is the place still available?', 'a': 'Places go fast. Use Check availability on a place, or open the full search to see the newest places first.'})
+        body = f'''{head(f'PG and Rooms for {w.title()} near {name} | HiFlatmate', f'Rooms, flats and PGs for {w} within {rad:g} km of {name}, Bangalore, nearest first. Rent, deposit and distance for each place.', sp, 'index,follow' if idx else 'noindex,follow', '/assets/og/bangalore.png', [ld_])}
+{header()}<div class="gut">{cr_}</div>
+<main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1>
+<p class="answer">Places within {rad:g} km of {esc(name)} that ask for {who}, nearest first.{typ}</p><p class="updated">Updated {UPDATED}</p>
+<section class="sec"><div class="grid">{''.join(card(r, (name, d), eager=i < 2) for i, (d, r) in enumerate(sub[:PER_PAGE]))}</div><p><a class="more" href="{path}">All places near {esc(name)} →</a></p></section>
+<section class="sec"><h2>Questions about rooms for {w} near {esc(name)}</h2>{faq_block(faqs)}</section></div></main>{footer()}'''
+        write(sp, body, ('/app/?' + urllib.parse.urlencode([('near', app_name), ('lat', pt[0]), ('lng', pt[1]), ('for', val), ('src', f'seo-{kind}-{w}')]), f'See all places for {w} near {name}'))
+        if idx: SITEMAP_PAGES.append((sp, lastmod(srs)))
+
 def near_page(sl, x):
     path = nurl(sl); name = x['name']; rs = [r for _, r in x['near']]; s_ = stats_for(rs) if rs else None
     idx = x['state'] == 'index'
@@ -464,7 +506,7 @@ def near_page(sl, x):
     body = f'''{head(title, desc, path, 'index,follow' if idx else 'noindex,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1>{info}
-<p class="answer">{esc(answer)}</p>{f'<p class="prose asof">As of {UPDATED}: {esc(as_of_near(rs, rad))} <a href="/bangalore/rent-report/">Bangalore rent report</a></p>' if rs else ''}<p class="updated">Updated {UPDATED}</p>
+<p class="answer">{esc(answer)}</p>{near_sub_chips(path, x['near'], pt, rad) if idx and not is_m else ''}{f'<p class="prose asof">As of {UPDATED}: {esc(as_of_near(rs, rad))} <a href="/bangalore/rent-report/">Bangalore rent report</a></p>' if rs else ''}<p class="updated">Updated {UPDATED}</p>
 {stat_boxes(s_, "near="+qs(label if is_m else name)+"&lat="+str(pt[0])+"&lng="+str(pt[1])) if rs else ''}
 {lst}
 {alert_box(f'near={qs(label if is_m else name)}&lat={pt[0]}&lng={pt[1]}', 'near ' + short) if rs else ''}
@@ -476,6 +518,7 @@ def near_page(sl, x):
 </div></main>{footer()}'''
     write(path, body, ('/app/?' + urllib.parse.urlencode([('near', label if is_m else name), ('lat', pt[0]), ('lng', pt[1]), ('src', 'seo-' + x['type'])]), f'See all places near {short}') if rs else None)   # 30 Nov 2026: app button
     if idx: SITEMAP_PAGES.append((path, lastmod(rs)))
+    if idx and not is_m: near_subs(path, name, pt, x['near'], rad, crumb_items, True, x['type'], x['where'])
 
 def hub_offices_here(sl):
     kids = CHILDREN.get(sl, [])
@@ -484,16 +527,16 @@ def hub_offices_here(sl):
 def near_index():
     path = '/bangalore/near/'
     cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), ('Near offices and metro', path)])
-    def tiles(items): return '<div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(sl)}">{esc(n)}<span>{c}</span></a>' for sl, n, c in items) + '</div>'
+    def tiles(items): return '<div class="tiles">' + ''.join(f'<a class="tile" href="{nurl(sl)}">{esc(n)}</a>' for sl, n, c in items) + '</div>'   # 30 Nov 2026: no place counts
     ms = sorted(((sl, x['name'], len(x['near'])) for sl, x in NP.items() if x['type'] == 'metro' and x['state'] == 'index'), key=lambda y: y[1])
     hubs_ = [(sl, NEAR[sl][0][0], len(NEAR[sl][2])) for sl in sorted(NEAR_PAGES)]
     offs = sorted(((sl, x['where'], len(x['near'])) for sl, x in NP.items() if x['type'] == 'office' and x['state'] == 'index'), key=lambda y: y[1].lower())
     cols = sorted(((sl, x['name'], len(x['near'])) for sl, x in NP.items() if x['type'] == 'college' and x['state'] == 'index'), key=lambda y: y[1].lower())
     n = len(ms) + len(hubs_) + len(offs) + len(cols)
-    body = f'''{head('Rooms near Offices, Colleges and Metro Stations in Bangalore | HiFlatmate', f'Rooms, flats and PGs near {n} offices, tech parks, colleges and Namma Metro stations in Bangalore. Each page lists live places nearest first, with typical rent.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
+    body = f'''{head('Rooms near Offices, Colleges and Metro Stations in Bangalore | HiFlatmate', f'Rooms, flats and PGs near offices, tech parks, colleges and Namma Metro stations in Bangalore. Each page lists live places nearest first, with typical rent.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Rooms near offices, colleges and metro stations</h1>
-<p class="answer">Pick your office, college or metro station. Each page lists the live rooms, flats and PGs around it, nearest first, with the typical rent and the best areas to live. The number on each tile is the number of places nearby now.</p><p class="updated">Updated {UPDATED}</p>
+<p class="answer">Pick your office, college or metro station. Each page lists the live rooms, flats and PGs around it, nearest first, with the typical rent and the best areas to live.</p><p class="updated">Updated {UPDATED}</p>
 <section class="sec"><h2>Tech parks</h2>{tiles(hubs_)}</section>
 {f'<section class="sec"><h2>Namma Metro stations</h2>{tiles(ms)}</section>' if ms else ''}
 {f'<section class="sec"><h2>Offices</h2>{tiles(offs)}</section>' if offs else ''}

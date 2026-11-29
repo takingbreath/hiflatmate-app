@@ -168,6 +168,7 @@ def area_pt(name): return GEO.get(name)
 def head(title, desc, path, robots='index,follow', og_img='/assets/og/bangalore.png', ld=None, body_cls='', extra='', inline_css=False):
     title=re.sub(r'\b[\d,]+ (?=(?:places|rooms|listings)\b)', '', title)
     desc=re.sub(r'\b[\d,]+ (?=(?:places|rooms|listings)\b)', '', desc)
+    desc=desc[:1].upper()+desc[1:]   # 30 Nov 2026: a removed count must not leave a small first letter
     url = SITE + path
     lds = ''.join(f'<script type="application/ld+json">{json.dumps(x, ensure_ascii=False)}</script>' for x in (ld or []))
     return f'''<!doctype html>
@@ -316,6 +317,7 @@ def write(path, content, cta=None):
         content=re.sub(r'\b[\d,]+ (?=(?:live )?(?:places|listings)\b)', '', content)
         content=re.sub(r'\b[\d,]+ new today\b', 'New listings added daily', content)
         content=re.sub(r'\b[\d,]+ (?=rooms, flats and PGs\b)', '', content)
+        content=re.sub(r'(class="answer">)([a-z])', lambda m: m.group(1)+m.group(2).upper(), content)   # "places in X are..." -> "Places in X are..."
     # Display punctuation consistently without rewriting stored listing descriptions.
     content = content.replace(chr(8212), ' - ')
     content = PS.stamp(path, content)
@@ -803,15 +805,17 @@ for sl, (h, pt, near) in NEAR.items():
     best = sorted(((km(pt, area_pt(a)) if area_pt(a) else 9, a, n) for a, n in areas.items()), key=lambda x: (x[0] > 3.5, -x[2], x[0]))[:5]
     tx = TX['hubs'].get(name, {})
     cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), (f'Near {name}', path)])
-    best_html = ''.join((f'<a class="tile col" href="/bangalore/{AREA[a]}/">' if a in AREA_PAGES else '<div class="tile col">') + f'<b>{esc(a)}</b><small>{d:.1f} km away · {n} {"place" if n == 1 else "places"}</small>' + ('</a>' if a in AREA_PAGES else '</div>') for d, a, n in best)
+    best_html = ''.join((f'<a class="tile col" href="/bangalore/{AREA[a]}/">' if a in AREA_PAGES else '<div class="tile col">') + f'<b>{esc(a)}</b><small>{d:.1f} km away</small>' + ('</a>' if a in AREA_PAGES else '</div>') for d, a, n in best)
     body = f'''{head(f'Flatmates near {name}: {len(rs)} rooms within 5 km | HiFlatmate', f'{len(rs)} rooms, flats and PGs within 5 km of {name}, Bangalore, nearest first. Best areas to live for this office.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>Flatmates near {esc(name)}</h1>
 <p class="answer">{len(rs)} rooms, flats and PGs are within 5 km of {esc(name)}, posted in the last few weeks.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
+{near_sub_chips(path, near, pt, 5)}
 <section class="sec"><h2>Best areas for {esc(name)}</h2><div class="tiles">{best_html}</div>{f'<p class="prose" style="margin-top:12px">{esc(tx["about"])}</p>' if tx.get('about') else ''}{hub_offices_here(sl)}</section>
 <section class="sec"><h2>Places nearest first</h2><div class="grid">{''.join(card(r, (name, d), eager=i < 2) for i, (d, r) in enumerate(near[:PER_PAGE]))}</div>{pager(path, extra_pages(path, f'Flatmates near {name}', f'Rooms, flats and PGs within 5 km of {name}, nearest first.', f'Flatmates near {name}', near, PER_PAGE, lambda x, e: card(x[1], (name, x[0]), eager=e), [('Home', '/'), ('Bangalore', '/bangalore/'), (f'Near {name}', path)]), 1)}
 <p><a class="more" href="/app/?near={qs(name)}">Change distance or filters →</a></p></section>{alert_box('near=' + qs(name), 'near ' + name)}</div></main>{footer()}'''
     write(path, body, ('/app/?' + urllib.parse.urlencode([('near', name), ('lat', pt[0]), ('lng', pt[1]), ('src', 'seo-near')]), f'See all places near {name}')); SITEMAP_PAGES.append((path, lastmod(rs)))
+    near_subs(path, name, pt, near, 5, [('Home', '/'), ('Bangalore', '/bangalore/'), (f'Near {name}', path)], True, 'near')
 
 seo_write()   # SEO layer 2 pages (metro, offices, colleges, near index, rent report, guides)
 
