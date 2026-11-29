@@ -7,6 +7,9 @@ NAVY, NAVY2, LAV, BLUSH, WHITE = (35, 41, 70), (18, 22, 41), (184, 193, 236), (2
 SUP = '/System/Library/Fonts/Supplemental/'
 SERIF = SUP + 'Georgia Bold.ttf' if os.path.exists(SUP + 'Georgia Bold.ttf') else SUP + 'Arial Bold.ttf'
 SANS_B, SANS = SUP + 'Arial Bold.ttf', SUP + 'Arial.ttf'
+if not os.path.exists(SANS):   # 29 Nov 2026: the server (Linux) has no Mac fonts; free DejaVu fonts, share images only
+    DJ = '/usr/share/fonts/truetype/dejavu/'
+    SERIF, SANS_B, SANS = DJ + 'DejaVuSerif-Bold.ttf', DJ + 'DejaVuSans-Bold.ttf', DJ + 'DejaVuSans.ttf'
 F = lambda p, s: ImageFont.truetype(p, s)
 OFFER = {'Room in shared flat', 'Whole flat for rent', 'PG / co-living'}
 slug = lambda s: re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower())).strip('-')
