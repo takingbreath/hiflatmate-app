@@ -1,5 +1,5 @@
 """HiFlatmate customer API."""
-import base64, hashlib, hmac, json, math, os, re, secrets, sqlite3, time, urllib.parse
+import base64, datetime as dt, hashlib, hmac, json, math, os, re, secrets, sqlite3, time, urllib.parse
 from html import escape as html_esc
 from contextlib import closing
 import httpx
@@ -1011,6 +1011,30 @@ async def parse(req: Request):
     return {'filters': f, 'near': near}
 
 # ---------- conversion journey: one free unlock, linked identities, contact outcomes ----------
+@app.get('/api/place-status')
+def place_status(req: Request, id: str):
+    """Owner, 30 Nov 2026: every place keeps its page; its status shows only after login ("Check availability").
+    available: live (contact flow as usual); not_sure: closed by age, posted up to 60 days ago; likely_taken: older;
+    taken: the poster said it is filled or a customer reported it closed. similar: the app with the same area, type, gender."""
+    u = user(req)
+    if not u: raise HTTPException(401, 'Log in to check availability.')
+    limit('pstat:' + str(u['id']), 200, 3600)
+    sid = id.strip().lower()[:6]
+    if sid in withheld_listings(): return {'status': 'review'}
+    pi = placedb.info(BASE, sid)
+    live = sid in live_places() and sid not in closed_ids()
+    if not pi and not live: raise HTTPException(404, 'Unknown place.')
+    inf = (pi or {}).get('info') or {}
+    q = [(k, v) for k, v in (('area', inf.get('area')), ('kind', {'Room in shared flat': 'room', 'Whole flat for rent': 'flat', 'PG / co-living': 'pg'}.get(inf.get('kind'))),
+                            ('for', inf.get('for') if inf.get('for') in ('Female', 'Male') else None)) if v]
+    out = {'title': inf.get('title'), 'posted': (inf.get('posted') or '')[:10], 'url': (pi or {}).get('url'),
+           'similar': '/app/?' + urllib.parse.urlencode(q + [('src', 'check-availability')])}
+    if live: return {**out, 'status': 'available'}
+    if inf.get('taken') or sid in closed_ids(): return {**out, 'status': 'taken'}
+    try: age = (dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).replace(tzinfo=None) - dt.datetime.fromisoformat(inf['posted'][:16])).days
+    except Exception: age = 999
+    return {**out, 'status': 'not_sure' if age <= 60 else 'likely_taken'}
+
 def live_places(): return placedb.live(BASE)
 
 def withheld_listings(): return set(_json_cached(f'{BASE}/data/withheld_listings.json').get('held', {}))

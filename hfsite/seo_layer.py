@@ -474,7 +474,7 @@ def near_page(sl, x):
 {extra_sec}
 <p class="note"><a href="/bangalore/near/">All offices, colleges and metro stations</a> · <a href="/bangalore/rent-report/">Bangalore rent report</a></p>
 </div></main>{footer()}'''
-    write(path, body)
+    write(path, body, ('/app/?' + urllib.parse.urlencode([('near', label if is_m else name), ('lat', pt[0]), ('lng', pt[1]), ('src', 'seo-' + x['type'])]), f'See all places near {short}') if rs else None)   # 30 Nov 2026: app button
     if idx: SITEMAP_PAGES.append((path, lastmod(rs)))
 
 def hub_offices_here(sl):

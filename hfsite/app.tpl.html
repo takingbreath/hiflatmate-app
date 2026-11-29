@@ -1079,7 +1079,7 @@ document.addEventListener('click',e=>{
   if(a==='undoreset'){if(resetUndo){searchKeys.forEach(k=>S[k]=resetUndo[k]);setKeys.forEach(k=>S[k]=new Set(resetUndo[k]));resetUndo=null;document.getElementById('q').value=S.ai||S.q;update();T('browse_filters_reset_undone');}return;}
   if(a==='removefilter'){removeFilter(v,t.dataset.value);resetUndo=null;update();T('filter_removed',{filter:v,results:RES()});return;}
   if(a==='phone'){ S.phone=!S.phone; frame.classList.toggle('phone',S.phone); t.setAttribute('aria-pressed',String(S.phone)); sizeClass(); return; }
-  if(a==='open'){ const rr=DATA.find(x=>x.id===v);if(!rr){toast('This place is no longer available. Please choose another.');return;} T('view_item',{item_id:v,page:'app',area:rr.loc,kind:rr.kind,price:rr.rent||undefined,result_group:t.closest('[data-result-group]')?.dataset.resultGroup||(t.hidden?'direct':'exact'),room_preference:S.forG,near:S.near?S.near.name:undefined,from_link:!!t.hidden||undefined}); fetch('/api/view',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v})}).catch(()=>{}); if(!LOCK[v]) fetchLock(v); if(new URLSearchParams(location.search).get('open')!==v){ try{ history.pushState({open:v},'',urlWith(v)); }catch(e){} } S.panel=null; S.open=v; S.sheet='detail'; sheet.hidden=false; scrim.hidden=false; renderDetail(); sheet.querySelector('.x')?.focus({preventScroll:true}); update(); return; }
+  if(a==='open'){ const rr=DATA.find(x=>x.id===v);if(!rr){checkPlace(v);return;} T('view_item',{item_id:v,page:'app',area:rr.loc,kind:rr.kind,price:rr.rent||undefined,result_group:t.closest('[data-result-group]')?.dataset.resultGroup||(t.hidden?'direct':'exact'),room_preference:S.forG,near:S.near?S.near.name:undefined,from_link:!!t.hidden||undefined}); fetch('/api/view',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id:v})}).catch(()=>{}); if(!LOCK[v]) fetchLock(v); if(new URLSearchParams(location.search).get('open')!==v){ try{ history.pushState({open:v},'',urlWith(v)); }catch(e){} } S.panel=null; S.open=v; S.sheet='detail'; sheet.hidden=false; scrim.hidden=false; renderDetail(); sheet.querySelector('.x')?.focus({preventScroll:true}); update(); return; }
   if(a==='close'){ closeDetailUrl(); closeSheet(); update(); return; }
   if(a==='copylink'){ const u=LINK(v), done=()=>{ toast('Link copied. Send it to anyone.'); T('share',{method:'copy',item_id:v,page:'app'}); };
     const old=()=>{ const i=document.getElementById('shl'); if(i){ i.focus(); i.select(); try{ document.execCommand('copy'); done(); }catch(e){} } };
@@ -1133,7 +1133,7 @@ function prepareDetailHistory(id){
     history.pushState({...state,hfResults:true,open:id},'',urlWith(id));
   }catch(e){}
 }
-function closeDetailUrl(){ if(S.sheet!=='detail') return; try{ if(history.state&&history.state.open) history.back(); else if(new URLSearchParams(location.search).get('open')) history.replaceState(null,'',urlWith(null)); }catch(e){} }
+function closeDetailUrl(){ if(S.sheet!=='detail'&&S.sheet!=='status') return; try{ if(history.state&&history.state.open) history.back(); else if(new URLSearchParams(location.search).get('open')) history.replaceState(null,'',urlWith(null)); }catch(e){} }
 addEventListener('popstate',()=>{ const id=new URLSearchParams(location.search).get('open');
   if(id&&id!==S.open&&DATA.some(x=>x.id===id)){ const b=document.createElement('button'); b.dataset.act='open'; b.dataset.v=id; b.hidden=true; document.body.appendChild(b); b.click(); b.remove(); }
   else if(!id&&S.sheet==='detail'){ closeSheet(); update(); } });
@@ -1187,6 +1187,27 @@ function syncSearchUrl(){
 }
 function persistSearch(){try{const state={at:Date.now(),scroll:window.scrollY};searchKeys.forEach(k=>state[k]=S[k]);setKeys.forEach(k=>state[k]=[...S[k]]);sessionStorage.setItem('hf:search',JSON.stringify(state));}catch(e){}}
 window.hfSearch={persist:persistSearch};
+// Owner, 30 Nov 2026: every place keeps its page; a place that is not in the live list shows its status only after login.
+const CHECK_TEXT={not_sure:['Availability not confirmed',d=>`This place was posted on ${d}. We have not confirmed that it is still available. Places like this one often go within a few weeks.`],
+  likely_taken:['Most likely taken',d=>`This place was posted on ${d}. It is most likely taken by now.`],
+  taken:['No longer available',()=>'This place is no longer available.'],
+  review:['Under review',()=>'We are checking the details of this listing.']};
+async function checkPlace(id){
+  S.panel=null; S.open=null; S.sheet='status'; sheet.hidden=false; scrim.hidden=false;
+  const head=t=>`<div class="sh-head"><h2>${esc(t)}</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div>`;
+  if(!ME){ sheet.innerHTML=head('Check availability')+'<div class="sh-body"><p>Log in to see the latest status of this place.</p><p><button class="btn pri" type="button" id="chkLogin">Log in to check</button></p></div>';
+    document.getElementById('chkLogin').onclick=()=>{T('check_availability',{item_id:id,stage:'login'});toLogin(id,'check');}; T('check_availability',{item_id:id,stage:'asked'}); return; }
+  sheet.innerHTML=head('Checking this place')+'<div class="sh-body"><p class="note">Checking the status…</p></div>';
+  let d=null; try{ const r=await fetch('/api/place-status?id='+encodeURIComponent(id)); if(r.ok) d=await r.json(); }catch(e){}
+  if(S.sheet!=='status') return;
+  if(d&&d.status==='available'){ location.href='/app/?open='+encodeURIComponent(id); return; }
+  const c=d&&CHECK_TEXT[d.status];
+  if(!c){ sheet.innerHTML=head('Check availability')+'<div class="sh-body"><p>We could not check this place now. Please try again in a moment.</p></div>'; return; }
+  let posted=d.posted||''; try{ posted=new Date(d.posted+'T12:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}); }catch(e){}
+  sheet.innerHTML=head(c[0])+`<div class="sh-body">${d.title?`<p><b>${esc(d.title)}</b></p>`:''}<p>${esc(c[1](posted))}</p>`
+    +`<p><a class="btn pri" href="${esc(d.similar||'/app/')}">See similar places</a></p>${d.url?`<p class="note"><a href="${esc(d.url)}">Open the place page</a></p>`:''}</div>`;
+  T('check_availability',{item_id:id,stage:'result',status:d.status});
+}
 const toLogin=(id,intent)=>{persistSearch();const u=new URL(location.href);u.searchParams.set('restore','1');if(id)u.searchParams.set('open',id);if(intent)u.searchParams.set(intent,intent==='save'?id:'1');location.href='/login/?next='+encodeURIComponent(u.pathname+u.search);};
 addEventListener('pagehide',persistSearch);
 async function boot(){ await loadMe();

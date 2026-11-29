@@ -4,7 +4,7 @@ Reads data.json (built by build_data.py), geo/, content/area_texts.json.
 Writes: index.html (landing), bangalore/** (city, area, need, near and place pages), safety/, how-it-works/,
 robots.txt, sitemap*.xml, assets/suggest.json, assets/og/*.png, server/places_live.json, server/gone.json.
 Every page we want found shows the free facts without login, including the society name. Contact, full post text and exact location stay locked."""
-import datetime as dt, hashlib, heapq, html, json, math, os, re, shutil, statistics as st, urllib.parse
+import datetime as dt, glob, hashlib, heapq, html, json, math, os, re, shutil, statistics as st, urllib.parse
 from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -123,13 +123,39 @@ BYID = {r['id']: r for r in offers}
 G_MEM, G_REP, G_ST = defaultdict(list), {}, {}
 for r in offers: G_MEM[GROUP[r['id']]].append(r['id'])
 for r in LIVE: G_REP[GROUP[r['id']]] = r['id']; G_ST[GROUP[r['id']]] = 'live'
-for r in GONE: G_REP.setdefault(GROUP[r['id']], r['id']); G_ST.setdefault(GROUP[r['id']], 'gone')
+for r in GONE:   # the newest post of a place that is no longer live (GONE is newest first)
+    k = GROUP[r['id']]
+    if k not in G_ST: G_REP[k] = r['id']; G_ST[k] = 'gone' if r.get('gone') == 'deleted' else 'closed'
+# owner, 30 Nov 2026: a closed place keeps its page for always (neutral copy, "Check availability"); a post deleted on
+# Facebook loses its page (privacy); known taken = the poster said filled or a customer reported it closed
 for k in HELD_GROUPS:
     if k in G_MEM: G_REP[k] = G_MEM[k][0]; G_ST[k] = 'held'
 G_MEM = {k: v for k, v in G_MEM.items() if k in G_REP}
 PLACE_OF, REG = place_ids.assign(G_MEM, G_REP, G_ST, PREV_REG, lambda pid, sid: first_url(dict(BYID[sid], id=pid)),
                                  taken={r['id'] for r in ROWS}, now=NOW.strftime('%Y-%m-%dT%H:%M'))
 for r in LIVE + GONE: r['_place'] = PLACE_OF[GROUP[r['id']]]; r['_url'] = REG['places'][r['_place']]['url']
+CLOSED_REPS = [BYID[G_REP[k]] for k in G_MEM if G_ST.get(k) == 'closed']
+TAKEN = {G_REP[k] for k in G_MEM if G_ST.get(k) == 'closed' and (BYID[G_REP[k]].get('gone') == 'filled' or any(x in REPORTED_CLOSED for x in G_MEM[k]))}
+OLD_DAYS = 90   # owner, 30 Nov 2026 (privacy): pages of posts older than this show no poster name or picture
+def page_info(r):
+    """What the API needs to answer "Check availability" after login (hfapi/main.py place_status)."""
+    return {'posted': r.get('posted'), 'avail': r.get('avail'), 'taken': r['id'] in TAKEN, 'area': r.get('loc'), 'kind': r.get('kind'),
+            'for': r.get('for'), 'title': title_of(r) + (', ' + r['loc'] if r.get('loc') else '')}
+for r in LIVE + CLOSED_REPS: REG['places'][r['_place']]['info'] = page_info(r)
+# society pages (owner, 30 Nov 2026; the society name is public since 19 Nov, the exact address stays paid): a society with
+# 3+ live places gets /bangalore/society/<slug>/ (indexed from 5); its place pages link to it
+def soc_key(n): return re.sub(r'[^a-z0-9]+', ' ', (n or '').lower()).strip()
+SOC = defaultdict(lambda: {'live': [], 'old': []})
+for r in LIVE:
+    if r.get('soc') and len(soc_key(r['soc'])) >= 4: SOC[soc_key(r['soc'])]['live'].append(r)
+for r in CLOSED_REPS:
+    if r.get('soc') and soc_key(r['soc']) in SOC: SOC[soc_key(r['soc'])]['old'].append(r)
+SOC_PAGE = {}
+for k, v in SOC.items():
+    if len(v['live']) < 3: continue
+    name = Counter(r['soc'].strip() for r in v['live']).most_common(1)[0][0]
+    area = Counter(r.get('loc') for r in v['live'] if r.get('loc')).most_common(1)
+    SOC_PAGE[k] = {'name': name, 'area': area[0][0] if area else None, 'path': f'/bangalore/society/{slug(name)}/', 'index': len(v['live']) >= 5}
 NEW7 = sum(1 for r in LIVE if (NOW - posted(r)).total_seconds() < 7 * 86400)   # sales copy (20 Nov): the pass sells "new places every day", not a fixed count
 HEAT =sorted((r.get('cc', 0) or 0) + (r.get('rc', 0) or 0) for r in LIVE)
 HOT = max(5, HEAT[int(len(HEAT) * .85)] if HEAT else 5)
@@ -181,7 +207,7 @@ def footer():
 <div class="brand"><a class="logo" href="/" aria-label="HiFlatmate home"><span class="hi">hi</span>flatmate</a><p>Rooms, flats and flatmates in Bangalore. No brokerage.</p></div>
 <div class="fcols">
 <div><p class="fh">Areas</p><ul><li><a href="/bangalore/">Flats and flatmates in Bangalore</a></li>{areas}</ul></div>
-<div><p class="fh">Near offices</p><ul>{hubs}<li><a href="/bangalore/near/">All offices, colleges and metro</a></li><li><a href="/bangalore/rent-report/">Bangalore rent report</a></li><li><a href="/data/">Rent data (CSV, JSON)</a></li>{'<li><a href="/guides/">Guides</a></li>' if GUIDES else ''}{'<li><a href="/bangalore/questions/">Questions and answers</a></li>' if FAQ.get('city') else ''}</ul></div>
+<div><p class="fh">Near offices</p><ul>{hubs}<li><a href="/bangalore/near/">All offices, colleges and metro</a></li><li><a href="/bangalore/earlier/">Earlier posts by area</a></li>{'<li><a href="/bangalore/society/">Rooms by society</a></li>' if SOC_PAGE else ''}<li><a href="/bangalore/rent-report/">Bangalore rent report</a></li><li><a href="/data/">Rent data (CSV, JSON)</a></li>{'<li><a href="/guides/">Guides</a></li>' if GUIDES else ''}{'<li><a href="/bangalore/questions/">Questions and answers</a></li>' if FAQ.get('city') else ''}</ul></div>
 <div><p class="fh">HiFlatmate</p><ul><li><a href="/about/">About</a></li><li><a href="/how-it-works/">How it works</a></li><li><a href="/safety/">Safety</a></li><li><a href="/pricing/">Pricing</a></li><li><a href="/contact/">Contact us</a></li></ul></div>
 <div><p class="fh">Legal</p><ul><li><a href="/terms/">Terms</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/refund/">Refunds and cancellations</a></li><li><a href="/shipping/">Delivery policy</a></li></ul></div>
 </div></div>
@@ -200,7 +226,8 @@ def crumbs(items):
     ld = {'@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [{'@type': 'ListItem', 'position': i + 1, 'name': n, 'item': SITE + p} for i, (n, p) in enumerate(items)]}
     return '<nav class="crumbs wrap" aria-label="Breadcrumb">' + ' › '.join(out) + '</nav>', ld
 
-def card(r, dist_from=None, eager=False, sizes=None, browse=False):
+def card(r, dist_from=None, eager=False, sizes=None, browse=False, neutral=False):
+    """neutral (30 Nov 2026, earlier posts): no move-in, no 'new' or 'in demand' badge, no poster name; the post date only."""
     ph = (r.get('photos') or [])[:1]
     title = title_of(r) + (' · ' + r['loc'] if r.get('loc') else '')
     alt = photo_alt(r)
@@ -210,9 +237,9 @@ def card(r, dist_from=None, eager=False, sizes=None, browse=False):
         img=(f'<figure class="card-vibe"><picture><source media="(prefers-reduced-motion: reduce)" srcset="https://media.giphy.com/media/{esc(g["id"])}/480w_s.jpg"><img src="https://media.giphy.com/media/{esc(g["id"])}/giphy.webp" alt="Vibe illustration, no property photos shared" width="640" height="480" loading="lazy"></picture><figcaption>Vibe illustration · No photos shared · GIPHY</figcaption></figure>')
     heat = (r.get('cc') or 0) + (r.get('rc') or 0)
     new = (NOW - posted(r)).total_seconds() < 86400
-    badge = '<span class="badge">New today</span>' if new else ('<span class="badge hot">🔥 In demand</span>' if heat >= HOT else '')
+    badge = '' if neutral else '<span class="badge">New today</span>' if new else ('<span class="badge hot">🔥 In demand</span>' if heat >= HOT else '')
     stk = f'<span class="stk">{esc(r.get("vemoji") or "")} {esc(r.get("vtag") or "")}</span>' if r.get('vtag') else ''
-    av = avail_label(r)
+    av = '' if neutral else avail_label(r)
     stl = f'<span class="now">{esc(av)}</span>' if av == 'Available now' else esc(av)
     who = FOR.get(r.get('for'))
     st_ = ' · '.join(x for x in [stl, 'for ' + who if who else '', esc(r.get('home') or '')] if x)
@@ -227,7 +254,7 @@ def card(r, dist_from=None, eager=False, sizes=None, browse=False):
     return f'''<a class="card" href="{('/app/?open='+r['id']) if browse else r['_url']}" data-id="{r['id']}" data-listing-card="{r['id']}">
 <div class="ph">{img}{badge}{stk}</div>
 <div class="bd"><div class="rent">{rent}</div><div class="t">{esc(title)}</div>{('<div class="soc">🏢 ' + esc(r['soc']) + '</div>') if r.get('soc') else ''}<div class="st">{st_}</div><div class="ex">{' · '.join(ex)}</div>
-<div class="by"><span class="ini"{av_attr(r)}>{esc(by[0])}</span>{esc(by)} · {ago(r)}</div></div></a>'''
+{f'<div class="by">Posted on {posted(r).strftime("%-d %b %Y")}</div>' if neutral else f'<div class="by"><span class="ini"{av_attr(r)}>{esc(by[0])}</span>{esc(by)} · {ago(r)}</div>'}</div></a>'''
 
 # cards are 264-380 css px wide: 360w and 640w are enough (SEO layer 2: the 1280 file was picked on phones)
 CARD_SIZES = '(max-width:599px) calc(100vw - 40px), (max-width:899px) calc(50vw - 40px), 270px'
@@ -245,11 +272,14 @@ def photo_alt(r, i=None, n=None):
     s_ = ' '.join(bits + [t[0].lower() + t[1:] if bits else t]) + (' with ' + ' and '.join(room) if room else '') + (' in ' + r['loc'] if r.get('loc') else ', Bangalore')
     s_ = s_[0].upper() + s_[1:]
     return s_ + (f', photo {i} of {n}' if i else '')
+try: R2_PUB = set(json.load(open(f'{HERE}/server/pub_photos.json')))   # 30 Nov 2026: old photos live only in R2
+except FileNotFoundError: R2_PUB = set()
+def _has_pub(n): return n in R2_PUB or os.path.exists(f'{HERE}/pub_p/{n}')
 def pic(name, alt, eager=False, sizes='100vw', card=False):
     b = name[:-4]
     att = 'fetchpriority="high"' if eager else 'loading="lazy"'
-    if os.path.exists(f'{HERE}/pub_p/{b}.webp'):
-        big = f', /p/{b}-1280.webp 1280w' if os.path.exists(f'{HERE}/pub_p/{b}-1280.webp') and not card else ''
+    if _has_pub(f'{b}.webp'):
+        big = f', /p/{b}-1280.webp 1280w' if _has_pub(f'{b}-1280.webp') and not card else ''
         return (f'<picture><source type="image/webp" srcset="/p/{b}-360.webp 360w, /p/{b}.webp 640w{big}" sizes="{sizes}">'
                 f'<img src="/p/{name}" alt="{esc(alt)}" width="640" height="480" {att} decoding="async"></picture>')
     return f'<img src="/p/{name}" alt="{esc(alt)}" width="640" height="480" {att} decoding="async">'
@@ -274,7 +304,13 @@ def faq_block(faqs):
                                          + (f' <a href="{esc(f["link"]["href"])}">{esc(f["link"]["text"])}</a>' if isinstance(f.get('link'), dict) and f['link'].get('href', '').startswith('/') else '')
                                          + '</p></details>' for f in faqs) + '</div>'
 
-def write(path, content):
+def write(path, content, cta=None):
+    """cta (30 Nov 2026, owner: every SEO page leads into /app): (href, label) adds a large app button under the H1 and the
+    phone sticky bar; href carries src=seo-<page type> so the funnel can be measured per page type."""
+    if cta:
+        b = f'<a class="btn pri" data-app-link="page_cta" href="{esc(cta[0])}">{esc(cta[1])}</a>'
+        content = content.replace('</h1>', f'</h1><p class="appcta">{b}</p>', 1)
+        content = content.replace('</body>', f'<a class="stickycta" data-app-link="page_sticky" href="{esc(cta[0])}">{esc(cta[1])}</a></body>', 1)
     # Hide inventory-size marketing without altering property facts or statistical report samples.
     if '/r/' not in path and '/rent-report' not in path and not path.startswith(('/data/','/guides/')):
         content=re.sub(r'\b[\d,]+ (?=(?:live )?(?:places|listings)\b)', '', content)
@@ -434,13 +470,54 @@ def locked_preview(r):
     if k.get('words'): li.append(f'📝 The full post ({k["words"]} words)')
     return '<div class="preview">' + ''.join(rows) + (('<ul class="hl">' + ''.join(f'<li>{x}</li>' for x in li) + '</ul>') if li else '') + '</div>'
 
-def place_page(r):
+def app_like(r, src):
+    """The app with this place's area, type and gender, tagged with the page type (owner, 30 Nov 2026: every SEO page leads
+    into /app, where the funnel is measured)."""
+    q = [('area', r['loc'])] if r.get('loc') else []
+    q += [('kind', {'Room in shared flat': 'room', 'Whole flat for rent': 'flat', 'PG / co-living': 'pg'}[r['kind']])] if r.get('kind') in OFFER else []
+    q += [('for', r['for'])] if r.get('for') in ('Female', 'Male') else []
+    return '/app/?' + urllib.parse.urlencode(q + [('src', src)])
+
+# owner, 30 Nov 2026: a closed page never says whether the place is available; the poster's words about it go
+AVAIL_RX = re.compile(r',?\s*\b(?:(?:is\s+)?(?:available|vacant|free)\s+(?:now|immediately|right away|from\s+[^,.;]+)|ready\s+(?:now|to move in|for (?:immediate )?occupancy)'
+                      r'|immediate(?:ly)?\s+available|available\s+for\s+immediate\s+[a-z ]+|(?:for\s+)?immediate\s+(?:occupancy|move[- ]in|possession)|vacant)\b', re.I)
+def _neutral(t):
+    if not isinstance(t, str): return t
+    cap = t[:1].isupper(); t = AVAIL_RX.sub('', t)
+    t = re.sub(r'\s+([,.;])', r'\1', re.sub(r'\s{2,}', ' ', t)).strip(' ,;')
+    return t[:1].upper() + t[1:] if cap and t else t
+def neutral_row(r):
+    r = dict(r)
+    for f in ('summary', 'quote', 'mabout'): r[f] = _neutral(r.get(f))
+    for f in ('highlights', 'extras'):
+        if isinstance(r.get(f), list): r[f] = [x for x in (_neutral(x) for x in r[f]) if x]
+    return r
+PAGE_CACHE = f'{HERE}/server/page_cache'
+CODE_VER = hashlib.sha1(b''.join(open(f, 'rb').read() for f in sorted(glob.glob(f'{HERE}/*.py')) + sorted(f for f in glob.glob(f'{HERE}/content/faqs/*') if os.path.isfile(f))) + VER.encode()).hexdigest()[:16]
+PAGE_HITS = [0, 0]
+def place_page(r, closed=False):
+    """closed pages (30 Nov 2026): most pages over time; their HTML is reused for up to a week while the place itself,
+    its title and the code are unchanged (similar places and the footer refresh weekly), so the build time stays flat."""
+    if closed:
+        key = hashlib.sha1(json.dumps([r, TITLE_TAIL.get(r['id']), r['id'] in TAKEN, SOC_PAGE.get(soc_key(r.get('soc'))), list(TODAY.isocalendar()[:2]), CODE_VER, (NOW - posted(r)).days > OLD_DAYS],
+                                      sort_keys=True, default=str).encode()).hexdigest()
+        cf = f"{PAGE_CACHE}/{r['id']}.json"
+        try:
+            c = json.load(open(cf))
+            if c.get('key') == key:
+                PAGE_HITS[0] += 1; write(r['_url'], c['html'])
+                if r.get('loc'): SITEMAP_PLACES.append((r['_url'], posted(r).strftime('%Y-%m-%d')))
+                return
+        except (FileNotFoundError, ValueError): pass
+        PAGE_HITS[1] += 1
+        r = neutral_row(r)
     t = title_of(r); loc = r.get('loc')
     who = FOR.get(r.get('for'))
     h1 = f"{t}{', ' + loc if loc else ''}{', ' + money(r['rent']) + '/month' if r.get('rent') else ''}{', for ' + who if who else ''}"
     h1 += TITLE_TAIL.get(r['id'], '')
     title = f'{h1} | HiFlatmate'
-    desc = (r.get('summary') or h1)[:150] + (f' Move in: {r["availText"]}.' if r.get('availText') else '')
+    desc = (r.get('summary') or h1)[:150] + (f' Move in: {r["availText"]}.' if r.get('availText') and not closed else '')
+    if len(desc) < 70: desc = (desc.rstrip('. ') + '. ').lstrip('. ') + 'See the rent, deposit and photos, then check availability.'   # short summaries
     items = [('Home', '/'), ('Bangalore', '/bangalore/')] + ([(loc, f'/bangalore/{AREA[loc]}/')] if loc in AREA_PAGES else []) + [(t, r['_url'])]
     cr, ld = crumbs(items)
     photos = r.get('photos') or []
@@ -454,32 +531,39 @@ def place_page(r):
     np_ = r.get('byPosts') or 1
     heat = (r.get('cc') or 0) + (r.get('rc') or 0)
     sim = similar(r)
-    body = f'''{head(title, desc, r['_url'], 'index,follow' if loc else 'noindex,follow', og_img=('/p/' + photos[0]) if photos else '/assets/og/bangalore.png', ld=[ld])}
+    # 30 Nov 2026: what the place is (no offer and no availability: the page never says whether it is still free)
+    pld = {'@context': 'https://schema.org', '@type': {'Whole flat for rent': 'Apartment', 'Room in shared flat': 'Room'}.get(r['kind'], 'Accommodation'),
+           'name': h1, 'url': SITE + r['_url'], 'description': (r.get('summary') or h1)[:300],
+           'address': {'@type': 'PostalAddress', **({'addressLocality': loc} if loc else {}), 'addressRegion': 'Karnataka', 'addressCountry': 'IN'}}
+    if photos: pld['image'] = [SITE + '/p/' + p_ for p_ in photos[:6]]
+    m_ = re.match(r'(\d)', r.get('bhk') or '')
+    if m_ and r['kind'] == 'Whole flat for rent': pld['numberOfRooms'] = int(m_.group(1))
+    if r.get('sqft'):
+        try: pld['floorSize'] = {'@type': 'QuantitativeValue', 'value': int(r['sqft']), 'unitCode': 'FTK'}
+        except (TypeError, ValueError): pass
+    if r.get('amen'): pld['amenityFeature'] = [{'@type': 'LocationFeatureSpecification', 'name': str(x_), 'value': True} for x_ in r['amen'][:12]]
+    if r.get('lat') is not None and r.get('geo') == 'area': pld['geo'] = {'@type': 'GeoCoordinates', 'latitude': round(r['lat'], 2), 'longitude': round(r['lng'], 2)}
+    body = f'''{head(title, desc, r['_url'], 'index,follow' if loc else 'noindex,follow', og_img=('/p/' + photos[0]) if photos else '/assets/og/bangalore.png', ld=[ld, pld])}
 {header()}
 <div class="gut">{cr}</div>
 <main class="page gut" data-place="{r['id']}" data-contact="{contact_label(r)}" data-area="{esc(loc or '')}" data-kind="{esc(r.get('kind') or '')}" data-rent="{r.get('rent') or ''}"><div class="wrap">
 <h1>{esc(h1)}</h1>
-<p class="updated">Posted {ago(r)} · {('🔥 In demand · ' if heat >= HOT else '')}{(str(heat) + (' person' if heat == 1 else ' people') + ' interested · ') if heat else ''}<span id="saves"></span></p>
+<p class="updated">Posted on {posted(r).strftime('%-d %b %Y')}{'' if closed else ' · ' + ('🔥 In demand · ' if heat >= HOT else '') + ((str(heat) + (' person' if heat == 1 else ' people') + ' interested · ') if heat else '') + '<span id="saves"></span>'}</p>
 {gal}
 <div class="two" style="margin-top:16px">
 <div>
 <p class="answer">{esc(r.get('summary') or '')}</p>
 {('<p class="note alsoas">The same person also offers this flat as ' + ' or '.join(esc(x) for x in r['alsoAs']) + '.</p>') if r.get('alsoAs') else ''}
 {facts}
+<p class="morelike"><a class="btn pri" data-app-link="more_like_this" href="{esc(app_like(r, 'seo-listing'))}">See more places like this</a>{(' <a class="more" href="' + SOC_PAGE[soc_key(r.get('soc'))]['path'] + '">More places in ' + esc(SOC_PAGE[soc_key(r.get('soc'))]['name']) + ' →</a>') if r.get('soc') and soc_key(r.get('soc')) in SOC_PAGE else ''}</p>
 {more_blocks(r)}
 {('<div class="sec" style="padding-top:18px"><h2>Who you will live with</h2>' + about_mates + quote + tags + '</div>') if r['kind'] != 'Whole flat for rent' and (about_mates or quote) else (('<div class="sec" style="padding-top:18px"><h2>Good to know</h2>' + tags + '</div>') if tags else '')}
-<div class="who"><span class="ini"{av_attr(r)}>{esc(by[0])}</span><div><b>Posted by {esc(by)}</b><div class="note">Last name hidden for privacy</div></div></div>
+{'' if (NOW - posted(r)).days > OLD_DAYS else f'<div class="who"><span class="ini"{av_attr(r)}>{esc(by[0])}</span><div><b>Posted by {esc(by)}</b><div class="note">Last name hidden for privacy</div></div></div>'}
 <div class="share"><label for="shl">Link to this place</label><div class="shrow"><input id="shl" readonly value="{SITE}/r/{r['id']}"><button class="btn" type="button" data-copy="{SITE}/r/{r['id']}">🔗 Copy</button><button class="btn" type="button" data-share="{SITE}/r/{r['id']}" hidden>Share</button></div></div>
 </div>
-<aside class="lock" id="lock" data-n="{len(LIVE)}">
-<h2>Like this place?</h2>
-<p>Get in touch and arrange a viewing.</p>
-<div data-journey-id="{r['id']}" data-journey-rent="{r.get('rent') or 0}" data-journey-title="{esc(h1)}" data-journey-photos="{esc(json.dumps(['/p/'+p for p in (r.get('photos') or [])[:3]]))}" data-journey-label="{esc(contact_label(r))}"><a class="btn pri" href="/app/?open={r['id']}">See contact options</a></div>
-<p class="note">Never pay a deposit or token money before you see the place.</p>
-<p class="note" style="margin-top:12px"><button class="linkbtn" data-save="{r['id']}" type="button">Shortlist this place</button> · <button class="linkbtn" data-report="{r['id']}" type="button">Report</button> · <button class="linkbtn" data-claim="{r['id']}" type="button">I posted this: remove it</button></p>
-</aside>
+{lock_box(r, h1, closed)}
 </div>
-<a class="stickycta" href="#lock">{contact_label(r)}</a>
+<a class="stickycta" href="{'#lock' if not closed else esc(lock_href(r))}">{'Check availability' if not (closed and r['id'] in TAKEN) else 'See similar places'}</a>
 {(lambda fq: f'<section class="sec"><h2>Questions about this place</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('listing', BY_AREA.get(loc) or [], loc or 'Bangalore', [], 'listing', None, {'area': loc or 'Bangalore'}, this=r))}
 <section class="sec"><h2>Similar places nearby</h2><div class="grid">{''.join(card(x) for x in sim)}</div>
 <p>{f'<a class="more" href="/bangalore/{AREA[loc]}/">All places in {esc(loc)} →</a>' if loc in AREA_PAGES else '<a class="more" href="/bangalore/">All places in Bangalore →</a>'}</p></section>
@@ -487,6 +571,29 @@ def place_page(r):
 {footer()}'''
     write(r['_url'], body)
     if loc: SITEMAP_PLACES.append((r['_url'], posted(r).strftime('%Y-%m-%d')))
+    if closed:
+        os.makedirs(PAGE_CACHE, exist_ok=True)
+        tmp = f"{PAGE_CACHE}/{r['id']}.json.tmp"; json.dump({'key': key, 'html': body}, open(tmp, 'w')); os.replace(tmp, f"{PAGE_CACHE}/{r['id']}.json")
+
+def lock_href(r):
+    return app_like(r, 'seo-listing-taken') if r['id'] in TAKEN else f"/app/?open={r['id']}&check=1&src=seo-listing"
+
+def lock_box(r, h1, closed):
+    """The contact box. A live place keeps the contact flow (journey.js); a closed place only offers "Check availability"
+    (the status shows after login, in the app) or, when it is known to be taken, says so and leads to similar places."""
+    foot = (f'<p class="note" style="margin-top:12px">' + ('' if closed else f'<button class="linkbtn" data-save="{r["id"]}" type="button">Shortlist this place</button> · ')
+            + f'<button class="linkbtn" data-report="{r["id"]}" type="button">Report</button> · <button class="linkbtn" data-claim="{r["id"]}" type="button">I posted this: remove it</button></p>')
+    if closed and r['id'] in TAKEN:
+        return (f'<aside class="lock" id="lock"><h2>This place is no longer available</h2><p>See similar places that you can contact now.</p>'
+                f'<a class="btn pri" data-app-link="taken_similar" href="{esc(lock_href(r))}">See similar places</a>{foot}</aside>')
+    if closed:
+        return (f'<aside class="lock" id="lock"><h2>Interested in this place?</h2><p>Check the latest status of this place, then contact the poster.</p>'
+                f'<a class="btn pri" data-app-link="check_availability" href="{esc(lock_href(r))}">Check availability</a>'
+                f'<p class="note">Never pay a deposit or token money before you see the place.</p>{foot}</aside>')
+    return (f'<aside class="lock" id="lock" data-n="{len(LIVE)}"><h2>Interested in this place?</h2><p>Check the latest status of this place, then contact the poster.</p>'
+            f'<div data-journey-id="{r["id"]}" data-journey-rent="{r.get("rent") or 0}" data-journey-title="{esc(h1)}" data-journey-photos="{esc(json.dumps(["/p/"+p for p in (r.get("photos") or [])[:3]]))}" data-journey-label="{esc(contact_label(r))}">'
+            f'<a class="btn pri" href="/app/?open={r["id"]}&amp;src=seo-listing">Check availability</a></div>'
+            f'<p class="note">Never pay a deposit or token money before you see the place.</p>{foot}</aside>')
 
 # whole flats: add the move-in month to the title; any title still shared gets the furnishing, then the floor, then the short id
 def _base_h1(r):
@@ -498,13 +605,20 @@ def _movein(r):
     except Exception: return ''
     return ', ready now' if d <= TODAY + dt.timedelta(days=3) else ', from ' + d.strftime('%B' if d.year == TODAY.year else '%B %Y')
 TITLE_TAIL = {r['id']: _movein(r) for r in LIVE if r['kind'] == 'Whole flat for rent'}
+PAGED = LIVE + CLOSED_REPS   # 30 Nov 2026: closed places keep their page; titles stay unique over both
 for _step in (lambda r: ', ' + r['furn'].lower() if r.get('furn') else '', lambda r: ', ' + str(r['floor']) if r.get('floor') else '', lambda r: ' (' + r['id'] + ')'):
-    _c = Counter(_base_h1(r) + TITLE_TAIL.get(r['id'], '') for r in LIVE)
-    for r in LIVE:
+    _c = Counter(_base_h1(r) + TITLE_TAIL.get(r['id'], '') for r in PAGED)
+    for r in PAGED:
         if _c[_base_h1(r) + TITLE_TAIL.get(r['id'], '')] > 1: TITLE_TAIL[r['id']] = TITLE_TAIL.get(r['id'], '') + _step(r)
 for r in LIVE: place_page(r)
+for r in CLOSED_REPS: place_page(r, closed=True)
+print(f'closed place pages: {len(CLOSED_REPS)} (reused {PAGE_HITS[0]}, built {PAGE_HITS[1]})')
 
 # ---------- area pages ----------
+AREA_SUBS = [   # 30 Nov 2026 (owner): men and whole-flat pages per area, like the women pages (5+ live places)
+    ('male', lambda r: r.get('for') == 'Male', 'Male flatmates in {a}, Bangalore', 'For men', [('for', 'Male')]),
+    ('whole-flats', lambda r: r['kind'] == 'Whole flat for rent', 'Whole flats for rent in {a}, Bangalore', 'Whole flats', [('kind', 'flat')]),
+]
 def nearby_areas(a, n=6):
     p = area_pt(a)
     if not p: return []
@@ -599,6 +713,9 @@ for a in sorted(AREA_PAGES):
     guide = ''.join(f'<p>{esc(p)}</p>' for p in (tx.get('guide') or '').split('\n\n') if p.strip())
     fem = [r for r in rs if r.get('for') == 'Female']
     sub = f'<a class="chip" href="{path}female/">For women <span aria-hidden="true">↗</span></a>' if fem_ok else ''
+    # 30 Nov 2026 (owner): more landing pages per area, each with an app button; no counts in their copy
+    SUBS = [(key, fn, h1t, chip, q) for key, fn, h1t, chip, q in AREA_SUBS if PS.hold(f'{path}{key}/', sum(1 for r in rs if fn(r)) >= 5)]
+    sub += ''.join(f'<a class="chip" href="{path}{key}/">{chip} <span aria-hidden="true">↗</span></a>' for key, fn, h1t, chip, q in SUBS)
     body = f'''{head(title, desc, path, 'index,follow' if indexable else 'noindex,follow', f'/assets/og/{sl}.png', [ld])}
 {header()}
 <div class="gut">{cr}</div>
@@ -620,7 +737,7 @@ for a in sorted(AREA_PAGES):
 {rentfair_box(a)}
 </div></main>
 {footer()}'''
-    write(path, body)
+    write(path, body, ('/app/?' + urllib.parse.urlencode([('area', a), ('src', 'seo-area')]), f'See all places in {a}'))
     if indexable: SITEMAP_PAGES.append((path, lastmod(rs)))
     if fem_ok:
         fp = f'{path}female/'
@@ -632,8 +749,20 @@ for a in sorted(AREA_PAGES):
 <p class="answer">{len(fem)} places in {esc(a)} are for women, posted in the last few weeks.{" Single rooms typically cost " + money(sf["median"]) + " a month." if sf["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
 <section class="sec"><div class="grid">{''.join(card(r) for r in fem)}</div><p><a class="more" href="{path}">All places in {esc(a)} →</a></p></section>
 {(lambda fq: f'<section class="sec"><h2>Questions about rooms for women in {esc(a)}</h2>{faq_block(fq)}</section>' if fq else '')(page_faqs('area-female', fem, a, [], 'areas', None, {'area': a}))}</div></main>{footer()}'''
-        write(fp, bodyf)
+        write(fp, bodyf, ('/app/?' + urllib.parse.urlencode([('area', a), ('for', 'Female'), ('src', 'seo-area-women')]), f'See all places in {a} for women'))
         if indexable: SITEMAP_PAGES.append((fp, lastmod(fem)))
+    for key, fn, h1t, chip, q in SUBS:
+        sp = f'{path}{key}/'; srs = [r for r in rs if fn(r)]; ss = stats_for(srs)
+        h1s = h1t.format(a=a)
+        crs, lds = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), (a, path), (chip, sp)])
+        typical = (' Single rooms typically cost ' + money(ss['median']) + ' a month.') if ss['median'] and key != 'whole-flats' else ''
+        bodys = f'''{head(f'{h1s} | HiFlatmate', f'{h1s}: rent, deposit, move-in date and nearest metro for each place. Browse free, then contact the poster.', sp, 'index,follow' if indexable else 'noindex,follow', f'/assets/og/{sl}.png', [lds])}
+{header()}<div class="gut">{crs}</div>
+<main class="page gut"><div class="wrap"><h1>{esc(h1s)}</h1>
+<p class="answer">Places in {esc(a)} posted on HiFlatmate, newest first.{typical}</p><p class="updated">Updated {UPDATED}</p>
+<section class="sec"><div class="grid">{''.join(card(r) for r in srs)}</div><p><a class="more" href="{path}">All places in {esc(a)} →</a></p></section></div></main>{footer()}'''
+        write(sp, bodys, ('/app/?' + urllib.parse.urlencode([('area', a)] + q + [('src', 'seo-area-' + key)]), {'male': f'See all places in {a} for men', 'whole-flats': f'See all whole flats in {a}'}[key]))
+        if indexable: SITEMAP_PAGES.append((sp, lastmod(srs)))
 
 # ---------- need pages (city filters) ----------
 NEEDS = [
@@ -663,7 +792,7 @@ for sl, h1, noun, f, q in NEEDS:
 {pager(path, npg, 1)}<p><a class="more" href="/app/?{q}">Explore matching places →</a></p></section>
 {(lambda fq: '<section class="sec"><h2>Questions</h2>' + faq_block(fq) + '</section>' if fq else '')(page_faqs('filter', rs, 'Bangalore', [{'q': a, 'a': b} for a, b in (NEED_TEXT.get(sl) or ('', []))[1]], 'filters', sl, {}))}
 </div></main>{footer()}'''
-    write(path, body); SITEMAP_PAGES.append((path, lastmod(rs)))
+    write(path, body, (f'/app/?{q}&src=seo-need', 'See all ' + noun)); SITEMAP_PAGES.append((path, lastmod(rs)))
 
 # ---------- near pages (offices) ----------
 for sl, (h, pt, near) in NEAR.items():
@@ -682,7 +811,7 @@ for sl, (h, pt, near) in NEAR.items():
 <section class="sec"><h2>Best areas for {esc(name)}</h2><div class="tiles">{best_html}</div>{f'<p class="prose" style="margin-top:12px">{esc(tx["about"])}</p>' if tx.get('about') else ''}{hub_offices_here(sl)}</section>
 <section class="sec"><h2>Places nearest first</h2><div class="grid">{''.join(card(r, (name, d), eager=i < 2) for i, (d, r) in enumerate(near[:PER_PAGE]))}</div>{pager(path, extra_pages(path, f'Flatmates near {name}', f'Rooms, flats and PGs within 5 km of {name}, nearest first.', f'Flatmates near {name}', near, PER_PAGE, lambda x, e: card(x[1], (name, x[0]), eager=e), [('Home', '/'), ('Bangalore', '/bangalore/'), (f'Near {name}', path)]), 1)}
 <p><a class="more" href="/app/?near={qs(name)}">Change distance or filters →</a></p></section>{alert_box('near=' + qs(name), 'near ' + name)}</div></main>{footer()}'''
-    write(path, body); SITEMAP_PAGES.append((path, lastmod(rs)))
+    write(path, body, ('/app/?' + urllib.parse.urlencode([('near', name), ('lat', pt[0]), ('lng', pt[1]), ('src', 'seo-near')]), f'See all places near {name}')); SITEMAP_PAGES.append((path, lastmod(rs)))
 
 seo_write()   # SEO layer 2 pages (metro, offices, colleges, near index, rent report, guides)
 
@@ -719,7 +848,68 @@ body = f'''{head('Flats and Flatmates in Bangalore | HiFlatmate', 'Find a flat o
 </details>
 <details class="browse-directory"><summary>Questions about finding a place</summary>{faq_block(page_faqs('city',LIVE,'Bangalore',[],'city',None,{},tail=city_tx.get('faqs') or []))}</details>
 </div></main>{footer()}'''
-write('/bangalore/', body); SITEMAP_PAGES.append(('/bangalore/', lastmod(LIVE)))
+write('/bangalore/', body, ('/app/?src=seo-city', 'See all places in Bangalore')); SITEMAP_PAGES.append(('/bangalore/', lastmod(LIVE)))
+
+# ---------- earlier posts (30 Nov 2026, owner: every place stays): one list per area links every closed place page ----------
+EARLIER = defaultdict(list)
+for r in CLOSED_REPS:
+    if r.get('loc'): EARLIER[r['loc']].append(r)
+EARLIER_PATH = {}
+for a in sorted(EARLIER):
+    rs = sorted(EARLIER[a], key=posted, reverse=True)
+    base = f"/bangalore/{AREA.get(a) or slug(a)}/earlier/"; EARLIER_PATH[a] = base
+    items = [('Home', '/'), ('Bangalore', '/bangalore/')] + ([(a, f'/bangalore/{AREA[a]}/')] if a in AREA_PAGES else []) + [('Earlier posts', base)]
+    cr, ld = crumbs(items)
+    title = f'Earlier posts: rooms and flats in {a}'
+    desc = f'Rooms, whole flats and PGs posted earlier in {a}, Bangalore. Check the status of any place, or see the places in {a} that you can contact now.'
+    n = max(1, math.ceil(len(rs) / PER_PAGE))
+    cta = f'<p><a class="btn pri" data-app-link="earlier_area" href="{esc("/app/?" + urllib.parse.urlencode([("area", a), ("src", "seo-earlier")]))}">See places in {esc(a)} in the app</a></p>'
+    write(base, f'''{head(f'{title} | HiFlatmate', desc, base, 'index,follow', '/assets/og/bangalore.png', [ld])}
+{header()}<div class="gut">{cr}</div>
+<main class="page gut"><div class="wrap"><h1>{esc(title)}</h1>
+<p class="answer">These places were posted earlier on HiFlatmate. Open a place to check its status, or see the places that you can contact now.</p>{cta}
+<section class="sec"><div class="grid">{''.join(card(x, eager=j < 2, neutral=True) for j, x in enumerate(rs[:PER_PAGE]))}</div>{pager(base, n, 1)}</section></div></main>
+{footer()}''')
+    extra_pages(base, title, desc, title, rs, PER_PAGE, lambda x, e: card(x, eager=e, neutral=True), items)
+    SITEMAP_PAGES.append((base, lastmod(rs)))
+cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), ('Earlier posts', '/bangalore/earlier/')])
+write('/bangalore/earlier/', f'''{head('Earlier posts by area in Bangalore | HiFlatmate', 'Rooms, flats and PGs posted earlier on HiFlatmate, by area of Bangalore.', '/bangalore/earlier/', 'index,follow', '/assets/og/bangalore.png', [ld])}
+{header()}<div class="gut">{cr}</div>
+<main class="page gut"><div class="wrap"><h1>Earlier posts by area</h1>
+<p class="answer">Places posted earlier on HiFlatmate, by area. For places that you can contact now, open the app.</p>
+<p><a class="btn pri" data-app-link="earlier_index" href="/app/?src=seo-earlier">See places in the app</a></p>
+<div class="tiles">{''.join(f'<a class="tile" href="{p_}">{esc(a)}<span aria-hidden="true">↗</span></a>' for a, p_ in sorted(EARLIER_PATH.items()))}</div></div></main>
+{footer()}''')
+SITEMAP_PAGES.append(('/bangalore/earlier/', lastmod(CLOSED_REPS)))
+
+# ---------- society pages ----------
+for k, sp in sorted(SOC_PAGE.items(), key=lambda x: x[1]['name']):
+    v = SOC[k]; name, a, path = sp['name'], sp['area'], sp['path']
+    rs = sorted(v['live'], key=posted, reverse=True); old = sorted(v['old'], key=posted, reverse=True)
+    ss = stats_for(rs)
+    where = f'{name}, {a}' if a else name
+    items = [('Home', '/'), ('Bangalore', '/bangalore/')] + ([(a, f'/bangalore/{AREA[a]}/')] if a in AREA_PAGES else []) + [(name, path)]
+    cr, ld = crumbs(items)
+    typical = (' Single rooms here typically cost ' + money(ss['median']) + ' a month.') if ss['median'] and ss['rooms'] >= 2 else ''
+    body = f'''{head(f'Rooms and flats in {where}, Bangalore | HiFlatmate', f'Rooms in shared flats and whole flats in {where}, Bangalore: rent, deposit, move-in date and photos for each place. Browse free, then contact the poster.', path, 'index,follow' if sp['index'] else 'noindex,follow', '/assets/og/bangalore.png', [ld])}
+{header()}<div class="gut">{cr}</div>
+<main class="page gut"><div class="wrap"><h1>Rooms and flats in {esc(where)}</h1>
+<p class="answer">Places in {esc(name)} posted on HiFlatmate, newest first.{typical} The exact address shows after you unlock a place.</p><p class="updated">Updated {UPDATED}</p>
+<section class="sec"><div class="grid">{''.join(card(r, eager=i < 2) for i, r in enumerate(rs))}</div></section>
+{('<section class="sec"><h2>Earlier posts in ' + esc(name) + '</h2><div class="grid">' + ''.join(card(r, neutral=True) for r in old[:12]) + '</div></section>') if old else ''}
+<p>{f'<a class="more" href="/bangalore/{AREA[a]}/">All places in {esc(a)} →</a>' if a in AREA_PAGES else '<a class="more" href="/bangalore/">All places in Bangalore →</a>'} · <a class="more" href="/bangalore/society/">All societies</a></p>
+</div></main>{footer()}'''
+    write(path, body, ('/app/?' + urllib.parse.urlencode(([('area', a)] if a else []) + [('src', 'seo-society')]), f'See all places in {a}' if a else 'See all places in Bangalore'))
+    if sp['index']: SITEMAP_PAGES.append((path, lastmod(rs)))
+if SOC_PAGE:
+    cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), ('Societies', '/bangalore/society/')])
+    write('/bangalore/society/', f'''{head('Rooms and flats by society in Bangalore | HiFlatmate', 'Gated societies and apartment buildings in Bangalore with rooms and flats posted on HiFlatmate.', '/bangalore/society/', 'index,follow', '/assets/og/bangalore.png', [ld])}
+{header()}<div class="gut">{cr}</div>
+<main class="page gut"><div class="wrap"><h1>Rooms and flats by society</h1>
+<p class="answer">Societies and apartment buildings in Bangalore with places posted on HiFlatmate.</p>
+<div class="tiles">{''.join(f'<a class="tile" href="{v["path"]}">{esc(v["name"])}<span>{esc(v["area"] or "")}</span></a>' for v in sorted(SOC_PAGE.values(), key=lambda v: v['name']))}</div></div></main>
+{footer()}''', ('/app/?src=seo-society-index', 'See all places in Bangalore'))
+    SITEMAP_PAGES.append(('/bangalore/society/', lastmod(LIVE)))
 
 # ---------- landing page ----------
 new_today = LIVE[:10]
@@ -854,6 +1044,7 @@ Disallow: /*?sort=
 Disallow: /*?q=
 
 Sitemap: {SITE}/sitemap.xml
+Sitemap: {SITE}/feed.xml
 ''')
 def urlset(items):
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'<url><loc>{SITE}{p}</loc><lastmod>{m}</lastmod></url>\n' for p, m in items) + '</urlset>\n'
@@ -861,13 +1052,28 @@ for tp in ('/about/', '/contact/', '/pricing/'):
     if os.path.exists(f'{HERE}{tp}index.html'): SITEMAP_PAGES.append((tp, dt.date.fromtimestamp(os.path.getmtime(f'{HERE}{tp}index.html')).isoformat()))
 open(f'{HERE}/sitemap-pages.xml', 'w').write(urlset([(p_, PS.lastmod(p_, m_)) for p_, m_ in SITEMAP_PAGES]))
 PS.save()
-open(f'{HERE}/sitemap-listings-bangalore.xml', 'w').write(urlset(SITEMAP_PLACES))
-open(f'{HERE}/sitemap.xml', 'w').write(f'''<?xml version="1.0" encoding="UTF-8"?>
-<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<sitemap><loc>{SITE}/sitemap-pages.xml</loc><lastmod>{TODAY.isoformat()}</lastmod></sitemap>
-<sitemap><loc>{SITE}/sitemap-listings-bangalore.xml</loc><lastmod>{TODAY.isoformat()}</lastmod></sitemap>
-</sitemapindex>
-''')
+# 30 Nov 2026 (owner: every new listing found by Google fast): new places (last 7 days) in their own small sitemap and an
+# Atom feed (Google reads both); live places; earlier places in files of at most 40,000 URLs (the limit is 50,000)
+LIVE_URLS = {r['_url'] for r in LIVE}
+NEW_CUT = (NOW - dt.timedelta(days=7)).strftime('%Y-%m-%d')
+sm_new = [x for x in SITEMAP_PLACES if x[0] in LIVE_URLS and x[1] >= NEW_CUT]
+sm_live = [x for x in SITEMAP_PLACES if x[0] in LIVE_URLS and x[1] < NEW_CUT]
+sm_old = sorted((x for x in SITEMAP_PLACES if x[0] not in LIVE_URLS), key=lambda x: (x[1], x[0]), reverse=True)
+files = [('sitemap-listings-new.xml', sm_new), ('sitemap-listings-bangalore.xml', sm_live)]
+files += [(f'sitemap-listings-earlier-{i + 1}.xml', sm_old[i * 40000:(i + 1) * 40000]) for i in range(max(1, math.ceil(len(sm_old) / 40000)))]
+for f in glob.glob(f'{HERE}/sitemap-listings-earlier-*.xml'): os.remove(f)
+for f, items in files: open(f'{HERE}/{f}', 'w').write(urlset(items))
+open(f'{HERE}/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + ''.join(f'<sitemap><loc>{SITE}/{f}</loc><lastmod>{max([m for _, m in items] or [TODAY.isoformat()])}</lastmod></sitemap>\n' for f, items in [('sitemap-pages.xml', SITEMAP_PAGES)] + files)
+    + '</sitemapindex>\n')
+newest = sorted(LIVE, key=posted, reverse=True)[:50]
+def _iso(r): return posted(r).strftime('%Y-%m-%dT%H:%M:00+05:30')
+open(f'{HERE}/feed.xml', 'w').write('<?xml version="1.0" encoding="utf-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
+    f'<title>New rooms and flats in Bangalore | HiFlatmate</title><id>{SITE}/feed.xml</id><link rel="self" href="{SITE}/feed.xml"/><link href="{SITE}/bangalore/"/>'
+    f'<updated>{_iso(newest[0]) if newest else NOW.strftime("%Y-%m-%dT%H:%M:00+05:30")}</updated>\n'
+    + ''.join(f'<entry><title>{esc(title_of(r) + (", " + r["loc"] if r.get("loc") else ""))}</title><id>{SITE}{r["_url"]}</id><link href="{SITE}{r["_url"]}"/>'
+              f'<updated>{_iso(r)}</updated><summary>{esc((r.get("summary") or "")[:300])}</summary></entry>\n' for r in newest)
+    + '</feed>\n')
 # search suggestions: areas, offices and colleges, metro stations
 sug = []
 for a, sl in AREA.items():

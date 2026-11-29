@@ -37,8 +37,9 @@ def assign(groups, rep, status, prev, url_for, taken=(), now=''):
 
 def maps(registry, gone_info=None):
     """The two lookup maps the API needs, from the registry rows (the same shape as the old places_live.json and
-    gone.json): live {code: url} for every live place id and its shown listing; gone {code: {...}}: 'moved' for older
-    listings of a live place and for merged places, the gone page data for gone places."""
+    gone.json): live {code: url} for every live place id and its shown listing (only these can be unlocked or
+    bought); gone {code: {...}}: 'moved' for older listings of a live place, for closed places (their page stays)
+    and for merged places, the 410 page data for gone places."""
     places, posts = registry['places'], registry['posts']
     gone_info = gone_info or {}
     live, gone = {}, {}
@@ -48,7 +49,7 @@ def maps(registry, gone_info=None):
             if pl.get('rep_sid'): live[pl['rep_sid']] = pl['url']
     def target(p):
         p = final(p, places); pl = places.get(p) or {}
-        if pl.get('status') == 'live': return {'moved': pl['url']}
+        if pl.get('status') in ('live', 'closed'): return {'moved': pl['url']}   # a closed place keeps its page
         if pl.get('status') == 'gone': return dict(gone_info.get(p) or pl.get('gone') or {}, url=pl['url'])
         return None
     for p, pl in places.items():

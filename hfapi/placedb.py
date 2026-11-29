@@ -23,9 +23,11 @@ def _load_db():
         cur.execute('SELECT version FROM site_version WHERE id=1'); row = cur.fetchone()
         if not row: raise RuntimeError('no publication in the database yet')
         if row[0] == _S['version'] and _S['source'] == 'db': return False
-        cur.execute('SELECT place_id, status, url, rep_sid, merged_into, gone FROM places')
-        places = {p: {'status': s, 'url': u, 'rep_sid': r, 'merged_into': m, **({'gone': g} if g else {})} for p, s, u, r, m, g in cur.fetchall()}
+        cur.execute('SELECT place_id, status, url, rep_sid, merged_into, gone, info FROM places')
+        places = {p: {'status': s, 'url': u, 'rep_sid': r, 'merged_into': m, **({'gone': g} if g else {}), **({'info': i} if i else {})}
+                  for p, s, u, r, m, g, i in cur.fetchall()}
         cur.execute('SELECT sid, place_id FROM place_posts'); posts = dict(cur.fetchall())
+        _S.update(places=places, posts=posts)
         cur.execute('SELECT sid, data FROM listing_private'); locked = dict(cur.fetchall())
         live, gone = _maps(places, posts)
         _S.update(version=row[0], live=live, gone=gone, locked=locked, source='db', error=None, loaded=time.time())
@@ -54,6 +56,18 @@ def _fresh(base):
             except Exception as e: _S['error'] = f'{type(e).__name__}: {e}'[:300]
         if _S['live'] is None or _S['source'] == 'files':
             _load_files(base)   # first start without the database, or files mode: follow the deployed files
+
+
+def info(base, code):
+    """30 Nov 2026: the status data of the place a listing code belongs to (None when unknown or in files mode):
+    {'status': place status, 'url': ..., 'info': {...}} (hfsite/build_site.py page_info)."""
+    _fresh(base)
+    places, posts = _S.get('places') or {}, _S.get('posts') or {}
+    p = posts.get(code) or (code if code in places else None)
+    seen = set()
+    while p in places and places[p].get('merged_into') and p not in seen: seen.add(p); p = places[p]['merged_into']
+    pl = places.get(p)
+    return {'place': p, 'status': pl['status'], 'url': pl['url'], 'info': pl.get('info') or {}} if pl else None
 
 
 def live(base): _fresh(base); return _S['live']
