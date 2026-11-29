@@ -7,9 +7,7 @@ api=fixtures.api
 
 class LifecycleTests(unittest.TestCase):
     def check(self, path, live=None, gone=None):
-        def lookup(name):
-            return (live or {}) if name.endswith('/places_live.json') else (gone or {})
-        with patch.object(api, '_json_cached', side_effect=lookup):
+        with patch.object(api.placedb, 'live', return_value=live or {}), patch.object(api.placedb, 'gone', return_value=gone or {}):
             return TestClient(api.app).get(path, follow_redirects=False)
 
     def test_missing_live_canonical_never_redirects_to_itself(self):

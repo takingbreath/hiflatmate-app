@@ -4,7 +4,7 @@ Reads data.json (built by build_data.py), geo/, content/area_texts.json.
 Writes: index.html (landing), bangalore/** (city, area, need, near and place pages), safety/, how-it-works/,
 robots.txt, sitemap*.xml, assets/suggest.json, assets/og/*.png, server/places_live.json, server/gone.json.
 Every page we want found shows the free facts without login, including the society name. Contact, full post text and exact location stay locked."""
-import datetime as dt, hashlib, html, json, math, os, re, shutil, statistics as st, urllib.parse
+import datetime as dt, hashlib, heapq, html, json, math, os, re, shutil, statistics as st, urllib.parse
 from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -105,6 +105,8 @@ from live_rule import is_open
 LIVE = [row for row in offers if is_live(row)]
 GONE = [row for row in offers if not is_live(row)]
 DUP = {}
+GROUP = {row["id"]: row["id"] for row in offers}
+HELD_GROUPS = set()
 
 AREA = {}  # name -> slug
 for r in LIVE:
@@ -112,7 +114,22 @@ for r in LIVE:
 def url_of(r):
     a = AREA.get(r.get('loc'))
     return f"/bangalore/{a}/r/{r['id']}-{slug_of(r)}/" if a else f"/bangalore/r/{r['id']}-{slug_of(r)}/"
-for r in LIVE + GONE: r['_url'] = url_of(r) if r.get('loc') in AREA or not r.get('loc') else f"/bangalore/{slug(r['loc'])}/r/{r['id']}-{slug_of(r)}/"
+def first_url(r): return url_of(r) if r.get('loc') in AREA or not r.get('loc') else f"/bangalore/{slug(r['loc'])}/r/{r['id']}-{slug_of(r)}/"
+# Step 3 (30 Nov 2026): a place keeps the id and URL of its first publication (hfsite/place_ids.py); a repost changes
+import place_ids
+try: PREV_REG = json.load(open(f'{HERE}/server/places_registry.json'))
+except FileNotFoundError: PREV_REG = {}
+BYID = {r['id']: r for r in offers}
+G_MEM, G_REP, G_ST = defaultdict(list), {}, {}
+for r in offers: G_MEM[GROUP[r['id']]].append(r['id'])
+for r in LIVE: G_REP[GROUP[r['id']]] = r['id']; G_ST[GROUP[r['id']]] = 'live'
+for r in GONE: G_REP.setdefault(GROUP[r['id']], r['id']); G_ST.setdefault(GROUP[r['id']], 'gone')
+for k in HELD_GROUPS:
+    if k in G_MEM: G_REP[k] = G_MEM[k][0]; G_ST[k] = 'held'
+G_MEM = {k: v for k, v in G_MEM.items() if k in G_REP}
+PLACE_OF, REG = place_ids.assign(G_MEM, G_REP, G_ST, PREV_REG, lambda pid, sid: first_url(dict(BYID[sid], id=pid)),
+                                 taken={r['id'] for r in ROWS}, now=NOW.strftime('%Y-%m-%dT%H:%M'))
+for r in LIVE + GONE: r['_place'] = PLACE_OF[GROUP[r['id']]]; r['_url'] = REG['places'][r['_place']]['url']
 NEW7 = sum(1 for r in LIVE if (NOW - posted(r)).total_seconds() < 7 * 86400)   # sales copy (20 Nov): the pass sells "new places every day", not a fixed count
 HEAT =sorted((r.get('cc', 0) or 0) + (r.get('rc', 0) or 0) for r in LIVE)
 HOT = max(5, HEAT[int(len(HEAT) * .85)] if HEAT else 5)
@@ -339,11 +356,22 @@ NEED_TEXT = {
 }
 
 # ---------- place pages ----------
+_SIM = {}
 def similar(r, n=6):
-    pool = [x for x in LIVE if x is not r and x['kind'] == r['kind']]
-    if r.get('lat') is not None:
-        pool.sort(key=lambda x: km((r['lat'], r['lng']), (x['lat'], x['lng'])) if x.get('lat') is not None else 99)
-    return pool[:n]
+    """The n nearest live places of the same kind (item 2, 30 Nov 2026: the same order as the old full sort by km(),
+    with the same float operations, but heapq.nsmallest and the cosines of the live places computed once)."""
+    if not _SIM:
+        rad = math.pi / 180
+        for i, x in enumerate(LIVE):
+            _SIM.setdefault(x['kind'], []).append((i, x, x.get('lat'), x.get('lng'), math.cos(x['lat'] * rad) if x.get('lat') is not None else None))
+    pool = _SIM.get(r['kind'], [])
+    if r.get('lat') is None: return [x for _, x, *_ in pool if x is not r][:n]
+    rad = math.pi / 180; a0, a1 = r['lat'], r['lng']; ca = math.cos(a0 * rad)
+    def key(t):
+        if t[2] is None: return (99, t[0])
+        x = math.sin((t[2] - a0) * rad / 2) ** 2 + ca * t[4] * math.sin((t[3] - a1) * rad / 2) ** 2
+        return (12742 * math.asin(math.sqrt(x)), t[0])
+    return [t[1] for t in heapq.nsmallest(n, (t for t in pool if t[1] is not r), key=key)]
 
 FACT_ROWS = [('Rent', lambda r: (money(r['rent']) + ' a month') if r.get('rent') else 'Ask the poster'),
              ('Deposit', lambda r: money(r['depositAmt']) if r.get('depositAmt') else ''), ('Maintenance', lambda r: money(r['maint']) + ' a month' if r.get('maint') else ''),
@@ -884,14 +912,20 @@ if os.path.exists(f'{HERE}/content/offices_osm.json'):
         OFF.append([o['n'], near_area[0] if da <= 5 else '', c, o['lat'], o['lng'], 1 if o['k'] == 'college' else 0] + (['', u_] if (u_ := off_url(o['n'], pt)) else []))
 json.dump({'s': sug, 'o': OFF}, open(f'{HERE}/assets/suggest.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 os.makedirs(f'{HERE}/server', exist_ok=True)
-json.dump({r['id']: r['_url'] for r in LIVE}, open(f'{HERE}/server/places_live.json', 'w'))
 def sim_of(r):
     pool = similar(r)   # preserve room/whole-flat intent and prefer nearer matches, as on live listing pages
     return [{'u': x['_url'], 't': title_of(x) + (', ' + x['loc'] if x.get('loc') else ''), 'rent': money(x.get('rent')), 'ph': (x.get('photos') or [None])[0]} for x in pool[:6]]
-gone = {r['id']: {'url': r['_url'], 'title': title_of(r) + (', ' + r['loc'] if r.get('loc') else ''), 'area': AREA.get(r.get('loc')) if r.get('loc') in AREA_PAGES else None,
-                  'areaName': r.get('loc') if r.get('loc') in AREA_PAGES else None, 'similar': sim_of(r)} for r in GONE}
-gone.update({d: {'moved': next((x['_url'] for x in LIVE if x['id'] == to), None)} for d, to in DUP.items()})
+# Step 3: the gone page data is kept per place (the newest post of a closed place); the two API maps come from the registry
+GONE_INFO = {}
+for r in GONE:
+    if G_ST.get(GROUP[r['id']]) == 'gone' and r['_place'] not in GONE_INFO:
+        GONE_INFO[r['_place']] = {'title': title_of(r) + (', ' + r['loc'] if r.get('loc') else ''), 'area': AREA.get(r.get('loc')) if r.get('loc') in AREA_PAGES else None,
+                                  'areaName': r.get('loc') if r.get('loc') in AREA_PAGES else None, 'similar': sim_of(r)}
+for p, info in GONE_INFO.items(): REG['places'][p]['gone'] = info
+live_map, gone = place_ids.maps(REG, GONE_INFO)
+json.dump(live_map, open(f'{HERE}/server/places_live.json', 'w'))
 json.dump(gone, open(f'{HERE}/server/gone.json', 'w'))
+json.dump(REG, open(f'{HERE}/server/places_registry.next.json', 'w'), separators=(',', ':'))
 open(f'{HERE}/assets/ver.txt', 'w').write(VER)
 big = sorted(SIZES.items(), key=lambda x: -x[1])[:3]
 print(f'live {len(LIVE)} gone {len(GONE)} reposts {len(DUP)} | areas {len(AREA_PAGES)} (indexable {sum(1 for a in AREA_PAGES if TX["areas"].get(a, {}).get("guide"))}) needs {len(NEED_PAGES)} near {len(NEAR_PAGES)} | pages {len(SIZES)} sitemap {len(SITEMAP_PAGES)}+{len(SITEMAP_PLACES)} | biggest {[(p, s // 1024) for p, s in big]} KB')

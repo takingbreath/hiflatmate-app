@@ -113,14 +113,8 @@ def capi_purchase(uid, row, req: Request = None):
         except Exception: pass
     import threading; threading.Thread(target=go, daemon=True).start()
 
-_locked = {'mtime': 0, 'data': {}}
-def locked():
-    try:
-        m = os.path.getmtime(LOCKED)
-        if m != _locked['mtime']:
-            with open(LOCKED) as f: _locked.update(mtime=m,data=json.load(f))
-    except FileNotFoundError: pass
-    return _locked['data']
+import placedb   # Step 3 (30 Nov 2026): places and private listing data from the database, files as the fallback
+def locked(): return placedb.locked(BASE)
 
 def _json_cached(path, cache={}):
     try:
@@ -219,7 +213,7 @@ def payment_prefill(u):
     return {'contact': contact, 'email': u.get('email') or '', 'name': u.get('name') or ''}
 
 @app.get('/api/health')
-def health(): return {'ok': True, 'listings_locked': len(locked()), 'pricing_version':retention.VERSION}
+def health(): return {'ok': True, 'listings_locked': len(locked()), 'pricing_version':retention.VERSION, 'places': placedb.status(BASE)}
 
 @app.get('/api/support/whatsapp')
 def support_whatsapp(req:Request,intent:str='help',order_id:str='',page:str='/app/'):
@@ -927,7 +921,7 @@ def short_link(sid: str):
     """The link people copy and share: /r/<id> opens the place page (or the place it moved to, or the app)."""
     sid = sid.strip('/').lower()[:6]
     if sid in withheld_listings(): return review_page()
-    live = _json_cached(f'{BASE}/data/places_live.json'); gone = _json_cached(f'{BASE}/data/gone.json')
+    live = placedb.live(BASE); gone = placedb.gone(BASE)
     if sid in live: return RedirectResponse(live[sid], status_code=301)
     g = gone.get(sid) or {}
     if g.get('moved'): return RedirectResponse(g['moved'], status_code=301)
@@ -947,7 +941,7 @@ def _place_redirect_or_refresh(target, requested_path):
 @app.get('/bangalore/{rest:path}')
 def old_place(rest: str):
     m = re.search(r'(?:^|/)r/([a-z0-9]{6})(?:-|/|$)', rest)
-    live = _json_cached(f'{BASE}/data/places_live.json'); gone = _json_cached(f'{BASE}/data/gone.json')
+    live = placedb.live(BASE); gone = placedb.gone(BASE)
     if m:
         sid = m.group(1)
         if sid in withheld_listings(): return review_page()
@@ -1017,7 +1011,7 @@ async def parse(req: Request):
     return {'filters': f, 'near': near}
 
 # ---------- conversion journey: one free unlock, linked identities, contact outcomes ----------
-def live_places(): return _json_cached(f'{BASE}/data/places_live.json')
+def live_places(): return placedb.live(BASE)
 
 def withheld_listings(): return set(_json_cached(f'{BASE}/data/withheld_listings.json').get('held', {}))
 

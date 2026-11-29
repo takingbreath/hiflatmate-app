@@ -41,7 +41,7 @@ class JourneyTests(unittest.TestCase):
         with closing(api.db()) as c:
             for table in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(): c.execute(f'DELETE FROM {table[0]}')
             c.commit()
-        api._hits.clear(); api._locked.update(mtime=0,data={})
+        api._hits.clear(); api.placedb._S.update(live=None,checked=0,source=None,mtimes=None)
         for name,data in [('locked',{'a':{'link':'https://example.invalid/a'},'b':{'link':'https://example.invalid/b'}}),('places_live',{'a':{},'b':{}})]:
             (root/'data'/f'{name}.json').write_text(json.dumps(data))
         api.ENV['FREE_UNLOCK_ON']='1'
