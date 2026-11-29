@@ -41,7 +41,7 @@ doc = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta
        '<title>HiFlatmate · Places in Bangalore</title>\n<meta name="robots" content="noindex">\n<meta name="theme-color" content="#ffffff">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
        + head + '\n</head>\n<body>\n' + body + '\n</body>\n</html>\n')
 import datetime as dt
-NOW = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).replace(tzinfo=None)
+NOW = dt.datetime.fromisoformat(os.environ['HF_NOW']) if os.environ.get('HF_NOW') else dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).replace(tzinfo=None)   # HF_NOW: equality runs (Step 4)
 OFFER = {'Room in shared flat', 'Whole flat for rent', 'PG / co-living'}
 def live(r):
     try: p = dt.datetime.strptime(r['posted'][:16], '%Y-%m-%dT%H:%M')

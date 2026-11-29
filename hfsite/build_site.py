@@ -15,7 +15,7 @@ except FileNotFoundError:
 W = os.path.dirname(HERE)
 SITE = 'https://hiflatmate.com'
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
-NOW = dt.datetime.now(IST).replace(tzinfo=None)
+NOW = dt.datetime.fromisoformat(os.environ['HF_NOW']) if os.environ.get('HF_NOW') else dt.datetime.now(IST).replace(tzinfo=None)   # HF_NOW: equality runs (Step 4)
 TODAY = NOW.date()
 D = json.load(open(f'{HERE}/data.json'))
 ROWS, GIFS, PLACES, METRO = D['rows'], D['gifs'], D['places'], D['metro']
