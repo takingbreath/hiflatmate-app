@@ -920,7 +920,7 @@ def _page(status, title, body):
 def short_link(sid: str):
     """The link people copy and share: /r/<id> opens the place page (or the place it moved to, or the app)."""
     sid = sid.strip('/').lower()[:6]
-    if sid in withheld_listings(): return review_page()
+    if place_held(sid): return review_page()
     live = placedb.live(BASE); gone = placedb.gone(BASE)
     if sid in live: return RedirectResponse(live[sid], status_code=301)
     g = gone.get(sid) or {}
@@ -944,7 +944,7 @@ def old_place(rest: str):
     live = placedb.live(BASE); gone = placedb.gone(BASE)
     if m:
         sid = m.group(1)
-        if sid in withheld_listings(): return review_page()
+        if place_held(sid): return review_page()
         if sid in live: return _place_redirect_or_refresh(live[sid], '/bangalore/' + rest)
         g = gone.get(sid)
         if g and g.get('moved'): return _place_redirect_or_refresh(g['moved'], '/bangalore/' + rest)
@@ -1020,7 +1020,7 @@ def place_status(req: Request, id: str):
     if not u: raise HTTPException(401, 'Log in to check availability.')
     limit('pstat:' + str(u['id']), 200, 3600)
     sid = id.strip().lower()[:6]
-    if sid in withheld_listings(): return {'status': 'review'}
+    if place_held(sid): return {'status': 'review'}
     pi = placedb.info(BASE, sid)
     live = sid in live_places() and sid not in closed_ids()
     if not pi and not live: raise HTTPException(404, 'Unknown place.')
@@ -1038,6 +1038,13 @@ def place_status(req: Request, id: str):
 def live_places(): return placedb.live(BASE)
 
 def withheld_listings(): return set(_json_cached(f'{BASE}/data/withheld_listings.json').get('held', {}))
+
+def place_held(sid):
+    """review D13 (30 Nov 2026): a held listing code, or a place code whose place is held. The place of a held post keeps
+    the id and URL of another of its posts (hfsite/place_ids.py), so 14 of 31 held place pages answered 404."""
+    if sid in withheld_listings(): return True
+    try: return ((placedb.info(BASE, sid) or {}).get('status') == 'held')
+    except Exception: return False
 
 def review_page():
     response = _page(503, 'This listing is under review', '<p>We are checking the details of this listing. Explore other available places while we review it.</p><p><a class="btn pri" href="/app/">Explore places</a></p>')
