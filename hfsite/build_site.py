@@ -125,9 +125,9 @@ for r in offers: G_MEM[GROUP[r['id']]].append(r['id'])
 for r in LIVE: G_REP[GROUP[r['id']]] = r['id']; G_ST[GROUP[r['id']]] = 'live'
 for r in GONE:   # the newest post of a place that is no longer live (GONE is newest first)
     k = GROUP[r['id']]
-    if k not in G_ST: G_REP[k] = r['id']; G_ST[k] = 'gone' if r.get('gone') == 'deleted' else 'closed'
-# owner, 30 Nov 2026: a closed place keeps its page for always (neutral copy, "Check availability"); a post deleted on
-# Facebook loses its page (privacy); known taken = the poster said filled or a customer reported it closed
+    if k not in G_ST: G_REP[k] = r['id']; G_ST[k] = 'closed'
+# owner, 30 Nov 2026: a closed place keeps its page for always (neutral copy, "Check availability"); known taken = the poster
+# (neutral, no poster name or picture); after login "Check availability" says it is no longer available.
 for k in HELD_GROUPS:
     if k in G_MEM: G_REP[k] = G_MEM[k][0]; G_ST[k] = 'held'
 G_MEM = {k: v for k, v in G_MEM.items() if k in G_REP}
@@ -136,10 +136,12 @@ PLACE_OF, REG = place_ids.assign(G_MEM, G_REP, G_ST, PREV_REG, lambda pid, sid: 
 for r in LIVE + GONE: r['_place'] = PLACE_OF[GROUP[r['id']]]; r['_url'] = REG['places'][r['_place']]['url']
 CLOSED_REPS = [BYID[G_REP[k]] for k in G_MEM if G_ST.get(k) == 'closed']
 TAKEN = {G_REP[k] for k in G_MEM if G_ST.get(k) == 'closed' and (BYID[G_REP[k]].get('gone') == 'filled' or any(x in REPORTED_CLOSED for x in G_MEM[k]))}
+DELETED = {G_REP[k] for k in G_MEM if G_ST.get(k) == 'closed' and BYID[G_REP[k]].get('gone') == 'deleted'}
 OLD_DAYS = 90   # owner, 30 Nov 2026 (privacy): pages of posts older than this show no poster name or picture
+def no_poster(r): return (NOW - posted(r)).days > OLD_DAYS or r['id'] in DELETED
 def page_info(r):
     """What the API needs to answer "Check availability" after login (hfapi/main.py place_status)."""
-    return {'posted': r.get('posted'), 'avail': r.get('avail'), 'taken': r['id'] in TAKEN, 'area': r.get('loc'), 'kind': r.get('kind'),
+    return {'posted': r.get('posted'), 'avail': r.get('avail'), 'taken': r['id'] in TAKEN or r['id'] in DELETED, 'area': r.get('loc'), 'kind': r.get('kind'),
             'for': r.get('for'), 'title': title_of(r) + (', ' + r['loc'] if r.get('loc') else '')}
 for r in LIVE + CLOSED_REPS: REG['places'][r['_place']]['info'] = page_info(r)
 # society pages (owner, 30 Nov 2026; the society name is public since 19 Nov, the exact address stays paid): a society with
@@ -501,7 +503,7 @@ def place_page(r, closed=False):
     """closed pages (30 Nov 2026): most pages over time; their HTML is reused for up to a week while the place itself,
     its title and the code are unchanged (similar places and the footer refresh weekly), so the build time stays flat."""
     if closed:
-        key = hashlib.sha1(json.dumps([r, TITLE_TAIL.get(r['id']), r['id'] in TAKEN, SOC_PAGE.get(soc_key(r.get('soc'))), list(TODAY.isocalendar()[:2]), CODE_VER, (NOW - posted(r)).days > OLD_DAYS],
+        key = hashlib.sha1(json.dumps([r, TITLE_TAIL.get(r['id']), r['id'] in TAKEN, SOC_PAGE.get(soc_key(r.get('soc'))), list(TODAY.isocalendar()[:2]), CODE_VER, no_poster(r)],
                                       sort_keys=True, default=str).encode()).hexdigest()
         cf = f"{PAGE_CACHE}/{r['id']}.json"
         try:
@@ -560,7 +562,7 @@ def place_page(r, closed=False):
 <p class="morelike"><a class="btn pri" data-app-link="more_like_this" href="{esc(app_like(r, 'seo-listing'))}">See more places like this</a>{(' <a class="more" href="' + SOC_PAGE[soc_key(r.get('soc'))]['path'] + '">More places in ' + esc(SOC_PAGE[soc_key(r.get('soc'))]['name']) + ' →</a>') if r.get('soc') and soc_key(r.get('soc')) in SOC_PAGE else ''}</p>
 {more_blocks(r)}
 {('<div class="sec" style="padding-top:18px"><h2>Who you will live with</h2>' + about_mates + quote + tags + '</div>') if r['kind'] != 'Whole flat for rent' and (about_mates or quote) else (('<div class="sec" style="padding-top:18px"><h2>Good to know</h2>' + tags + '</div>') if tags else '')}
-{'' if (NOW - posted(r)).days > OLD_DAYS else f'<div class="who"><span class="ini"{av_attr(r)}>{esc(by[0])}</span><div><b>Posted by {esc(by)}</b><div class="note">Last name hidden for privacy</div></div></div>'}
+{'' if no_poster(r) else f'<div class="who"><span class="ini"{av_attr(r)}>{esc(by[0])}</span><div><b>Posted by {esc(by)}</b><div class="note">Last name hidden for privacy</div></div></div>'}
 <div class="share"><label for="shl">Link to this place</label><div class="shrow"><input id="shl" readonly value="{SITE}/r/{r['id']}"><button class="btn" type="button" data-copy="{SITE}/r/{r['id']}">🔗 Copy</button><button class="btn" type="button" data-share="{SITE}/r/{r['id']}" hidden>Share</button></div></div>
 </div>
 {lock_box(r, h1, closed)}

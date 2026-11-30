@@ -1193,10 +1193,10 @@ const CHECK_TEXT={not_sure:['Availability not confirmed',d=>`This place was post
   taken:['No longer available',()=>'This place is no longer available.'],
   review:['Under review',()=>'We are checking the details of this listing.']};
 async function checkPlace(id){
+  // owner, 30 Nov 2026: no "Log in to check" step in between; "Check availability" goes straight to the login screen
+  if(!ME){ T('check_availability',{item_id:id,stage:'login'}); toLogin(id,'check'); return; }
   S.panel=null; S.open=null; S.sheet='status'; sheet.hidden=false; scrim.hidden=false;
   const head=t=>`<div class="sh-head"><h2>${esc(t)}</h2><button class="x" data-act="close" aria-label="Close">${ic('x')}</button></div>`;
-  if(!ME){ sheet.innerHTML=head('Check availability')+'<div class="sh-body"><p>Log in to see the latest status of this place.</p><p><button class="btn pri" type="button" id="chkLogin">Log in to check</button></p></div>';
-    document.getElementById('chkLogin').onclick=()=>{T('check_availability',{item_id:id,stage:'login'});toLogin(id,'check');}; T('check_availability',{item_id:id,stage:'asked'}); return; }
   sheet.innerHTML=head('Checking this place')+'<div class="sh-body"><p class="note">Checking the status…</p></div>';
   let d=null; try{ const r=await fetch('/api/place-status?id='+encodeURIComponent(id)); if(r.ok) d=await r.json(); }catch(e){}
   if(S.sheet!=='status') return;
