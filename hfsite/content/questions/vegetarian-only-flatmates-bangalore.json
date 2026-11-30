@@ -1,0 +1,66 @@
+{
+  "slug": "vegetarian-only-flatmates-bangalore",
+  "status": "ready",
+  "order": 40,
+  "topic": "Living",
+  "title": "Veg-only Flats and Flatmates in Bangalore",
+  "h1": "Do flats in Bangalore ask for vegetarian flatmates only?",
+  "description": "How common veg-only rules are in Bangalore flat-shares, which areas have the most, and what to ask about food before you move in.",
+  "answer": "Many do, but most do not say. Of the live places that state a food rule, {veg_n} ask for vegetarians only and {nonveg_n} say non-veg food is fine. In our count of 30 Nov 2026, 42% of the rooms that set a food rule were veg-only.",
+  "needs": {
+    "veg_n": 10,
+    "nonveg_n": 10
+  },
+  "sections": [
+    {
+      "h2": "Where veg-only rules are most common",
+      "md": "In the rooms posted in the 30 days before 30 Nov 2026, 491 rooms stated a food rule and 42% of them were vegetarian only. The share was highest on **Sarjapur Road (54% of 35 rooms with a rule)** and in **HSR Layout (53% of 30)**. About 68% of all rooms said nothing about food, so ask even when the post is silent."
+    },
+    {
+      "h2": "What a food rule can mean",
+      "md": "- **Veg only:** no meat, fish or eggs cooked or brought into the flat. Some flats allow eggs; ask.\n- **No non-veg cooking:** you may eat non-veg outside or order in, but not cook it in the shared kitchen.\n- **Separate utensils:** non-veg is fine with your own pans and plates.\n- **No rule:** anything goes. Ask about cooking smells and cleaning turns all the same."
+    },
+    {
+      "h2": "Questions to ask before you pay",
+      "md": "1. Is the rule for the whole flat or only the kitchen?\n2. Can I order non-veg food in, or bring it home?\n3. Do eggs count as non-veg here?\n4. Is the rule from the flatmates or from the owner? An owner's rule usually stays when flatmates change.\n5. Is a cook shared, and what does the cook make?"
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats posted now",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/sarjapur-road/",
+      "text": "Flatmates in Sarjapur Road"
+    },
+    {
+      "href": "/bangalore/hsr-layout/",
+      "text": "Flatmates in HSR Layout"
+    },
+    {
+      "href": "/bangalore/questions/questions-to-ask-flatmate-before-moving-in/",
+      "text": "What to ask a flatmate before moving in"
+    },
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report"
+    }
+  ],
+  "method": "Live counts use places on HiFlatmate posted in the last 30 days, with reposts and broker posts left out; a place counts as veg-only or non-veg OK from its tags and its stated house rules. The area shares are a count of rooms in shared flats on 30 Nov 2026.",
+  "updated": "2026-11-30",
+  "author": "HiFlatmate team",
+  "checked": "2026-11-30",
+  "related": [
+    "questions-to-ask-flatmate-before-moving-in",
+    "room-with-flatmates-for-women-bangalore",
+    "monthly-cost-shared-flat-bangalore"
+  ]
+}

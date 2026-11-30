@@ -1,0 +1,69 @@
+{
+  "slug": "swimming-pool-society-rent-bangalore",
+  "status": "ready",
+  "order": 42,
+  "topic": "Rent",
+  "title": "How Much More Is Rent in a Society with a Pool?",
+  "h1": "How much more does a room in a society with a swimming pool cost in Bangalore?",
+  "description": "A room in a Bangalore society with a pool costs more in every area we measured. Our numbers by area, and when the extra rent is worth it.",
+  "answer": "More in every area we measured. On 30 Nov 2026, a room in a society with a pool asked more than a room without one in all 12 areas with enough rooms of each kind: about ₹5,850 a month more in Bellandur, ₹5,000 more in Mahadevapura and 38% more in Electronic City.",
+  "needs": {
+    "rooms_n": 50
+  },
+  "sections": [
+    {
+      "h2": "The numbers",
+      "md": "Of 1,545 rooms in shared flats posted in the 30 days before 30 Nov 2026, 499 were in a society with a swimming pool. We compared the median rent of rooms with and without a pool **inside the same area**, in the 12 areas that had at least 8 rooms of each kind. The pool rooms cost more in all 12. In Bellandur the gap was ₹5,850 a month, which is ₹70,200 a year. Right now, {gated_pct}% of the live places are in gated societies."
+    },
+    {
+      "h2": "It is not only the pool",
+      "md": "A society with a pool usually also has a gym, a clubhouse, security, power backup and newer flats, and its maintenance charge is higher. The extra rent pays for all of that. Ask whether maintenance is in the rent, and whether flatmates (not only owners) may use the pool and gym."
+    },
+    {
+      "h2": "When it is worth it",
+      "md": "- You will use the gym or pool most weeks, so you can skip a separate gym membership.\n- Security and power backup matter to you, for example if you come home late or work from home.\n- If not, a room in an apartment building nearby can give you the same commute for less."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats posted now",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/bellandur/",
+      "text": "Flatmates in Bellandur"
+    },
+    {
+      "href": "/bangalore/mahadevapura/",
+      "text": "Flatmates in Mahadevapura"
+    },
+    {
+      "href": "/bangalore/electronic-city/",
+      "text": "Flatmates in Electronic City"
+    },
+    {
+      "href": "/bangalore/questions/extra-costs-maintenance-bangalore/",
+      "text": "Extra costs on top of rent"
+    },
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report"
+    }
+  ],
+  "method": "Room rents from HiFlatmate posts of the 30 days before 30 Nov 2026, with reposts and broker posts left out; a room counts as 'with a pool' when the post lists a swimming pool in the society. Typical means the median.",
+  "updated": "2026-11-30",
+  "author": "HiFlatmate team",
+  "checked": "2026-11-30",
+  "related": [
+    "extra-costs-maintenance-bangalore",
+    "how-much-does-a-room-cost-in-bangalore",
+    "monthly-cost-shared-flat-bangalore"
+  ]
+}

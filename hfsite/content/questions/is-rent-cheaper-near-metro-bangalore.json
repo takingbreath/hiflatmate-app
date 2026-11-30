@@ -1,0 +1,69 @@
+{
+  "slug": "is-rent-cheaper-near-metro-bangalore",
+  "status": "ready",
+  "order": 41,
+  "topic": "Rent",
+  "title": "Is Rent Cheaper Near a Metro Station in Bangalore?",
+  "h1": "Is a room near a metro station cheaper in Bangalore?",
+  "description": "Rooms near Namma Metro stations in Bangalore often cost less than rooms far from one. Our numbers, why it happens and how to use it.",
+  "answer": "Often, yes, and that surprises most people. On 30 Nov 2026, rooms in areas 4 km or more from a working metro station asked a typical ₹20,625 a month, and rooms in areas within 1 km of a station asked ₹17,000, from 1,076 rooms posted in the last 30 days.",
+  "needs": {
+    "rooms_n": 50
+  },
+  "sections": [
+    {
+      "h2": "Why the far areas cost more",
+      "md": "The most expensive room areas, such as **Harlur, Kadubeesanahalli, Panathur and Varthur**, are close to the big tech parks on the Outer Ring Road and Sarjapur Road but far from a working metro station. People pay to live near work. Areas next to a station, such as **Whitefield, Mahadevapura, Indiranagar and BTM Layout**, had more rooms and lower typical rents in the same 30 days."
+    },
+    {
+      "h2": "How to use this",
+      "md": "- If your office is near a station, a room near another station on the same line can cost less than a room next to the office.\n- Count the full trip: walk to the station, the ride, and the walk or auto at the other end.\n- Compare like with like: a room with an attached bath or full furniture costs more anywhere.\n- Right now, {metro_1km_n} live places are within 1 km of a metro station (places with an exact location only)."
+    },
+    {
+      "h2": "How we measured it",
+      "md": "We took every room in a shared flat posted in the 30 days before 30 Nov 2026, with reposts and broker posts left out. Each area got the straight-line distance from its centre to the nearest open Namma Metro station. We compared the median room rent of areas 4 km or more away with areas within 1 km. The distance is per area, not per flat, and a median is not a guarantee for any single room."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats posted now",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room"
+  },
+  "alert": {
+    "text": "Get an email when a new room matches your area and budget.",
+    "app": "?kind=room&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/near/whitefield-kadugodi-metro/",
+      "text": "Rooms near Whitefield (Kadugodi) metro"
+    },
+    {
+      "href": "/bangalore/near/hongasandra-metro/",
+      "text": "Rooms near Hongasandra metro"
+    },
+    {
+      "href": "/bangalore/whitefield/",
+      "text": "Flatmates in Whitefield"
+    },
+    {
+      "href": "/bangalore/varthur/",
+      "text": "Flatmates in Varthur"
+    },
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report"
+    }
+  ],
+  "method": "Room rents from HiFlatmate posts of the 30 days before 30 Nov 2026 (1,076 rooms in areas with a known metro distance); typical means the median. The live count of places near a metro uses places with an exact location only.",
+  "updated": "2026-11-30",
+  "author": "HiFlatmate team",
+  "checked": "2026-11-30",
+  "related": [
+    "how-much-does-a-room-cost-in-bangalore",
+    "cheapest-areas-to-rent-a-room-bangalore",
+    "which-area-to-live-in-bangalore"
+  ]
+}

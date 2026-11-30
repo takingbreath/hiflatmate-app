@@ -499,6 +499,57 @@ def neutral_row(r):
 PAGE_CACHE = f'{HERE}/server/page_cache'
 CODE_VER = hashlib.sha1(b''.join(open(f, 'rb').read() for f in sorted(glob.glob(f'{HERE}/*.py')) + sorted(f for f in glob.glob(f'{HERE}/content/faqs/*') if os.path.isfile(f))) + VER.encode()).hexdigest()[:16]
 PAGE_HITS = [0, 0]
+# ---------- SEO plan step 1 (30 Nov 2026): facts only HiFlatmate can show on a place page, from live data ----------
+# Rent and deposit against live places of the same kind (and BHK for whole flats) in the same area (5+ others), and the
+# nearest office and tech-park pages (straight-line distance, rounded). No generated text: numbers from our own posts.
+def _cmp_key(x): return (x.get('loc'), x['kind'], (x.get('bhk') or '') if x['kind'] == 'Whole flat for rent' else '')
+CMP_RENT, CMP_DEP = defaultdict(list), defaultdict(list)
+for _x in LIVE:
+    if _x.get('loc') and _x.get('rent'):
+        CMP_RENT[_cmp_key(_x)].append((_x['id'], _x['rent']))
+        if _x.get('depositAmt') and _x['rent'] > 0 and 0 < _x['depositAmt'] / _x['rent'] <= 12:
+            CMP_DEP[_cmp_key(_x)].append((_x['id'], _x['depositAmt'] / _x['rent']))
+def _median(v):
+    v = sorted(v); n = len(v)
+    return (v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2) if n else None
+def _months(m):
+    m = round(m * 2) / 2
+    return f'{int(m)} month' + ('' if m == 1 else 's') if m == int(m) else f'{m:g} months'
+_WHAT = {'Room in shared flat': 'a room in a shared flat', 'PG / co-living': 'a PG room'}
+def rent_compare(r):
+    if not (r.get('loc') and r.get('rent')): return ''
+    k = _cmp_key(r); out = ''
+    rents = [v for i, v in CMP_RENT.get(k, []) if i != r['id']]
+    what = _WHAT.get(r['kind']) or (f"a {r['bhk']} flat" if r.get('bhk') else 'a whole flat')
+    if len(rents) >= 5:
+        m = _median(rents); d = (r['rent'] - m) / m
+        rel = 'about the same as' if abs(d) < 0.05 else f"{round(abs(d) * 100)}% {'above' if d > 0 else 'below'}"
+        out = f"The rent of {money(r['rent'])} a month is {rel} the typical rent for {what} in {r['loc']}: {money(round(m / 100) * 100)}, from {len(rents)} live posts."
+        if r['kind'] == 'Room in shared flat': out += ' Rooms with an attached bathroom, a balcony or full furniture often cost more, so compare like with like.'
+    deps = [v for i, v in CMP_DEP.get(k, []) if i != r['id']]
+    if r.get('depositAmt') and r['rent'] and len(deps) >= 5 and 0 < r['depositAmt'] / r['rent'] <= 12:
+        out += f" The deposit is {_months(r['depositAmt'] / r['rent'])} of rent; the typical deposit here is {_months(_median(deps))}."
+    return out.strip()
+OFFICE_PTS = [(h[0], NEAR[sl][1], f'/bangalore/near/{sl}/') for sl, h in ((s_, NEAR[s_][0]) for s_ in sorted(NEAR_PAGES))]
+OFFICE_PTS += [(x.get('where') or x['name'], x['pt'], f'/bangalore/near/{sl}/') for sl, x in sorted(NP.items())
+               if x['type'] in ('office', 'college') and x.get('state') == 'index']
+def near_offices(r, n=3, max_km=6.0):
+    if r.get('lat') is None or r.get('lng') is None: return []
+    pt = (r['lat'], r['lng']); seen, out = set(), []
+    for d, name, path in sorted((km(pt, p_), nm, pa) for nm, p_, pa in OFFICE_PTS):
+        if d > max_km or len(out) >= n: break
+        key = name.split(',')[0].strip().lower()
+        if key in seen: continue
+        seen.add(key); out.append((d, name, path))
+    return out
+def place_compare(r):
+    rc = rent_compare(r); offs = near_offices(r)
+    if not rc and not offs and not r.get('metro'): return ''
+    li = ''.join(f'<li><a href="{esc(pa)}">{esc(nm)}</a>: about {max(0.5, round(d * 2) / 2):g} km</li>' for d, nm, pa in offs)
+    if r.get('metro'): li += f'<li>🚇 {esc(metro_txt(r)[0].upper() + metro_txt(r)[1:])}</li>'
+    return ('<section class="sec"><h2>Rent and commute</h2>' + (f'<p class="prose">{esc(rc)}</p>' if rc else '')
+            + (f'<p class="note">Distances are straight-line and rounded.</p><ul class="qlinks">{li}</ul>' if li else '') + '</section>')
+
 def place_page(r, closed=False):
     """closed pages (30 Nov 2026): most pages over time; their HTML is reused for up to a week while the place itself,
     its title and the code are unchanged (similar places and the footer refresh weekly), so the build time stays flat."""
@@ -516,9 +567,7 @@ def place_page(r, closed=False):
         PAGE_HITS[1] += 1
         r = neutral_row(r)
     t = title_of(r); loc = r.get('loc')
-    who = FOR.get(r.get('for'))
-    h1 = f"{t}{', ' + loc if loc else ''}{', ' + money(r['rent']) + '/month' if r.get('rent') else ''}{', for ' + who if who else ''}"
-    h1 += TITLE_TAIL.get(r['id'], '')
+    h1 = _base_h1(r, closed) + TITLE_TAIL.get(r['id'], '')
     title = f'{h1} | HiFlatmate'
     desc = (r.get('summary') or h1)[:150] + (f' Move in: {r["availText"]}.' if r.get('availText') and not closed else '')
     if len(desc) < 70: desc = (desc.rstrip('. ') + '. ').lstrip('. ') + 'See the rent, deposit and photos, then check availability.'   # short summaries
@@ -559,6 +608,7 @@ def place_page(r, closed=False):
 <p class="answer">{esc(r.get('summary') or '')}</p>
 {('<p class="note alsoas">The same person also offers this flat as ' + ' or '.join(esc(x) for x in r['alsoAs']) + '.</p>') if r.get('alsoAs') else ''}
 {facts}
+{place_compare(r)}
 <p class="morelike"><a class="btn pri" data-app-link="more_like_this" href="{esc(app_like(r, 'seo-listing'))}">See more places like this</a>{(' <a class="more" href="' + SOC_PAGE[soc_key(r.get('soc'))]['path'] + '">More places in ' + esc(SOC_PAGE[soc_key(r.get('soc'))]['name']) + ' →</a>') if r.get('soc') and soc_key(r.get('soc')) in SOC_PAGE else ''}</p>
 {more_blocks(r)}
 {('<div class="sec" style="padding-top:18px"><h2>Who you will live with</h2>' + about_mates + quote + tags + '</div>') if r['kind'] != 'Whole flat for rent' and (about_mates or quote) else (('<div class="sec" style="padding-top:18px"><h2>Good to know</h2>' + tags + '</div>') if tags else '')}
@@ -599,10 +649,20 @@ def lock_box(r, h1, closed):
             f'<a class="btn pri" href="/app/?open={r["id"]}&amp;src=seo-listing">Check availability</a></div>'
             f'<p class="note">Never pay a deposit or token money before you see the place.</p>{foot}</aside>')
 
-# whole flats: add the move-in month to the title; any title still shared gets the furnishing, then the floor, then the short id
-def _base_h1(r):
-    t = title_of(r); loc = r.get('loc'); who = FOR.get(r.get('for'))
-    return f"{t}{', ' + loc if loc else ''}{', ' + money(r['rent']) + '/month' if r.get('rent') else ''}{', for ' + who if who else ''}"
+# whole flats: add the move-in month to the title; any title still shared gets the furnishing, then the floor, the society,
+# the post date, and only then the short id.
+# SEO plan step 1 (30 Nov 2026): a live place's title uses the words people search ("Room for rent in HSR Layout",
+# "2BHK flat for rent in Cox Town"); a closed place keeps a neutral title with no "for rent" (owner: no availability words).
+def _base_h1(r, closed=False):
+    t = title_of(r); loc = r.get('loc'); who = FOR.get(r.get('for')); b = r.get('bhk') or ''
+    rent = ', ' + money(r['rent']) + '/month' if r.get('rent') else ''
+    if closed or r['kind'] not in ('Room in shared flat', 'Whole flat for rent'):
+        head_ = f"{t}{', ' + loc if loc else ''}"
+    elif r['kind'] == 'Room in shared flat':
+        head_ = f"Room for rent in {loc}, {b + ' shared flat' if b else 'shared flat'}" if loc else f"Room for rent in {'a ' + b if b else 'a'} shared flat, Bangalore"
+    else:
+        head_ = f"{b + ' flat' if b else 'Whole flat'} for rent in {loc or 'Bangalore'}"
+    return f"{head_}{rent}{', for ' + who if who else ''}"
 def _movein(r):
     a = r.get('avail')
     try: d = dt.date.fromisoformat(a[:10])
@@ -610,10 +670,13 @@ def _movein(r):
     return ', ready now' if d <= TODAY + dt.timedelta(days=3) else ', from ' + d.strftime('%B' if d.year == TODAY.year else '%B %Y')
 TITLE_TAIL = {r['id']: _movein(r) for r in LIVE if r['kind'] == 'Whole flat for rent'}
 PAGED = LIVE + CLOSED_REPS   # 30 Nov 2026: closed places keep their page; titles stay unique over both
-for _step in (lambda r: ', ' + r['furn'].lower() if r.get('furn') else '', lambda r: ', ' + str(r['floor']) if r.get('floor') else '', lambda r: ' (' + r['id'] + ')'):
-    _c = Counter(_base_h1(r) + TITLE_TAIL.get(r['id'], '') for r in PAGED)
+_CLOSED_IDS = {r['id'] for r in CLOSED_REPS}
+_soc_txt = lambda r: ', ' + r['soc'].strip() if r.get('soc') and 4 <= len(r['soc'].strip()) <= 40 and r['soc'].strip().lower() not in (r.get('loc') or '').lower() else ''
+for _step in (lambda r: ', ' + r['furn'].lower() if r.get('furn') else '', lambda r: ', ' + str(r['floor']) if r.get('floor') else '',
+              _soc_txt, lambda r: ', posted ' + posted(r).strftime('%-d %b'), lambda r: ' (' + r['id'] + ')'):
+    _c = Counter(_base_h1(r, r['id'] in _CLOSED_IDS) + TITLE_TAIL.get(r['id'], '') for r in PAGED)
     for r in PAGED:
-        if _c[_base_h1(r) + TITLE_TAIL.get(r['id'], '')] > 1: TITLE_TAIL[r['id']] = TITLE_TAIL.get(r['id'], '') + _step(r)
+        if _c[_base_h1(r, r['id'] in _CLOSED_IDS) + TITLE_TAIL.get(r['id'], '')] > 1: TITLE_TAIL[r['id']] = TITLE_TAIL.get(r['id'], '') + _step(r)
 for r in LIVE: place_page(r)
 for r in CLOSED_REPS: place_page(r, closed=True)
 print(f'closed place pages: {len(CLOSED_REPS)} (reused {PAGE_HITS[0]}, built {PAGE_HITS[1]})')
@@ -707,7 +770,7 @@ for a in sorted(AREA_PAGES):
     fem_ok = PS.hold(f'{path}female/', sum(r.get('for') == 'Female' for r in rs) >= 5)
     rng = f' Single rooms in shared flats cost {money(s["min"])} to {money(s["max"])} a month (typical {money(s["median"])}).' if s['median'] and s['rooms'] >= 2 else ''
     answer = f'HiFlatmate has {s["n"]} rooms, flats and PGs in {a}{" (" + ALSO[a] + ")" if a in ALSO else ""}, posted in the last few weeks.{rng}'
-    title = f'Flats and Flatmates in {a}, Bangalore: {s["n"]} rooms{" from " + money(s["min"]) if s["min"] else ""} | HiFlatmate'
+    title = f'Flatmates in {a}, Bangalore: Rooms for Rent{" from " + money(s["min"]) if s["min"] else ""} | HiFlatmate'   # SEO plan step 1: search words
     desc = f'{s["n"]} rooms, flats and PGs in {a}, Bangalore. Rent, deposit, move-in date and nearest metro for each. Updated {UPDATED}.'
     cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), (a, path)])
     near = nearby_areas(a)
@@ -724,7 +787,7 @@ for a in sorted(AREA_PAGES):
 {header()}
 <div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap">
-<h1>Flats and flatmates in {esc(a)}, Bangalore</h1>
+<h1>Flatmates and rooms for rent in {esc(a)}, Bangalore</h1>
 <p class="answer">{esc(answer)}</p>
 {(lambda t: f'<p class="prose asof">{esc(t)} <a href="/bangalore/rent-report/">Bangalore rent report</a></p>' if t else '')(as_of_area(a, rs))}
 <p class="updated">Updated {UPDATED}</p>
@@ -772,12 +835,16 @@ for a in sorted(AREA_PAGES):
 NEEDS = [
     ('female', 'Female flatmates in Bangalore', 'rooms for women', lambda r: r.get('for') == 'Female', 'for=Female'),
     ('male', 'Male flatmates in Bangalore', 'rooms for men', lambda r: r.get('for') == 'Male', 'for=Male'),
-    ('rooms', 'Single rooms in shared flats in Bangalore', 'rooms in shared flats', lambda r: r['kind'] == 'Room in shared flat', 'kind=room'),
+    ('rooms', 'Flatmates and rooms for rent in Bangalore', 'rooms in shared flats', lambda r: r['kind'] == 'Room in shared flat', 'kind=room'),
     ('whole-flats', 'Whole flats for rent in Bangalore', 'whole flats', lambda r: r['kind'] == 'Whole flat for rent', 'kind=flat'),
     ('pg', 'PG and co-living in Bangalore', 'PG and co-living places', lambda r: r['kind'] == 'PG / co-living', 'kind=pg'),
     ('under-15000', 'Rooms under ₹15,000 in Bangalore', 'places under ₹15,000 a month', lambda r: r.get('rent') and r['rent'] <= 15000, 'max=15000'),
 ]
 NEED_PAGES = {}
+# SEO plan step 1 (30 Nov 2026): titles in the words people search, with no place count (owner: no counts in copy)
+NEED_TITLE = {'female': 'Female Flatmates in Bangalore: Rooms for Women', 'male': 'Male Flatmates in Bangalore: Rooms for Men',
+              'rooms': 'Flatmates in Bangalore: Rooms for Rent in Shared Flats', 'whole-flats': 'Whole Flats for Rent in Bangalore, No Brokerage',
+              'pg': 'PG and Co-living in Bangalore', 'under-15000': 'Rooms for Rent under ₹15,000 in Bangalore'}
 for sl, h1, noun, f, q in NEEDS:
     rs = [r for r in LIVE if f(r)]
     if not PS.hold(f'/bangalore/{sl}/', len(rs) >= 10): continue
@@ -786,7 +853,7 @@ for sl, h1, noun, f, q in NEEDS:
     cr, ld = crumbs([('Home', '/'), ('Bangalore', '/bangalore/'), (h1.replace(' in Bangalore', ''), path)])
     by_a = Counter(r.get('loc') for r in rs if r.get('loc') in AREA_PAGES)
     npg = extra_pages(path, h1, f'{len(rs)} {noun} in Bangalore, posted in the last few weeks.', h1, rs, PER_PAGE, lambda r, e: card(r, eager=e), [('Home', '/'), ('Bangalore', '/bangalore/'), (h1.replace(' in Bangalore', ''), path)])
-    body = f'''{head(f'{h1}: {len(rs)} places | HiFlatmate', f'{len(rs)} {noun} in Bangalore, posted in the last few weeks. Rent, deposit, move-in date and nearest metro for each.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
+    body = f'''{head(f'{NEED_TITLE.get(sl, h1)} | HiFlatmate', f'{len(rs)} {noun} in Bangalore, posted in the last few weeks. Rent, deposit, move-in date and nearest metro for each.', path, 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
 <main class="page gut"><div class="wrap"><h1>{esc(h1)}</h1>
 <p class="answer">Explore {esc(noun)} in Bangalore. New listings added every day.{" Single rooms typically cost " + money(s["median"]) + " a month." if s["median"] else ""}</p><p class="updated">Updated {UPDATED}</p>
@@ -997,7 +1064,8 @@ landing = f'''{head('Flats and Flatmates in Bangalore: Rooms, PGs, No Brokerage 
 <ul class="areas">{''.join(f'<li><a class="tile" href="/app/?area={esc(a)}">{esc(a)}<span aria-hidden="true">↗</span></a></li>' for a in top_areas)}</ul></section>
 
 <section class="band gut" aria-labelledby="h-picks"><h2 id="h-picks">Quick picks</h2>
-<ul class="picks" data-shelf>{''.join(f'<li style="--i:{i}"><a class="pick" href="/app/?{dict((x[0],x[4]) for x in NEEDS)[sl]}"><b aria-hidden="true">↗</b><span>{esc(h1.replace(" in Bangalore", ""))}</span></a></li>' for i, (sl, (h1, n)) in enumerate(NEED_PAGES.items()))}</ul></section>
+<ul class="picks" data-shelf>{''.join(f'<li style="--i:{i}"><a class="pick" href="/app/?{dict((x[0],x[4]) for x in NEEDS)[sl]}"><b aria-hidden="true">↗</b><span>{esc(h1.replace(" in Bangalore", ""))}</span></a></li>' for i, (sl, (h1, n)) in enumerate(NEED_PAGES.items()))}</ul>
+<p class="seolinks" style="margin-top:14px">{' · '.join(f'<a href="/bangalore/{sl}/">{esc(NEED_TITLE.get(sl, h1).split(":")[0].replace(", No Brokerage", ""))}</a>' for sl in NEED_PAGES)}</p></section>
 
 <section class="band gut" aria-labelledby="h-end"><div class="endcard">
 <div class="endart" aria-hidden="true">{end_art}</div>

@@ -456,7 +456,7 @@ def near_page(sl, x):
     if is_m:
         t = x['tx']; line = LINE_OF(t)
         h1 = f'Rooms, PGs and flats near {name} metro station'
-        title = f'PG and Rooms near {name} Metro Station: {len(rs)} places within 1.5 km | HiFlatmate'
+        title = f'Rooms for Rent and PG near {name} Metro Station, within 1.5 km | HiFlatmate'   # SEO plan step 1: search words, no count
         desc = f'{len(rs)} rooms, flats and PGs within 1.5 km of {name} metro station{" (" + line + ")" if line else ""}, Bangalore, nearest first. Rent, deposit and move-in date for each.'
         info = (f'<p class="chips" style="margin-top:6px">' + (f'<span class="chip">🚇 {esc(line)}</span>' if line else '') + (f'<span class="chip">Interchange: {esc(t["interchange"])}</span>' if t.get('interchange') else '') + '</p>')
         about = f'<section class="sec"><h2>About {esc(name)} metro station</h2><p class="prose">{esc(t["text"])}</p></section>'
@@ -473,7 +473,7 @@ def near_page(sl, x):
         where = x['where']
         kind_w = 'college' if x['type'] == 'college' else 'office'
         h1 = f'Rooms, PGs and flats near {where}'
-        title = f'PG and Flats near {where}: {len(rs)} places within {rad:g} km | HiFlatmate'
+        title = f'Rooms for Rent and PG near {where}, within {rad:g} km | HiFlatmate'   # SEO plan step 1: search words, no count
         desc = f'{len(rs)} rooms, flats and PGs within {rad:g} km of {where}, Bangalore, nearest first. Typical rent, best areas to live and the nearest metro.'
         mn, md, msl, mt = nearest_metro(pt)
         mline = LINE_OF(mt)

@@ -1,16 +1,7 @@
 {
   "version": 1,
-  "note": "Written questions for every place page. Keep them short: the place page's own facts come first. {area} = the place's area name.",
+  "note": "Written questions for every place page. Keep them short: the place page's own facts come first. {area} = the place's area name. 30 Nov 2026 (SEO plan step 1): listing-contact (the price answer, the same on every place page) removed; prices stay on /pricing/.",
   "faqs": [
-    {
-      "id": "listing-contact",
-      "q": "How do I contact the person who posted this place?",
-      "a": "Standard prices are ₹499 for Single (one listing for 30 days) and ₹699 for All Access (every listing for 90 days, including new listings). The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment. An eligible unlock gives you the poster's contact, full post and exact location when shared. You talk to the poster directly. HiFlatmate charges no brokerage.",
-      "link": {
-        "href": "/pricing/",
-        "text": "Pricing"
-      }
-    },
     {
       "id": "listing-still-free",
       "q": "Is this place still available?",

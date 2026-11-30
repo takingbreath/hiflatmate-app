@@ -393,33 +393,6 @@
       },
       "a": "PG and co-living places listed now typically cost {pg_median} a month, from {pg_rent_n} live posts. Check whether food, cleaning and electricity are included.",
       "rank": 2
-    },
-    {
-      "id": "listing-rent-fair",
-      "pages": [
-        "listing"
-      ],
-      "rank": 1,
-      "q": "Is the rent for this room fair for {place}?",
-      "needs": {
-        "area_rooms_n": 5
-      },
-      "a": "This room asks {this_rent} a month. Other single rooms in shared flats in {place} typically cost {area_room_median} ({area_rooms_n} live posts), so this rent is {this_vs_area_txt} the typical rent.",
-      "parts": [
-        {
-          "needs": {
-            "this_dep_months": 0,
-            "dep_n": 5
-          },
-          "a": "Its deposit is {this_dep_months} months of rent; the typical deposit in {place} is {dep_months} months."
-        },
-        {
-          "needs": {
-            "n": 1
-          },
-          "a": "Rooms with an attached bathroom, a balcony or full furniture often cost more, so compare like with like."
-        }
-      ]
     }
   ],
   "drop_code_ids": [
