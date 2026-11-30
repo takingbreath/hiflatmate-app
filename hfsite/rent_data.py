@@ -189,11 +189,13 @@ def prev_edition(eds, month):
 def edition_data(D):
     os.makedirs(ED_DIR, exist_ok=True)
     fp = f'{ED_DIR}/{D["edition"]}.json'
-    if not os.path.exists(fp) and not os.environ.get('HF_NO_STATE'):
-        json.dump(D, open(fp, 'w'), ensure_ascii=False, indent=1)
+    if (not os.path.exists(fp) or os.path.getsize(fp) == 0) and not os.environ.get('HF_NO_STATE'):   # empty = not saved
+        with open(fp + '.tmp', 'w') as fh: json.dump(D, fh, ensure_ascii=False, indent=1)
+        os.replace(fp + '.tmp', fp)
     eds = {}
     for fn in sorted(os.listdir(ED_DIR)):
-        if re.fullmatch(r'\d{4}-\d\d\.json', fn): eds[fn[:7]] = json.load(open(f'{ED_DIR}/{fn}'))
+        if re.fullmatch(r'\d{4}-\d\d\.json', fn) and os.path.getsize(f'{ED_DIR}/{fn}') > 0:
+            eds[fn[:7]] = json.load(open(f'{ED_DIR}/{fn}'))
     if D['edition'] not in eds: eds[D['edition']] = D   # test build: show the edition without saving it
     if not os.environ.get('HF_NO_STATE'):
         cf = f'{SEO_DIR}/rent_report_changelog.json'
