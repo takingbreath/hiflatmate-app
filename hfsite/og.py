@@ -1,9 +1,10 @@
-"""Share cards (1200x630) for the city and each area page, and the 512 px logo. Run after build_data.py."""
+"""Share cards (1200x630) for the city and each area page, and the 512 px logo. Run after build_data.py.
+The logo comes from the committed files in assets/brand (made by brand_logos.py on the Mac)."""
 import json, os, re, statistics as st
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAVY, NAVY2, LAV, BLUSH, WHITE = (35, 41, 70), (18, 22, 41), (184, 193, 236), (238, 187, 195), (255, 255, 254)
+NAVY, NAVY2, LAV, BLUSH, WHITE = (35, 41, 70), (18, 22, 41), (184, 193, 236), (255, 163, 182), (255, 255, 254)   # BLUSH = site.css --blush (1 Dec 2026)
 SUP = '/System/Library/Fonts/Supplemental/'
 SERIF = SUP + 'Georgia Bold.ttf' if os.path.exists(SUP + 'Georgia Bold.ttf') else SUP + 'Arial Bold.ttf'
 SANS_B, SANS = SUP + 'Arial Bold.ttf', SUP + 'Arial.ttf'
@@ -15,19 +16,20 @@ OFFER = {'Room in shared flat', 'Whole flat for rent', 'PG / co-living'}
 slug = lambda s: re.sub(r'-+', '-', re.sub(r'[^a-z0-9]+', '-', s.lower())).strip('-')
 
 
-def logo_mark(d, x, y, h):
-    w = int(h * 1.25)
-    d.rounded_rectangle([x, y, x + w, y + h], radius=int(h * .38), fill=BLUSH)
-    d.rectangle([x, y + h - int(h * .38), x + int(h * .38), y + h], fill=BLUSH)
-    d.text((x + w / 2, y + h / 2 - h * .04), 'hi', font=F(SERIF, int(h * .62)), fill=NAVY, anchor='mm')
-    return w
+BRAND = f'{HERE}/assets/brand'   # 1 Dec 2026: the logo files of brand_logos.py (Young Serif "hi", site pink), committed
+
+
+def logo(im, x, y, h):
+    """Pink "hi" + white "flatmate" (the committed brand file), ink height h, top left at (x, y)."""
+    lk = Image.open(f'{BRAND}/hiflatmate-lockup-white.png').convert('RGBA')
+    lk = lk.resize((round(lk.width * h / lk.height), h), Image.LANCZOS)
+    im.paste(lk, (x, y), lk)
 
 
 def card(path, title, line):
     im = Image.new('RGB', (1200, 630), NAVY); d = ImageDraw.Draw(im)
     d.rectangle([0, 600, 1200, 630], fill=BLUSH)
-    w = logo_mark(d, 70, 64, 64)
-    d.text((70 + w + 14, 96), 'flatmate', font=F(SERIF, 46), fill=WHITE, anchor='lm')
+    logo(im, 70, 72, 52)
     size = 76 if len(title) < 26 else 62
     words, lines, cur = title.split(), [], ''
     for wd in words:
@@ -55,9 +57,9 @@ def main():
         rooms = [r['rent'] for r in rs if r['kind'] == 'Room in shared flat' and r.get('rent')]
         line = f'Single rooms from ₹{min(rooms):,} a month' if rooms else 'Rooms, flats and PGs'
         card(f'{out}/{slug(a)}.png', f'Flatmates and rooms in {a}', line)
-    im = Image.new('RGB', (512, 512), NAVY); d = ImageDraw.Draw(im)
-    logo_mark(d, 96, 146, 220)
-    im.save(f'{HERE}/assets/logo-512.png', optimize=True)
+    # the Organization logo of the schema (build_site.py): the 1:1 brand logo, smaller
+    Image.open(f'{BRAND}/hiflatmate-logo-square-1200.png').convert('RGB').resize((512, 512), Image.LANCZOS).save(
+        f'{HERE}/assets/logo-512.png', optimize=True)
     print('og cards', len(os.listdir(out)))
 
 
