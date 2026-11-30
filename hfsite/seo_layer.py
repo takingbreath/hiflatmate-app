@@ -777,6 +777,9 @@ def seo_write():
             lines += [f'redir /bangalore/near/{c["slug"]}/ /bangalore/near/{c["parent"]}/ 301', f'redir /bangalore/near/{c["slug"]} /bangalore/near/{c["parent"]}/ 301']
     open(f'{HERE}/server/near_redirects.caddy', 'w').write('\n'.join(lines) + '\n')
     write_text_queue()
-    json.dump(sorted({o['label'] for o in RESEARCH if o.get('label')}), open(f'{HERE}/server/seo_allow.json', 'w'), ensure_ascii=False)   # for hfapi/seo_check.py
+    # office campus and brand names that are also a listing's society text (seo_check "society"): business addresses,
+    # not a listing's private society. 30 Nov 2026: a hand edit of the server file was lost at the next deploy, so they live here.
+    allow_extra = {'Bhartiya City', 'Bharatiya City', 'Brigade Metropolis', 'Colive'}
+    json.dump(sorted({o['label'] for o in RESEARCH if o.get('label')} | allow_extra), open(f'{HERE}/server/seo_allow.json', 'w'), ensure_ascii=False)   # for hfapi/seo_check.py
     st_ = Counter((x['type'], x['state']) for x in NP.values())
     print('seo layer 2:', dict(st_), '| folded', sum(1 for c in cands if c['state'] == 'child'), '| guides', len(GUIDES), '| sameAs', len(SAME_AS))
