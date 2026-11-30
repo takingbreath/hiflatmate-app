@@ -1,0 +1,79 @@
+{
+  "slug": "fully-furnished-room-rent-bangalore",
+  "status": "ready",
+  "order": 44,
+  "topic": "Rent",
+  "title": "How Much More Is a Fully Furnished Room or Flat?",
+  "h1": "How much more does a fully furnished room or flat cost in Bangalore?",
+  "description": "Fully furnished rooms and flats in Bangalore cost more, but the gap gets smaller as the flat gets bigger. Our numbers and what to check.",
+  "answer": "About ₹2,000 a month more for a room, and more for a small flat than a big one. Right now, fully furnished rooms in shared flats ask a typical {furn_median} a month, and semi-furnished rooms ask {semi_median}.",
+  "needs": {
+    "rooms_n": 50,
+    "semi_n": 10
+  },
+  "sections": [
+    {
+      "h2": "Rooms in shared flats",
+      "md": "In the 30 days before 30 Nov 2026, fully furnished rooms asked a typical ₹19,500 a month (653 rooms) and semi-furnished rooms ₹17,500 (336 rooms). Inside the same area, the fully furnished room asked more in 16 of the 20 areas with at least 5 rooms of each kind: for example ₹21,000 against ₹16,700 in HSR Layout, and ₹22,500 against ₹20,000 on Sarjapur Road. In a few areas, such as Kadubeesanahalli and Brookefield, the semi-furnished rooms asked more."
+    },
+    {
+      "h2": "Whole flats: the gap gets smaller as the flat gets bigger",
+      "md": "| Flat | Fully furnished | Semi-furnished | Difference |\n|---|---|---|---|\n| 1BHK | ₹23,100 (39 flats) | ₹19,000 (31 flats) | 22% more |\n| 2BHK | ₹37,500 (48 flats) | ₹33,000 (76 flats) | 14% more |\n| 3BHK | ₹52,200 (33 flats) | ₹51,000 (44 flats) | 2% more |\n\nWhole flats posted in the 30 days before 30 Nov 2026. A furnished 1BHK is often the choice of people who move to Bangalore for a short time, and that demand may push its rent up."
+    },
+    {
+      "h2": "What \"fully furnished\" means",
+      "md": "There is no fixed list. In a room it usually means a bed, mattress, wardrobe and sometimes a study table. In the shared parts of the flat it can mean a sofa, fridge, washing machine, TV and kitchen things. \"Semi-furnished\" usually means wardrobes, fans and lights only. Ask for the list and photos of your own room before you pay a token."
+    },
+    {
+      "h2": "When it is worth it",
+      "md": "- You stay less than a year: buying a bed, mattress and fridge can cost more than the extra rent.\n- You come from another city with 2 bags.\n- If you will stay for years and own furniture already, a semi-furnished room or flat can save you about ₹24,000 a year.\n- Check who repairs the furniture and the machines, and what happens to the deposit if something breaks."
+    },
+    {
+      "h2": "How we measured it",
+      "md": "We took every room in a shared flat and every whole flat posted in the 30 days before 30 Nov 2026, with reposts and broker posts left out, and kept the posts that say fully furnished or semi-furnished. Typical means the median. The live numbers in the answer count the rooms on HiFlatmate today. A median is not a price for any single place."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats posted now",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room&must=Furnished"
+  },
+  "alert": {
+    "text": "Get an email when a new furnished room matches your area and budget.",
+    "app": "?kind=room&must=Furnished&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/rooms/",
+      "text": "Flatmates and rooms for rent in Bangalore"
+    },
+    {
+      "href": "/bangalore/whole-flats/",
+      "text": "Whole flats for rent in Bangalore"
+    },
+    {
+      "href": "/bangalore/hsr-layout/",
+      "text": "Flatmates in HSR Layout"
+    },
+    {
+      "href": "/bangalore/questions/1bhk-2bhk-rent-bangalore/",
+      "text": "1BHK and 2BHK rent in Bangalore"
+    },
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report"
+    }
+  ],
+  "method": "Rents from HiFlatmate posts of the 30 days before 30 Nov 2026 (989 rooms and 271 whole flats that state fully or semi-furnished); the live numbers count the rooms on HiFlatmate today. Typical means the median.",
+  "updated": "2026-11-30",
+  "author": "HiFlatmate team",
+  "checked": "2026-11-30",
+  "related": [
+    "attached-bathroom-room-rent-bangalore",
+    "1bhk-2bhk-rent-bangalore",
+    "how-much-does-a-room-cost-in-bangalore",
+    "monthly-cost-shared-flat-bangalore"
+  ]
+}

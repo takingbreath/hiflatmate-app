@@ -1,0 +1,80 @@
+{
+  "slug": "attached-bathroom-room-rent-bangalore",
+  "status": "ready",
+  "order": 43,
+  "topic": "Rent",
+  "title": "How Much More Is a Room with an Attached Bathroom?",
+  "h1": "How much more does a room with an attached bathroom cost in Bangalore?",
+  "description": "A room with its own bathroom costs more in every Bangalore area we measured, but not in a 2BHK. Our numbers by area and flat size.",
+  "answer": "Usually a few thousand rupees a month more. Right now, live rooms in shared flats with an attached bathroom ask a typical {bath_att_median} a month, and rooms that share a bathroom ask {bath_com_median}.",
+  "needs": {
+    "rooms_n": 50,
+    "bath_com_n": 10
+  },
+  "sections": [
+    {
+      "h2": "Same area, with and without its own bathroom",
+      "md": "We compared rooms **inside the same area**, in the 10 areas that had at least 5 rooms of each kind in the 30 days before 30 Nov 2026. The room with its own bathroom asked more in all 10:\n\n- Whitefield: ₹18,000 against ₹12,700 (42% more)\n- Bellandur: ₹23,000 against ₹16,900 (36% more)\n- HSR Layout: ₹20,000 against ₹15,100 (33% more)\n- Marathahalli: ₹18,900 against ₹12,000 (57% more)\n- Sarjapur Road: ₹21,850 against ₹19,550 (12% more)\n\nMost rooms have their own bathroom: 929 of the 1,054 rooms that said which kind they had."
+    },
+    {
+      "h2": "In a 2BHK the gap is gone",
+      "md": "In rooms in a **3BHK**, an attached bathroom asked ₹19,500 and a shared one ₹14,750. In rooms in a **2BHK**, both asked ₹18,000 (254 and 21 rooms). In a 2BHK the common bathroom is often shared by only 2 people, so you may not need to pay more for your own. Ask how many people use the bathroom before you decide."
+    },
+    {
+      "h2": "Live rooms by what they have",
+      "md": "This table updates with every new post.",
+      "table": "room_features"
+    },
+    {
+      "h2": "How to decide",
+      "md": "- Count the people per bathroom, not only the word \"attached\".\n- Ask who cleans the common bathroom, and whether the maid covers it.\n- If you leave early for work, a bathroom shared by 3 or more people can mean a queue every morning.\n- Compare like with like: a room with its own bathroom is often also the bigger room, with a balcony or more furniture."
+    },
+    {
+      "h2": "How we measured it",
+      "md": "We took every room in a shared flat posted in the 30 days before 30 Nov 2026, with reposts and broker posts left out, and kept the rooms whose post says whether the bathroom is attached or shared. Typical means the median. The live numbers above count the places on HiFlatmate today. A median is not a price for any single room."
+    }
+  ],
+  "listing": {
+    "heading": "Rooms in shared flats posted now",
+    "spec": {
+      "kind": "room"
+    },
+    "app": "?kind=room&must=Attached%20bath"
+  },
+  "alert": {
+    "text": "Get an email when a new room with its own bathroom matches your area and budget.",
+    "app": "?kind=room&must=Attached%20bath&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/rooms/",
+      "text": "Flatmates and rooms for rent in Bangalore"
+    },
+    {
+      "href": "/bangalore/whitefield/",
+      "text": "Flatmates in Whitefield"
+    },
+    {
+      "href": "/bangalore/bellandur/",
+      "text": "Flatmates in Bellandur"
+    },
+    {
+      "href": "/bangalore/hsr-layout/",
+      "text": "Flatmates in HSR Layout"
+    },
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report"
+    }
+  ],
+  "method": "Room rents from HiFlatmate posts of the 30 days before 30 Nov 2026 (1,054 rooms that state the bathroom); the live numbers count the places on HiFlatmate today. Typical means the median.",
+  "updated": "2026-11-30",
+  "author": "HiFlatmate team",
+  "checked": "2026-11-30",
+  "related": [
+    "fully-furnished-room-rent-bangalore",
+    "how-much-does-a-room-cost-in-bangalore",
+    "is-this-rent-fair",
+    "questions-to-ask-flatmate-before-moving-in"
+  ]
+}

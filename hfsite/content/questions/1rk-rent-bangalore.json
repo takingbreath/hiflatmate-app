@@ -1,0 +1,75 @@
+{
+  "slug": "1rk-rent-bangalore",
+  "status": "ready",
+  "order": 45,
+  "topic": "Rent",
+  "title": "How Much Is a 1RK for Rent in Bangalore?",
+  "h1": "How much does a 1RK cost in Bangalore?",
+  "description": "What a 1RK (one room and kitchen) asks in Bangalore, how it compares with a room in a shared flat and a 1BHK, and what to check.",
+  "answer": "Most 1RKs ask ₹8,000 to ₹16,000 a month, and a fully furnished one in a central area can ask ₹25,000 or more. On 30 Nov 2026, the 18 whole 1RKs posted in the last 30 days asked a typical ₹14,000, less than a room in a shared flat (₹18,000).",
+  "needs": {
+    "match_n": 3
+  },
+  "sections": [
+    {
+      "h2": "1RK, room in a shared flat or 1BHK",
+      "md": "| Place | Typical rent a month | Posts |\n|---|---|---|\n| 1RK (whole) | ₹14,000 | 18 |\n| Room in a shared flat | ₹18,000 | 1,418 |\n| 1BHK (whole) | ₹20,000 | 103 |\n\nPosts of the 30 days before 30 Nov 2026. The 1RK number comes from few posts, so use it as a guide. A room in a shared flat often comes with a bigger kitchen, a living room, a society gym or pool and flatmates to split the bills. A 1RK gives you privacy, but you pay the whole electricity, Wi-Fi and maid bill alone."
+    },
+    {
+      "h2": "Why 1RK rents are so far apart",
+      "md": "The 6 fully furnished 1RKs asked ₹12,000 to ₹35,000; the other 12 mostly asked ₹8,000 to ₹16,000. The cheaper ones were in areas such as Banashankari, Kadugodi, Koramangala and Bannerghatta Road. The most expensive were furnished units in Indiranagar, Bellandur, Varthur and on Queens Road. Posts by people who look for a 1RK gave a typical budget of ₹12,000 (94 posts)."
+    },
+    {
+      "h2": "What to check in a 1RK",
+      "md": "- Is the kitchen a real kitchen, or a counter in the room? Some posts call a room with a shared kitchen a \"1RK\".\n- Is the bathroom attached, and is there water all day?\n- Is the electricity on its own meter?\n- The deposit: the 15 posts that gave one asked a typical 3 months of rent.\n- Live places now: {match_n} 1RKs on HiFlatmate."
+    },
+    {
+      "h2": "How we measured it",
+      "md": "We took every whole-flat post marked 1RK in the 30 days before 30 Nov 2026, with reposts and broker posts left out, and compared it with rooms in shared flats and 1BHKs from the same days. Typical means the median. Budgets come from posts by people who look for a 1RK. With 18 posts, a few new posts can move the number."
+    }
+  ],
+  "listing": {
+    "heading": "1RKs for rent now",
+    "spec": {
+      "kind": "flat",
+      "bhk": "1RK"
+    },
+    "app": "?kind=flat&bhk=1RK"
+  },
+  "alert": {
+    "text": "Get an email when a new 1RK matches your area and budget.",
+    "app": "?kind=flat&bhk=1RK&alert=1"
+  },
+  "links": [
+    {
+      "href": "/bangalore/whole-flats/",
+      "text": "Whole flats for rent in Bangalore"
+    },
+    {
+      "href": "/bangalore/rooms/",
+      "text": "Flatmates and rooms for rent in Bangalore"
+    },
+    {
+      "href": "/bangalore/under-15000/",
+      "text": "Rooms under ₹15,000"
+    },
+    {
+      "href": "/bangalore/questions/1bhk-2bhk-rent-bangalore/",
+      "text": "1BHK and 2BHK rent in Bangalore"
+    },
+    {
+      "href": "/bangalore/rent-report/",
+      "text": "Bangalore rent report"
+    }
+  ],
+  "method": "Rents from HiFlatmate posts of the 30 days before 30 Nov 2026 (18 whole 1RKs, 1,418 rooms in shared flats, 103 whole 1BHKs, 94 budgets from people who look for a 1RK). Typical means the median.",
+  "updated": "2026-11-30",
+  "author": "HiFlatmate team",
+  "checked": "2026-11-30",
+  "related": [
+    "1bhk-2bhk-rent-bangalore",
+    "room-under-10000-bangalore",
+    "how-much-does-a-room-cost-in-bangalore",
+    "pg-or-shared-flat-bangalore"
+  ]
+}
