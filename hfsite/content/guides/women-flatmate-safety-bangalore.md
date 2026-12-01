@@ -1,7 +1,7 @@
 ---
 title: "Safety Guide for Women Looking for Flatmates in Bangalore"
 description: "A practical safety guide for women looking for a female flatmate in Bangalore: checking the flat and building, meeting flatmates, first night, and helplines."
-updated: 2026-11-20
+updated: 2026-12-01
 author: "HiFlatmate team"
 status: approved
 sources:
@@ -109,7 +109,7 @@ For online harassment or money lost to a scam, you can also file a complaint at 
 
 ## What does HiFlatmate do, and not do, for women's safety?
 
-HiFlatmate shows posts that say they are for women on the [female flatmate page](https://hiflatmate.com/bangalore/female/). It leaves out most posts that look like broker posts. It does not verify identities, does not visit flats and does not check that a flat is safe. Details can be wrong, including who a room is for, so check them with the poster before you pay any deposit. Browsing is free; the poster's contact costs ₹499 (standard) for one place or ₹699 (standard) for every place for 3 months, including new places added each day, and you then talk to the poster directly. Do every check in this guide yourself. The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
+HiFlatmate shows posts that say they are for women on the [female flatmate page](https://hiflatmate.com/bangalore/female/). It leaves out most posts that look like broker posts. It does not verify identities, does not visit flats and does not check that a flat is safe. Details can be wrong, including who a room is for, so check them with the poster before you pay any deposit. Browsing is free; the poster's contact costs ₹499 (standard) for one place or ₹699 (standard) for up to 25 places of your choice in 3 months, including new places added each day, and you then talk to the poster directly. Do every check in this guide yourself. The early-bird offer gives the first 10 new paid customers All Access for ₹399 or Concierge for ₹599, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 
 ## How we got these numbers
 

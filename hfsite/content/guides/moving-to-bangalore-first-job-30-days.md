@@ -1,7 +1,7 @@
 ---
 title: "Moving to Bangalore for Your First Job: the First 30 Days"
 description: "Moving to Bangalore for a job? A week-by-week plan for your first 30 days: cash you need, choosing an area by commute, deposit, agreement, metro card and bills."
-updated: 2026-11-20
+updated: 2026-12-01
 author: "HiFlatmate team"
 status: approved
 sources:
@@ -136,7 +136,7 @@ Here are points we can back with data or a dated source.
 
 We used the 323 places live on HiFlatmate on 19 November 2026: offers in Bangalore posted between 20 October and 19 November 2026, with reposts merged and filled posts removed. Rent uses the 203 rooms in shared flats that gave a rent. Deposit uses the 187 rooms that gave a deposit amount; the 3.1-month figure is the median of deposit divided by rent for those rooms. Setup cost, maintenance, maid, cook and Wi-Fi are medians of the room posts that named a non-zero amount. The 25th-percentile figures are the values a quarter of rooms were at or below. All computed on 19 November 2026 and rounded.
 
-Details in a post can be wrong, so check them with the poster before you pay any deposit. Browsing is free; a poster's contact costs ₹499 (standard) for one place or ₹699 (standard) for every place for 3 months, including new places added each day. The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
+Details in a post can be wrong, so check them with the poster before you pay any deposit. Browsing is free; a poster's contact costs ₹499 (standard) for one place or ₹699 (standard) for up to 25 places of your choice in 3 months, including new places added each day. The early-bird offer gives the first 10 new paid customers All Access for ₹399 or Concierge for ₹599, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 
 ## Quick answers
 

@@ -1,7 +1,7 @@
 ---
 title: "Flatmate Agreement Template for India (Free, Editable)"
 description: "A flatmate agreement template for India: rent share, deposit, setup cost, bills, notice and replacement rules. Copy it or download the editable Word file."
-updated: 2026-11-20
+updated: 2026-12-01
 author: "HiFlatmate team"
 status: approved
 sources:
@@ -19,7 +19,7 @@ sources:
 
 A flatmate agreement is a short written understanding between people who share a flat. It records each person's rent share, deposit share, setup cost, bills, notice period and the rule for finding a replacement flatmate.
 
-The template below is free to copy, and the editable Word file is free to download: no sign-up, no payment. It is general information, not legal advice. (This is separate from HiFlatmate's paid contact unlock, which costs ₹499 (standard) for one place or ₹699 (standard) for all places for 3 months; see [pricing](https://hiflatmate.com/pricing/).) The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
+The template below is free to copy, and the editable Word file is free to download: no sign-up, no payment. It is general information, not legal advice. (This is separate from HiFlatmate's paid contact unlock, which costs ₹499 (standard) for one place or ₹699 (standard) for all places for 3 months; see [pricing](https://hiflatmate.com/pricing/).) The early-bird offer gives the first 10 new paid customers All Access for ₹399 or Concierge for ₹599, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 
 **Download:** [flatmate-agreement-template-india.docx](flatmate-agreement-template-india.docx) (Word, editable). The same text is printed in full further down this page.
 

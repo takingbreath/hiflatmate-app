@@ -1,7 +1,7 @@
 ---
 title: "How to Find Flatmates in Bangalore Without a Broker (2026)"
 description: "How to find flatmates in Bangalore without a broker: where real posts are, what to check on a visit, and typical rent, deposit and setup costs from live posts."
-updated: 2026-11-20
+updated: 2026-12-01
 author: "HiFlatmate team"
 status: approved
 sources:
@@ -19,7 +19,7 @@ sources:
   - https://support.google.com/websearch/answer/1325808?hl=en
 ---
 
-You find flatmates in Bangalore without a broker by going where people who already live in a flat post their spare room: HiFlatmate, Facebook "Flat and Flatmates" groups, WhatsApp and office groups, Reddit, and other flatmate listing sites. Search near your office first, visit the flat, meet the people you will live with, and pay nothing until you have seen the room.
+You find flatmates in Bangalore without a broker by going where people who already live in a flat post their spare room: HiFlatmate, WhatsApp and office groups, Reddit, and other flatmate listing sites. Search near your office first, visit the flat, meet the people you will live with, and pay nothing until you have seen the room.
 
 Many of these posts come from a person who is leaving a shared flat or from the flatmates who stay on. They want someone who fits in, not a commission. In our live data, only 3 of 323 posts mentioned a brokerage amount (19 Nov 2026).
 
@@ -27,8 +27,7 @@ Many of these posts come from a person who is leaving a shared flat or from the 
 
 Flatmate posts are spread across many places. No single place has all of them, so check three or four.
 
-- **HiFlatmate.** One search for Bangalore rooms and flats, with filters by area, rent, gender and office distance. New places come in every day, and posts that look like broker posts are left out. Browsing is free. To see a poster's contact you pay ₹499 (standard) for one place (30 days) or ₹699 (standard) for every place for 3 months, including new places added each day ([pricing](https://hiflatmate.com/pricing/)). The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
-- **Facebook groups.** Many area groups post flats and spare rooms. New posts push older ones down fast, so you have to check them every day and sort out broker posts yourself.
+- **HiFlatmate.** One search for Bangalore rooms and flats, with filters by area, rent, gender and office distance. New places come in every day, and posts that look like broker posts are left out. Browsing is free. To see a poster's contact you pay ₹499 (standard) for one place (30 days) or ₹699 (standard) for up to 25 places of your choice in 3 months, including new places added each day ([pricing](https://hiflatmate.com/pricing/)). The early-bird offer gives the first 10 new paid customers All Access for ₹399 or Concierge for ₹599, with no fixed end date or countdown. Eligibility and your exact price are shown before payment.
 - **WhatsApp groups.** Many apartment societies and areas have flat and flatmate WhatsApp groups. You usually get in through a friend or a colleague who lives there. Ask around in your first week.
 - **Reddit.** Google lists Bangalore rental subreddits such as r/BangaloreFlatsRental and r/bangalorerentals. Read the rules of each one before you post. Reddit's search also finds threads where people compare areas and rents.
 - **Office and alumni groups.** Your company Slack or Teams channel, your college alumni group and your batch WhatsApp group are often the best leads. You already share something with the person posting, and it is easy to ask a mutual contact about them.
@@ -53,7 +52,7 @@ Our "near office" pages show live places within 5 km of the big tech parks. On 1
 
 These are counts of posts from the last 30 days, so they show where people post rooms, not how many rooms exist. The east side (Bellandur, Sarjapur Road, Whitefield) has far more posts than the north.
 
-In Facebook and WhatsApp groups, search with the society name or the tech park name as well as the area. People often write "near RMZ" or "walk to ETV" instead of the area name.
+In WhatsApp groups and on listing sites, search with the society name or the tech park name as well as the area. People often write "near RMZ" or "walk to ETV" instead of the area name.
 
 ## How much does a room in a shared flat cost in Bangalore?
 
@@ -104,7 +103,7 @@ Do a few checks before you spend an evening in traffic.
 1. **Ask for the full cost in one message.** Rent, deposit, maintenance, setup cost, maid, cook, Wi-Fi and electricity. A clear answer is a good sign.
 2. **Ask for the society name or a map pin.** Then check the commute at your office time on a map app.
 3. **Search the photos.** Use a reverse image search (Google "Search by image" or Google Lens) to see if the same photos appear in other posts with other names ([Google help](https://support.google.com/websearch/answer/1325808?hl=en)).
-4. **Look at the poster's profile.** A Facebook or LinkedIn profile with a real history is better than a new profile with no friends.
+4. **Look at the poster's profile.** A LinkedIn or social media profile with a real history is better than a new profile with no friends.
 5. **Ask who signs the agreement.** Is the flat on a lease with the owner, and will your name be on it?
 
 ## What should I ask current flatmates?
@@ -153,7 +152,7 @@ All own numbers come from HiFlatmate's live data on 19 Nov 2026. That set has 32
 ## Quick answers
 
 **Can I find a flatmate in Bangalore without paying a broker?**
-Yes. Most flatmate rooms are posted by the people who live in the flat, with no brokerage. Look on HiFlatmate, in Facebook groups and WhatsApp groups, on Reddit and on other listing sites.
+Yes. Most flatmate rooms are posted by the people who live in the flat, with no brokerage. Look on HiFlatmate, in WhatsApp and office groups, on Reddit and on other listing sites.
 
 **What is the typical rent for a room in a shared flat in Bangalore?**
 A median of ₹19,500 a month, from 203 room posts on HiFlatmate dated 20 Oct to 19 Nov 2026. Most rooms were between ₹16,000 and ₹23,500.
