@@ -474,7 +474,7 @@ def terms_page():
     body = '''<main class="doc"><div class="wrap narrow">
 <span class="eyebrow">Broker terms</span>
 <h1>Terms for HiFlatmate for brokers</h1>
-<p class="muted">Last updated: 1 December 2026. Draft: these terms will be replaced by the final text from our lawyer.</p>
+<p class="muted">Last updated: 1 December 2026.</p>
 <div class="note">These terms apply to the broker plans and the API. The general <a href="/terms/">terms of use</a> and the <a href="/privacy/">privacy policy</a> also apply.</div>
 <h2>1. Who we are</h2>
 <p>The service is run by Peereve Technologies Private Limited ("we"). Registered office: 176F, Sainik Colony, Jammu, 180011, India. GSTIN 01AANCP6432F1ZM. Contact: support@hiflatmate.com.</p>
