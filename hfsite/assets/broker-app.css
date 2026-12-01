@@ -101,8 +101,8 @@
 .ba-form{display:grid;gap:14px}
 .ba-field{display:grid;gap:6px;font-weight:700;font-size:.9rem;color:#3b2d43}
 .ba-field small{font-weight:500;color:var(--muted)}
-.ba-field input,.ba-field select,.ba-field summary{font:500 1rem var(--body);color:var(--ink);min-height:46px;padding:10px 12px;border:1px solid #d6cbdc;border-radius:9px;background:#fff;width:100%;box-sizing:border-box}
-.ba-field input:focus,.ba-field select:focus{outline:2px solid #b597c7;outline-offset:1px;border-color:#9b7bb0}
+.ba-field input:not([type=checkbox]):not([type=radio]),.ba-field select,.ba-field summary{font:500 1rem var(--body);color:var(--ink);min-height:46px;padding:10px 12px;border:1px solid #d6cbdc;border-radius:9px;background:#fff;width:100%;box-sizing:border-box}
+.ba-field input:not([type=checkbox]):focus,.ba-field select:focus{outline:2px solid #b597c7;outline-offset:1px;border-color:#9b7bb0}
 .ba-check-field{display:flex;gap:9px;align-items:center;font-weight:550;font-size:.95rem;cursor:pointer}
 .ba-check-field input{width:18px;height:18px;accent-color:#633c78}
 .ba-billed{margin:6px 0 10px;line-height:1.6}
@@ -179,7 +179,8 @@
 .ba-table th,.ba-table td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}
 .ba-table th{font-weight:650;color:var(--muted);font-size:.84rem}
 .ba-keynote{background:#fbf3d9;border:1px solid #efd99a;border-radius:10px;padding:12px;margin:12px 0;display:grid;gap:8px}
-.ba-keynote .keyshow{display:block;font:600 .9rem ui-monospace,monospace;word-break:break-all;background:#fff;padding:8px;border-radius:6px}
+.ba-keynote .keyshow{display:block;font:600 .95rem/1.5 ui-monospace,monospace;word-break:break-all;background:#fff;color:#241c32;border:1px solid #e6d7a8;padding:10px 12px;border-radius:8px;margin:0;user-select:all}
+.ba-keynote .ba-btn{justify-self:start}
 .ba-card .ba-btn,.ba-card>.cta{margin-top:6px}
 .ba-blank{text-align:center;display:grid;justify-items:center;gap:10px;padding-block:40px}
 .ba-blank .ba-muted{max-width:40ch}
@@ -211,3 +212,9 @@
   .ba-packs b{font-size:1.05rem}
 }
 #bapp .ba-co h1 em,#bapp .ba-done h1 em{display:block}
+.ba-areas .list input[type=checkbox]{width:18px;height:18px;margin:0;flex:none;accent-color:#633c78}
+.ba-areas .list label[hidden]{display:none}
+.ba-afind{position:sticky;top:-8px;z-index:1;font:500 .95rem var(--body);padding:9px 10px;margin:-8px -8px 6px;border:0;border-bottom:1px solid var(--line);background:#fff;border-radius:10px 10px 0 0;outline:none}
+.ba-filters{grid-template-columns:1.6fr 1.1fr 1.1fr .8fr 1fr auto}
+@media(max-width:1100px){.ba-filters{grid-template-columns:1fr 1fr 1fr}.ba-areas{grid-column:1/-1}}
+@media(max-width:640px){.ba-filters{grid-template-columns:1fr 1fr}}

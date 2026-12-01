@@ -285,7 +285,7 @@
   }
   function checkoutAnnual() {
     track('broker_checkout_view', { kind: 'annual' });
-    root.innerHTML = '<section class="ba-co"><a class="ba-back" href="/brokers/app/" data-nav="">← Browse places first</a><div class="ba-co-grid">' +
+    root.innerHTML = '<section class="ba-co"><a class="ba-back" href="/brokers/">← Back</a><div class="ba-co-grid">' +
       '<div><p class="ba-eyebrow">For rental brokers in Bangalore</p><h1>Call new owners <em>before other brokers.</em></h1>' +
       '<p class="ba-lede">One payment for the year. You pay first, then tell us where to send your GST invoice.</p>' + pointsHTML(annualPoints()) + '</div>' +
       '<div>' + annualCard(false) + '<p class="ba-other">Building your own software? <a href="/brokers/app/?buy=credits" data-nav="credits">Buy API credit instead</a></p></div></div></section>';
@@ -392,8 +392,6 @@
     var a = S.account;
     if (a && a.invoice_waiting && !billed(a)) {
       box.innerHTML = '<div class="ba-note"><p><b>Your GST invoice is waiting.</b> Tell us where to send it.</p><button class="ba-btn" type="button" data-to="account">Add invoice details</button></div>';
-    } else if (!hasPlan(a) && !hasCredit(a)) {
-      box.innerHTML = '<div class="ba-note"><p><b>Browsing is free.</b> Get the annual plan to open numbers: 250 leads for a year.</p><a class="cta" href="/brokers/app/?buy=annual" data-nav="annual">Get annual plan</a></div>';
     } else if (hasPlan(a) && leadsLeft(a) <= 10) {
       box.innerHTML = '<div class="ba-note"><p><b>' + leadsLeft(a) + ' leads left.</b> Renew the plan, or add credit for extra contacts at ₹200 each + GST.</p><button class="ba-btn" type="button" data-to="plan">See options</button></div>';
     } else box.innerHTML = '';
@@ -408,14 +406,18 @@
       return '<option value="' + esc(val) + '"' + (String(cur) === String(val) ? ' selected' : '') + '>' + esc(txt) + '</option>';
     }).join('') + '</select></label>';
   }
+  var AGES = [['0-7', 'In the last 7 days'], ['8-15', '8 to 15 days ago'], ['16-30', '16 to 30 days ago'], ['31-', 'More than 30 days ago']];
+  function ageOf(f) { return f.min_days != null || f.max_days != null ? (f.min_days || 0) + '-' + (f.max_days != null ? f.max_days : '') : ''; }
   function placesPanel() {
     var o = opts(), f = S.filters, p = $('#p-places'), areas = f.area || [];
-    var more = !!(f.rent_min || f.furn || f.status || f.max_days || f.q || f.has_phone === '0');
+    if (!hasPlan(S.account) && !hasCredit(S.account)) { annualPitch(p); return; }   // places are for paying accounts (no free sample)
+    var more = !!(f.rent_min || f.furn || f.status || f.q || f.has_phone === '0');
     p.innerHTML = '<form class="ba-filters" id="ffilters">' +
-      '<div class="ba-field ba-areas"><span>Areas</span><details class="areas"><summary id="areasum">' + (areas.length ? esc(areas.join(', ')) : 'All areas') + '</summary><div class="list">' +
+      '<div class="ba-field ba-areas"><span>Areas</span><details class="areas"><summary id="areasum">' + (areas.length ? esc(areas.join(', ')) : 'All areas') + '</summary><div class="list"><input type="search" class="ba-afind" placeholder="Find an area" aria-label="Find an area">' +
       (o.areas.length ? o.areas.map(function (a) { return '<label><input type="checkbox" name="area" value="' + esc(a) + '"' + (areas.indexOf(a) >= 0 ? ' checked' : '') + '>' + esc(a) + '</label>'; }).join('') : '<p class="ba-muted">No area list yet.</p>') +
       '</div></details></div>' +
       sel('kind', 'Type', o.kinds.map(function (k) { return [k, KIND_SHORT[k] || k]; }), f.kind) +
+      sel('age', 'First posted', AGES, ageOf(f), 'Any time') +
       sel('bhk', 'BHK', [['1', '1 BHK'], ['2', '2 BHK'], ['3', '3 BHK'], ['4', '4+ BHK']], f.bhk) +
       '<label class="ba-field">Rent up to<input name="rent_max" type="number" inputmode="numeric" min="0" step="500" value="' + esc(f.rent_max || '') + '" placeholder="₹ any"></label>' +
       '<label class="ba-check-field"><input type="checkbox" name="has_phone" value="1"' + (f.has_phone === '1' ? ' checked' : '') + '> With phone only</label>' +
@@ -423,7 +425,6 @@
       '<label class="ba-field">Rent from<input name="rent_min" type="number" inputmode="numeric" min="0" step="500" value="' + esc(f.rent_min || '') + '" placeholder="₹"></label>' +
       sel('furn', 'Furnishing', o.furn, f.furn) +
       sel('status', 'Status', [['all', 'Live and taken'], ['closed', 'Taken only']], f.status, 'Live only') +
-      '<label class="ba-field">Days since first post, up to<input name="max_days" type="number" inputmode="numeric" min="0" value="' + esc(f.max_days || '') + '"></label>' +
       '<label class="ba-field ba-wide">Search words<input name="q" type="search" value="' + esc(f.q || '') + '" placeholder="Society, road, landmark"></label>' +
       '</div></details>' +
       '<div class="ba-factions"><button class="ba-btn ink" type="submit">Show places</button><button class="ba-link" type="button" id="bsave">Save this search</button></div>' +
@@ -433,6 +434,12 @@
     var form = $('#ffilters');
     form.addEventListener('submit', function (e) { e.preventDefault(); S.filters = readFilters(form); fetchPlaces(false); $('#fsum').textContent = filterSummary(S.filters); });
     form.addEventListener('change', function (e) { if (e.target.name === 'area') { var a = readFilters(form).area || []; $('#areasum').textContent = a.length ? a.join(', ') : 'All areas'; } });
+    var ad = $('details.areas', form), af = $('.ba-afind', form);
+    af.addEventListener('input', function () { var q = af.value.trim().toLowerCase(); $$('.list label', ad).forEach(function (l) { l.hidden = !!q && l.textContent.toLowerCase().indexOf(q) < 0; }); });
+    af.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    ad.addEventListener('toggle', function () { if (ad.open) af.focus(); });
+    document.addEventListener('click', function (e) { if (ad.open && !ad.contains(e.target)) ad.open = false; });
+    ad.addEventListener('keydown', function (e) { if (e.key === 'Escape') { ad.open = false; $('summary', ad).focus(); } });
     $('#bsave').addEventListener('click', function () { S.filters = readFilters(form); saveSearchDialog(); });
     $('#bexport').addEventListener('click', function () { S.filters = readFilters(form); exportDialog(); });
     $('#bmore').addEventListener('click', function () { fetchPlaces(true); });
@@ -442,7 +449,9 @@
     var fd = new FormData(form), f = {};
     fd.forEach(function (v, k) {
       if (v === '' || v == null) return;
-      if (k === 'area') (f.area = f.area || []).push(v); else f[k] = v;
+      if (k === 'area') (f.area = f.area || []).push(v);
+      else if (k === 'age') { var m = String(v).split('-'); f.min_days = m[0]; if (m[1]) f.max_days = m[1]; }   // "8-15" -> min 8, max 15
+      else f[k] = v;
     });
     return f;
   }
@@ -459,7 +468,7 @@
     btn.disabled = true;
     api('/api/broker/places?' + query(S.filters, more ? S.cursor : null)).then(function (x) {
       btn.disabled = false;
-      if (!x.r.ok) { list.innerHTML = '<p class="ba-empty">' + esc(errText(x.j, 'We could not load places. Please try again.')) + '</p>'; return; }
+      if (!x.r.ok) { $('#bcount').textContent = ''; list.innerHTML = '<p class="ba-empty">' + esc(errText(x.j, 'We could not load places. Please try again.')) + '</p>'; return; }
       var ps = x.j.places || [];
       S.cursor = x.j.next_cursor || null; S.total = x.j.total != null ? x.j.total : S.total;
       if (!more) list.innerHTML = '';
@@ -505,7 +514,7 @@
   function openLead(el, p, btn) {
     var slot = $('.slot', el);
     if (!hasPlan(S.account) && !hasCredit(S.account)) {
-      slot.innerHTML = '<div class="ba-lead"><p><b>Get the annual plan to open this number.</b> 250 leads for a year. Browsing stays free.</p><a class="cta" href="/brokers/app/?buy=annual" data-nav="annual">Get annual plan</a></div>';
+      slot.innerHTML = '<div class="ba-lead"><p><b>Get the annual plan to open this number.</b> 250 leads for a year.</p><a class="cta" href="/brokers/app/?buy=annual" data-nav="annual">Get annual plan</a></div>';
       navLinks(slot); track('broker_open_without_plan', { place_id: p.place_id }); return;
     }
     btn.disabled = true; btn.textContent = 'Opening…';
@@ -582,8 +591,7 @@
     return { el: d, close: close };
   }
   function filterSummary(f) {
-    var o = [];
-    if (f.area && f.area.length) o.push(f.area.join(', '));
+    var o = [(f.area && f.area.length) ? f.area.join(', ') : 'all of Bangalore'];   // where first, then the rest
     if (f.kind) o.push(KIND_SHORT[f.kind] || f.kind);
     if (f.bhk) o.push(f.bhk + ' BHK');
     if (f.rent_min || f.rent_max) o.push((f.rent_min ? inr(+f.rent_min) : '₹0') + ' to ' + (f.rent_max ? inr(+f.rent_max) : 'any rent'));
@@ -591,9 +599,10 @@
     if (f.has_phone === '1') o.push('with phone'); if (f.has_phone === '0') o.push('without phone');
     if (f.status) o.push(f.status === 'closed' ? 'taken only' : 'live and taken');
     if (f.reposted) o.push('reposted');
-    if (f.max_days) o.push('first posted up to ' + f.max_days + ' days ago');
+    var age = AGES.filter(function (x) { return x[0] === ageOf(f); })[0];
+    if (age) o.push('first posted ' + age[1].toLowerCase()); else if (f.max_days) o.push('first posted up to ' + f.max_days + ' days ago');
     if (f.q) o.push('“' + f.q + '”');
-    return o.length ? 'in ' + o.join(' · ') : 'in all of Bangalore';
+    return 'in ' + o.join(' · ');
   }
   function saveSearchDialog() {
     var name = filterSummary(S.filters).replace(/^in /, '');
@@ -692,12 +701,15 @@
   }
 
   // ---------- annual plan tab ----------
+  function annualPitch(p) {
+    var ended = S.account && S.account.price_paise;   // had a plan before
+    p.innerHTML = '<div class="ba-co-grid ba-inpanel"><div><h2>' + (ended ? 'Your plan has ended. <em>Renew to call first.</em>' : 'See every new place <em>and call first.</em>') + '</h2>' +
+      pointsHTML(annualPoints()) + '</div><div>' + annualCard(false) + '</div></div>';
+    bindAnnual(p, false);
+  }
   function planPanel() {
     var p = $('#p-plan'), a = S.account;
-    if (!hasPlan(a)) {
-      p.innerHTML = '<div class="ba-co-grid ba-inpanel"><div><h2>Call new owners <em>before other brokers.</em></h2>' + pointsHTML(annualPoints()) + '</div><div>' + annualCard(false) + '</div></div>';
-      bindAnnual(p, false); return;
-    }
+    if (!hasPlan(a)) { annualPitch(p); return; }
     var total = (a.units_total || 500) / 2, left = leadsLeft(a), used = total - left;
     p.innerHTML = '<div class="ba-co-grid ba-inpanel"><div class="ba-card"><p class="plan-label">Annual plan</p><h2>' + left + ' <em>leads left</em></h2>' +
       '<div class="ba-bar" role="img" aria-label="' + used + ' of ' + total + ' leads used"><i style="width:' + Math.min(100, Math.round(used / total * 100)) + '%"></i></div>' +
@@ -709,29 +721,35 @@
   }
 
   // ---------- API tab: credit and keys (separate from the plan) ----------
-  function apiPanel() {
+  function apiPanel(newKey) {
     var p = $('#p-api'), a = S.account, me = S.me || {};
     var keys = (me.keys || []).filter(function (k) { return !k.revoked_at; });
     var h = '<div class="ba-co-grid ba-inpanel"><div class="ba-card"><p class="plan-label">API credit</p><h2>' + money(a ? a.credit_paise || 0 : 0) + '</h2>' +
       '<p class="ba-muted">₹200 a contact with a phone, ₹100 without, + GST. Valid 365 days from each top-up; the oldest is used first.' + (hasPlan(a) ? ' In the dashboard, credit is used only after your plan leads.' : '') + '</p>';
     if (a && a.credits && a.credits.length) h += '<table class="ba-table"><thead><tr><th>Credit left</th><th>Valid until</th></tr></thead><tbody>' + a.credits.map(function (c) { return '<tr><td>' + money(c.paise_left) + '</td><td>' + esc(day(c.expires_at)) + '</td></tr>'; }).join('') + '</tbody></table>';
     h += '<a class="' + (keys.length || !a ? 'cta' : 'ba-btn') + '" href="/brokers/app/?buy=credits" data-nav="credits">Add API credit</a></div>';   // one strong button: the next step
-    h += '<div class="ba-card"><p class="plan-label">API keys</p><h2>Connect <em>your software.</em></h2><p class="ba-muted">Send the key as a Bearer token. It shows once when you create it. <a href="/brokers/api/docs/">Read the docs</a></p><div id="newkey"></div>' +
+    h += '<div class="ba-card"><p class="plan-label">API keys</p><h2>Connect <em>your software.</em></h2><p class="ba-muted">Send the key as a Bearer token. It shows once when you create it. <a href="/brokers/api/docs/">Read the docs</a></p>' +
+      (newKey ? '<div class="ba-keynote" role="status"><b>Your new key. Copy it now: it will not show again.</b><code class="keyshow">' + esc(newKey) + '</code><button class="ba-btn sm" type="button" id="bcopy">Copy key</button></div>' : '') +
       (keys.length ? '<table class="ba-table"><thead><tr><th>Key</th><th>Created</th><th>Last used</th><th></th></tr></thead><tbody>' + keys.map(function (k) {
         return '<tr><td><code>' + esc(k.prefix) + '…</code></td><td>' + esc(day(k.created_at)) + '</td><td>' + esc(day(k.last_used_at) || 'Never') + '</td><td><button class="ba-link" type="button" data-revoke="' + esc(k.id) + '">Revoke</button></td></tr>';
       }).join('') + '</tbody></table>' : '') +
       (a ? '<button class="' + (keys.length ? 'ba-btn' : 'cta') + '" type="button" id="bkey">Create a key</button>' : '<p class="ba-muted">Add API credit first. Then create your key here.</p>') + '</div></div>';
     p.innerHTML = h; navLinks(p);
+    var cp = $('#bcopy', p);
+    if (cp) cp.addEventListener('click', function () {
+      (navigator.clipboard ? navigator.clipboard.writeText(newKey) : Promise.reject()).then(function () { cp.textContent = 'Copied'; toast('Key copied.'); },
+        function () { var r = document.createRange(); r.selectNodeContents($('.keyshow', p)); var sl = getSelection(); sl.empty(); sl.addRange(r); toast('Key selected. Copy it with your keyboard.'); });
+    });
     var kb = $('#bkey');
     if (kb) kb.addEventListener('click', function () {
       kb.disabled = true;
       api('/api/broker/keys', { method: 'POST', body: {} }).then(function (x) {
         kb.disabled = false;
         if (!x.r.ok) { toast(errText(x.j, 'We could not create a key.')); return; }
-        $('#newkey').innerHTML = '<div class="ba-keynote"><b>Copy this key now.</b> It will not show again.<code class="keyshow">' + esc(x.j.key) + '</code><button class="ba-btn sm" type="button" id="bcopy">Copy</button></div>';
-        $('#bcopy').addEventListener('click', function () { try { navigator.clipboard.writeText(x.j.key); toast('Key copied.'); } catch (e) {} });
         track('broker_api_key_created');
-        api('/api/broker/me').then(function (y) { if (y.r.ok) S.me = y.j; });
+        var key = x.j.key;
+        api('/api/broker/me').then(function (y) { if (y.r.ok) { S.me = y.j; S.account = y.j.account || S.account; } apiPanel(key); },
+                                   function () { apiPanel(key); });
       });
     });
     $$('[data-revoke]', p).forEach(function (b) {
