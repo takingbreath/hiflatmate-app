@@ -285,7 +285,7 @@
   }
   function checkoutAnnual() {
     track('broker_checkout_view', { kind: 'annual' });
-    root.innerHTML = '<section class="ba-co"><a class="ba-back" href="/brokers/">← Back</a><div class="ba-co-grid">' +
+    root.innerHTML = '<section class="ba-co"><a class="ba-back" href="/brokers/app/" data-nav="">← Browse places first</a><div class="ba-co-grid">' +
       '<div><p class="ba-eyebrow">For rental brokers in Bangalore</p><h1>Call new owners <em>before other brokers.</em></h1>' +
       '<p class="ba-lede">One payment for the year. You pay first, then tell us where to send your GST invoice.</p>' + pointsHTML(annualPoints()) + '</div>' +
       '<div>' + annualCard(false) + '<p class="ba-other">Building your own software? <a href="/brokers/app/?buy=credits" data-nav="credits">Buy API credit instead</a></p></div></div></section>';
@@ -392,6 +392,8 @@
     var a = S.account;
     if (a && a.invoice_waiting && !billed(a)) {
       box.innerHTML = '<div class="ba-note"><p><b>Your GST invoice is waiting.</b> Tell us where to send it.</p><button class="ba-btn" type="button" data-to="account">Add invoice details</button></div>';
+    } else if (!hasPlan(a) && !hasCredit(a)) {
+      box.innerHTML = '<div class="ba-note"><p><b>Browsing is free.</b> Get the annual plan to open numbers: 250 leads for a year.</p><a class="cta" href="/brokers/app/?buy=annual" data-nav="annual">Get annual plan</a></div>';
     } else if (hasPlan(a) && leadsLeft(a) <= 10) {
       box.innerHTML = '<div class="ba-note"><p><b>' + leadsLeft(a) + ' leads left.</b> Renew the plan, or add credit for extra contacts at ₹200 each + GST.</p><button class="ba-btn" type="button" data-to="plan">See options</button></div>';
     } else box.innerHTML = '';
@@ -410,7 +412,6 @@
   function ageOf(f) { return f.min_days != null || f.max_days != null ? (f.min_days || 0) + '-' + (f.max_days != null ? f.max_days : '') : ''; }
   function placesPanel() {
     var o = opts(), f = S.filters, p = $('#p-places'), areas = f.area || [];
-    if (!hasPlan(S.account) && !hasCredit(S.account)) { annualPitch(p); return; }   // places are for paying accounts (no free sample)
     var more = !!(f.rent_min || f.furn || f.status || f.q || f.has_phone === '0');
     p.innerHTML = '<form class="ba-filters" id="ffilters">' +
       '<div class="ba-field ba-areas"><span>Areas</span><details class="areas"><summary id="areasum">' + (areas.length ? esc(areas.join(', ')) : 'All areas') + '</summary><div class="list"><input type="search" class="ba-afind" placeholder="Find an area" aria-label="Find an area">' +
@@ -609,7 +610,7 @@
     var dl = dialog('Save this search', '<form class="ba-form" id="fsave"><p class="ba-muted">' + esc(name) + '</p>' +
       '<label class="ba-field">Name<input name="name" required maxlength="60" value="' + esc(name.charAt(0).toUpperCase() + name.slice(1, 60)) + '"></label>' +
       '<label class="ba-check-field"><input type="checkbox" name="email_daily" checked> Email me its new places every morning at 9</label>' +
-      (billed(S.account) ? '' : '<p class="ba-muted">The email goes to your invoice email. Add it under Invoices.</p>') +
+      (!hasPlan(S.account) && !hasCredit(S.account) ? '<p class="ba-muted">The 9 AM email starts when you get the annual plan.</p>' : billed(S.account) ? '' : '<p class="ba-muted">The email goes to your invoice email. Add it under Invoices.</p>') +
       '<button class="cta" type="submit">Save search</button><p class="ba-err" id="saveerr" hidden></p></form>');
     $('#fsave').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -622,6 +623,12 @@
     });
   }
   function exportDialog() {
+    if (!hasPlan(S.account) && !hasCredit(S.account)) {
+      track('broker_export_without_plan');
+      var pl = dialog('Download to Excel', '<p class="ba-muted">Excel download comes with the annual plan, with 250 leads for a year.</p><div class="ba-actions" style="margin-top:16px"><a class="cta" href="/brokers/app/?buy=annual" data-nav="annual">Get annual plan</a></div>');
+      $$('[data-nav]', pl.el).forEach(function (l) { l.addEventListener('click', function (e) { e.preventDefault(); pl.close(); go('annual'); }); });
+      return;
+    }
     var nSel = Object.keys(S.selected).length;
     var dl = dialog('Download to Excel', '<form class="ba-form" id="fexp">' +
       '<label class="ba-check-field"><input type="radio" name="scope" value="filter" checked> All ' + esc(S.total != null ? n(S.total) : '') + ' places in this list</label>' +
@@ -703,7 +710,7 @@
   // ---------- annual plan tab ----------
   function annualPitch(p) {
     var ended = S.account && S.account.price_paise;   // had a plan before
-    p.innerHTML = '<div class="ba-co-grid ba-inpanel"><div><h2>' + (ended ? 'Your plan has ended. <em>Renew to call first.</em>' : 'See every new place <em>and call first.</em>') + '</h2>' +
+    p.innerHTML = '<div class="ba-co-grid ba-inpanel"><div><h2>' + (ended ? 'Your plan has ended. <em>Renew to call first.</em>' : 'Open every number <em>and call first.</em>') + '</h2>' +
       pointsHTML(annualPoints()) + '</div><div>' + annualCard(false) + '</div></div>';
     bindAnnual(p, false);
   }

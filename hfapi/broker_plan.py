@@ -806,7 +806,9 @@ def register(app, b: Broker, user, limit, ip, src_of):
         u = me_or_401(req)
         with closing(b.db()) as c:
             a = b.account_row(c, u['id'])
-            if not a: raise HTTPException(402, 'Buy the annual plan or add credit first.')
+            if not a:
+                if need_active: raise HTTPException(402, 'Buy the annual plan or add credit first.')
+                a = b.ensure_account(c, u['id'])   # logged in is enough to browse and save searches (owner, 1 Dec 2026)
             if need_active and not b.can_use(c, a): raise HTTPException(402, 'Your plan and credit have ended. Renew or add credit.')
             if b.period(c, a['id']): trim_sessions(c, u['id'])
         return u, dict(a)
@@ -938,7 +940,7 @@ def register(app, b: Broker, user, limit, ip, src_of):
 
     @app.get('/api/broker/places')
     def broker_places(req: Request, cursor: int = 0):
-        u, a = active_account(req)
+        u, a = active_account(req, need_active=False)   # browsing and filters are free after login; contacts are paid
         limit('broker-list:' + str(u['id']), 240, 600)
         f = b.filters(req.query_params)
         try: n = max(1, min(100, int(req.query_params.get('limit') or 50)))

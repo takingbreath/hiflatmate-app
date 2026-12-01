@@ -276,9 +276,17 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(self.client.get('/api/broker/places?reposted=1').json()['total'], 1)
         self.assertNotIn('contacts', json.dumps(r))
 
-    def test_places_need_plan(self):
-        self.user(); self.billing()
-        self.assertEqual(self.client.get('/api/broker/places').status_code, 402)
+    def test_places_need_login_not_plan(self):
+        """Owner, 1 Dec 2026: any logged-in broker browses and filters; contacts, export and search emails need a plan."""
+        self.assertEqual(self.client.get('/api/broker/places').status_code, 401)
+        self.user()
+        r = self.client.get('/api/broker/places?area=Whitefield')
+        self.assertEqual(r.status_code, 200, r.text); self.assertEqual([p['place_id'] for p in r.json()['places']], ['p5'])
+        self.assertEqual(self.client.post('/api/broker/searches', json={'name': 'W', 'filters': {'area': ['Whitefield']}}).status_code, 200)
+        self.assertEqual(self.client.post('/api/broker/open', json={'place_id': 'p1'}).status_code, 402)
+        self.assertEqual(self.client.get('/api/broker/lead/p1').status_code in (402, 404), True)
+        self.assertEqual(self.client.post('/api/broker/export/preview', json={'contacts': False}).status_code, 402)
+        self.assertEqual(api.broker.digest(send=lambda *a: True), 0)   # no plan, no 9 AM email
 
     def test_api_key_unlock_and_revoke(self):
         self.buyer(kind='credit', credit_paise=500000)
