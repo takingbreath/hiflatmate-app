@@ -31,10 +31,10 @@ class FounderTests(unittest.TestCase):
         return self.client.post('/api/pay/order',json={'plan':q['plan'],'listing_id':'a','expected_amount':q['amount'],'pricing_version':q['pricing_version'],'offer_id':None})
     def test_two_prices_full_guarantee_and_exact_server_amount(self):
         self.user(101);qs=self.options();self.assertEqual(set(qs),{'month','concierge'})
-        self.assertEqual(qs['month']['amount'],4900);self.assertEqual(qs['concierge']['amount'],9900)
+        self.assertEqual(qs['month']['amount'],39900);self.assertEqual(qs['concierge']['amount'],59900)
         self.assertEqual(qs['concierge']['days'],90);self.assertEqual(qs['concierge']['guarantee'],retention.GUARANTEE)
         r=self.buy('concierge');self.assertEqual(r.status_code,200,r.text)
-        self.assertEqual(r.json()['amount'],9900)
+        self.assertEqual(r.json()['amount'],59900)
         api.complete_payment(r.json()['order_id'],'fixture-payment','fixture')
         self.assertEqual(self.sql('SELECT acquisition_cohort FROM payments')[0]['acquisition_cohort'],founders.COHORT)
         self.assertEqual(self.sql('SELECT member_number FROM founder_seats')[0]['member_number'],1)
@@ -42,9 +42,9 @@ class FounderTests(unittest.TestCase):
         self.assertEqual(analytics_identity.for_user_id(api.db,101,api.ANALYTICS_ROSTER)[1]['acquisition_cohort'],founders.COHORT)
         self.assertEqual(len(self.sql('SELECT * FROM concierge')),1)
         self.assertTrue(self.client.get('/api/pay/status/'+r.json()['order_id']).json()['policy']['assisted_guarantee'])
-    def test_all_access_to_concierge_credits_the_actual_49(self):
+    def test_all_access_to_concierge_credits_the_actual_399(self):
         self.user(102);r=self.buy('month');api.complete_payment(r.json()['order_id'],'fixture-payment','fixture')
-        q=self.options()['up_concierge'];self.assertEqual(q['amount'],5000);self.assertEqual(q['total'],9900);self.assertEqual(q['credit'],4900)
+        q=self.options()['up_concierge'];self.assertEqual(q['amount'],20000);self.assertEqual(q['total'],59900);self.assertEqual(q['credit'],39900)
     def test_ten_distinct_customers_no_separate_concierge_cap(self):
         for uid in range(110,120):
             self.user(uid);r=self.buy('concierge');self.assertEqual(r.status_code,200,r.text)

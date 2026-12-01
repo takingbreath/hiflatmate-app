@@ -54,6 +54,7 @@
     if (p.indexOf('/app/') === 0) return 'app';
     if (p.indexOf('/login/') === 0) return 'login';
     if (p.indexOf('/pricing/') === 0) return 'pricing';
+    if (/^\/brokers(\/|$)/.test(p)) return 'brokers';   // B2B broker pages (1 Dec 2026); events carry product:'broker'
     if (/^\/bangalore\/questions\/[^/]+\//.test(p)) return 'question';
     if (/^\/bangalore\/questions\/$/.test(p)) return 'question_hub';
     if (/^\/guides\//.test(p)) return 'guide';

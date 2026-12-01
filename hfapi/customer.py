@@ -39,6 +39,10 @@ def merge_users(c, keep, other):
     c.execute('DELETE FROM contact_outcomes WHERE user_id=?', (other,))
     for table in ('sessions', 'payments', 'entitlements', 'alerts', 'reports', 'concierge', 'survey', 'rescue_mail', 'followup_mail', 'free_unlocks', 'contact_attempts', 'retention_offers', 'lead_payment_links'):
         c.execute(f'UPDATE {table} SET user_id=? WHERE user_id=?', (keep, other))
+    # broker product (1 Dec 2026): one broker account per person; keep the proven account's own if both exist
+    if c.execute("SELECT 1 FROM sqlite_master WHERE name='broker_accounts'").fetchone():
+        c.execute('UPDATE OR IGNORE broker_accounts SET user_id=? WHERE user_id=?', (keep, other))
+        for table in ('broker_orders', 'broker_price_slots'): c.execute(f'UPDATE {table} SET user_id=? WHERE user_id=?', (keep, other))
     import retention
     retention.merge_identities(c,keep,other)
     import founders

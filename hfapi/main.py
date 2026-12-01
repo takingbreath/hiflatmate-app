@@ -64,6 +64,10 @@ with closing(db()) as c:
     customer_init(c)
     retention.init(c)
     c.executescript(lead_payments.SCHEMA)
+    # Owner, 1 Dec 2026: All Access and Concierge passes paid from now open up to 25 places (NULL = older pass, no limit).
+    if 'place_limit' not in {r[1] for r in c.execute('PRAGMA table_info(entitlements)')}: c.execute('ALTER TABLE entitlements ADD COLUMN place_limit INTEGER')
+    c.execute('CREATE TABLE IF NOT EXISTS pass_opens(entitlement_id INTEGER NOT NULL, place_key TEXT NOT NULL, listing_id TEXT, at INTEGER NOT NULL, PRIMARY KEY(entitlement_id, place_key))')
+    c.commit()
 
 def src_of(req: Request):
     """The hf_src cookie as compact JSON text, or None. Only known keys, short values."""
@@ -426,17 +430,43 @@ def listing(lid: str, req: Request):
     if lid in withheld_listings() and not ok:return JSONResponse({'need':'review','review_hold':True},status_code=503)
     if not ok: return JSONResponse({'need': 'pay', 'plans': PLANS}, status_code=402)
     with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        if pass_access(c, u['id'], lid, int(time.time())) == 'limit':
+            c.rollback()
+            ph('tenant_lead_limit_reached', u['id'], {'item_id': lid, 'limit': PASS_LIMIT})
+            return JSONResponse({'need': 'limit', 'limit': PASS_LIMIT, 'used': PASS_LIMIT, 'plans': PLANS}, status_code=402)
         c.execute('INSERT INTO access_views VALUES(?,?,?) ON CONFLICT(user_id,listing_id) DO UPDATE SET at=excluded.at',(u['id'],lid,int(time.time())));c.commit()
     return {**{k: v for k, v in d.items() if k != 'pid'}, 'review_hold':lid in withheld_listings()}
 
 # ---------- payments (Razorpay) ----------
 def rz_auth(): return (E('RAZORPAY_KEY_ID'), E('RAZORPAY_KEY_SECRET'))
 
+PASS_LIMIT = 25   # owner, 1 Dec 2026: places a NEW All Access or Concierge pass opens in its 90 days
+
+def place_key(lid):
+    """One place counts once: reposts of the same place share its permanent place id (files mode: the listing code)."""
+    try: info = placedb.info(BASE, lid)
+    except Exception: info = None
+    return (info or {}).get('place') or lid
+
+def pass_access(c, uid, lid, now):
+    """'ok' or 'limit'. Caller checked entitled() and holds BEGIN IMMEDIATE. Records the place against a limited pass."""
+    rows = c.execute('SELECT id,kind,listing_id,expires_at,place_limit FROM entitlements WHERE user_id=? AND expires_at>?', (uid, now)).fetchall()
+    if any(r['kind'] != 'all' and r['listing_id'] == lid for r in rows): return 'ok'
+    passes = [r for r in rows if r['kind'] == 'all']
+    if not passes or any(r['place_limit'] is None for r in passes): return 'ok'
+    key = place_key(lid); ids = [r['id'] for r in passes]
+    if c.execute(f'SELECT 1 FROM pass_opens WHERE place_key=? AND entitlement_id IN ({",".join("?" * len(ids))})', (key, *ids)).fetchone(): return 'ok'
+    for r in sorted(passes, key=lambda r: r['expires_at']):
+        if c.execute('SELECT COUNT(*) FROM pass_opens WHERE entitlement_id=?', (r['id'],)).fetchone()[0] < r['place_limit']:
+            c.execute('INSERT OR IGNORE INTO pass_opens VALUES(?,?,?,?)', (r['id'], key, lid, now)); return 'ok'
+    return 'limit'
+
 def grant(c, uid, plan, lid, order_id):
     if c.execute('SELECT 1 FROM entitlements WHERE order_id=?', (order_id,)).fetchone(): return
     exp = int(time.time()) + PLANS[plan]['days'] * 86400
     one = plan in SINGLE
-    c.execute('INSERT INTO entitlements(user_id, kind, listing_id, city, expires_at, order_id) VALUES(?,?,?,?,?,?)', (uid, 'one' if one else 'all', lid if one else None, 'Bangalore', exp, order_id))
+    c.execute('INSERT INTO entitlements(user_id, kind, listing_id, city, expires_at, order_id, place_limit) VALUES(?,?,?,?,?,?,?)', (uid, 'one' if one else 'all', lid if one else None, 'Bangalore', exp, order_id, None if one else PASS_LIMIT))
     if plan in CONCIERGE:
         now = int(time.time())
         c.execute('INSERT OR IGNORE INTO concierge VALUES(?,?,?,?,?,?)', (order_id, uid, 'new', None, now, now))
@@ -535,7 +565,9 @@ async def pay_order(req: Request):
     u = user(req, need=True); limit('pay:' + str(u['id']), 30, 3600); b = await req.json(); plan = b.get('plan'); lid = str(b.get('listing_id') or '')
     if plan not in PLANS: raise HTTPException(400, 'Unknown plan.')
     if lid and (lid not in live_places() or lid in closed_ids()): raise HTTPException(409, 'This place is no longer available. Please choose another place.')
-    if plan in SINGLE and entitled(u['id'],lid)[0]: raise HTTPException(409,'You already have access to this place.')
+    if plan in SINGLE:
+        with closing(db()) as c: covered = retention._has(c, u['id'], 'one', int(time.time()), lid)
+        if covered: raise HTTPException(409,'You already have access to this place.')
     if plan in SINGLE and lid not in locked(): raise HTTPException(400, 'Pick a place to unlock.')
     with closing(db()) as c:
         try:q=retention.order_quote(c,u['id'],[quote_actor(req,Response())],lid,plan,int(time.time()),E('CONCIERGE_ON')=='1',b.get('expected_amount'),b.get('offer_id'),b.get('pricing_version'))
@@ -675,7 +707,7 @@ async def pay_webhook(req:Request):
         p=ev.get('payload',{}).get('payment',{}).get('entity',{})
         with closing(db()) as c: row=c.execute('SELECT * FROM payments WHERE order_id=?',(p.get('order_id'),)).fetchone()
         if row and p.get('status')=='captured' and p.get('amount')==row['amount'] and p.get('currency')=='INR': complete_payment(row['order_id'],p['id'],'webhook')
-        elif not row: lead_checkout.webhook(p)
+        elif not row and not broker.webhook(p): lead_checkout.webhook(p)
     return {'ok':True}
 
 # ---------- email (SES) and alerts ----------
@@ -770,7 +802,7 @@ def survey(o: str = '', a: str = '', t: str = ''):
         return _page(200, 'Great, congratulations!', '<p>Thank you for telling us. If a friend is looking for a room, send them this link: '
                      '<a href="https://hiflatmate.com/?hf_m=referral">hiflatmate.com</a>.</p><p>Good luck in the new place.</p>')
     conc = offers_for(row['user_id']).get('up_concierge')
-    return _page(200, 'Sorry, not yet', '<p>Thank you for telling us. New places come in every day, and your pass shows all of them.</p>'
+    return _page(200, 'Sorry, not yet', '<p>Thank you for telling us. New places come in every day. Open the app to see the newest ones.</p>'
                  + ('<p><b>We can do the calling for you.</b> We check which places are still free, send you a shortlist of up to 5 and help you book visits. '
                     'Your eligible earlier payment is credited. Review the current upgrade price before paying. <a class="btn pri" href="/app/?concierge=1">Ask us to find it</a></p>' if conc else '')
                  + '<p>Tell us what you need: reply to our email, or <a href="mailto:support@hiflatmate.com?body=Hi%20HiFlatmate%2C%20I%20have%20not%20found%20a%20place%20yet." data-wa>email our support team</a>.</p>')
@@ -1180,3 +1212,11 @@ def send_receipts():
             with closing(db()) as c: c.execute('UPDATE payment_receipts SET sent_at=? WHERE order_id=?',(now,oid));c.commit()
         except Exception:
             with closing(db()) as c: c.execute('UPDATE payment_receipts SET sent_at=NULL WHERE order_id=?',(oid,));c.commit()
+
+
+# ---------- HiFlatmate for brokers (owner, 1 Dec 2026): hfapi/broker_plan.py ----------
+import broker_plan
+broker = broker_plan.Broker(db, E, SITE, BASE, locked, lambda ev, uid, props=None, set_=None: ph(ev, uid, props, set_),
+                            send_mail, internal=lambda c, uid: founders.internal(c, uid), rz_auth=rz_auth)
+with closing(db()) as _c: broker.init(_c)
+broker_plan.register(app, broker, user, limit, ip, src_of)

@@ -4,8 +4,8 @@ import analytics_identity
 
 COHORT = 'founders-2026-11-21'
 HONORED_COHORT = 'founders-honored-prior-quote'
-VERSION = 'founders-2026-11-v1'
-PRICES = {'month': 4900, 'concierge': 9900}
+VERSION = 'founders-2026-12-v2'   # owner, 1 Dec 2026: ₹49 -> ₹399, ₹99 -> ₹599 for new orders
+PRICES = {'month': 39900, 'concierge': 59900}
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS founder_campaign(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL DEFAULT 0,
  launched_at INTEGER NOT NULL,customer_limit INTEGER NOT NULL DEFAULT 10);

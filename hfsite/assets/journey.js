@@ -74,6 +74,8 @@
   function context(el){return {id:el.dataset.journeyId||'',title:el.dataset.journeyTitle||'this place',label:el.dataset.journeyLabel||'Contact the flatmate',rent:Number(el.dataset.journeyRent)||0};}
   async function listing(ctx,refresh){
     if(!cache.has(ctx.id)||refresh){const pending=accessResponse('/api/listing/'+encodeURIComponent(ctx.id)).then(({r,j})=>{
+      // Owner, 1 Dec 2026: a pass bought from 1 Dec opens up to 25 places; the API answers 402 need=limit after that.
+      if(r.status===402&&j&&j.need==='limit')return {locked:true,limit:true,used:j.used,limitN:j.limit};
       if(r.status===401||r.status===402)return {locked:true};
       if(r.status===503&&j.review_hold===true)return {locked:true,review_hold:true};
       if(r.status===404||r.status===410)return {locked:true,unavailable:true};
@@ -131,7 +133,8 @@
       else{
         const f=m.has_paid?null:await request('/api/free/status');if(!el.isConnected)return;
         const free=f&&f.enabled&&!f.used_listing&&!f.device_used&&(f.eligible||f.needs_login);
-        el.innerHTML=`<button type="button" class="hfj-btn primary" ${free?'data-hfj-free':'data-hfj-options'}>${free?'Unlock details for free':esc(ctx.label)}</button><div class="hfj-exit"></div>`;
+        if(d.limit)trackOnce('limit:'+ctx.id,'tenant_lead_limit_reached',{item_id:ctx.id});
+        el.innerHTML=(d.limit?limitNote(d):'')+`<button type="button" class="hfj-btn primary" ${free?'data-hfj-free':'data-hfj-options'}>${free?'Unlock details for free':esc(ctx.label)}</button><div class="hfj-exit"></div>`;
         el.querySelector('.primary').onclick=()=>{if(free){track('free_unlock_entry_clicked',{item_id:ctx.id});track('unlock_intent',{item_id:ctx.id,page:location.pathname,access_path:'free'});}(free?freeFlow(ctx,true):options(ctx,el)).catch(showError);};
         if(free)trackOnce('free-entry:'+ctx.id,'free_unlock_entry_viewed',{item_id:ctx.id});
       }
@@ -149,13 +152,13 @@
   function scan(){document.querySelectorAll('[data-journey-id]').forEach(el=>{if(!seenNodes.has(el)){seenNodes.add(el);mount(el);}});}
   function refresh(){cache.clear();me(true);document.querySelectorAll('[data-journey-id]').forEach(mount);document.dispatchEvent(new CustomEvent('hf:access'));}
   const rupees=n=>'₹'+(n/100).toLocaleString('en-IN');
-  const benefits={one:'Found a place you like? Contact this poster and read the full details for 30 days.',month:'Keep your options open. Contact every poster for 90 days, including new listings.',concierge:'An expert understands your taste, checks availability and shortlists up to 5 availability-checked matches within 48 hours of your completed brief. Viewing support and All Access for 90 days included.'};
+  const benefits={one:'Found a place you like? Contact this poster and read the full details for 30 days.',month:'Keep your options open. Contact up to 25 posters of your choice in 90 days, new listings included.',concierge:'An expert understands your taste, checks availability and shortlists up to 5 availability-checked matches within 48 hours of your completed brief. Viewing support and All Access for 90 days included.'};
   const quoteList=e=>Object.values(e.quotes||{});
   const cheapest=(e,t)=>quoteList(e).filter(q=>q.tier===t).sort((a,b)=>a.amount-b.amount)[0];
   const catalog=async ctx=>{const e=await request('/api/offers?listing_id='+encodeURIComponent(ctx.id||''));pricingCohort=Object.values(e.quotes||{}).find(q=>q.acquisition_cohort)?.acquisition_cohort||null;return e;};
   const planDetails={
     one:{icon:'🔑',tag:'DIY · One place',title:'Found the one you like?',features:['Contact this listing’s poster','Full details and location, when shared','Return to this contact for 30 days'],cta:'Unlock this place'},
-    month:{icon:'🏡',tag:'DIY · Best value',title:'Keep your options open.',features:['Unlock every post in Bangalore','New listings included for 90 days','Try another match at no extra cost'],cta:'Unlock every place'},
+    month:{icon:'🏡',tag:'DIY · Best value',title:'Keep your options open.',features:['Unlock up to 25 places in Bangalore','New listings included for 90 days','Try another match at no extra cost'],cta:'Get All Access'},
     concierge:{icon:'⭐',tag:'Expert support',title:'An expert finds places that fit your taste.',features:['Up to 5 availability-checked matches within 48 hours of your completed brief','Help arranging your viewings','All Access for 90 days included'],cta:'Find my match'}
   };
   function art(){return '<div class="hfj-art" aria-hidden="true"><span>🏠</span><span>🔑</span><span>💬</span><i>✦</i></div>';}
@@ -178,7 +181,7 @@
   function planFooter(){return '<div class="hfj-trust"><span>🔒 Secure payment with Razorpay</span><span>✓ One-time payment</span><span>✓ Zero hidden fees</span><span>✓ Taxes included</span></div><details class="hfj-plan-terms"><summary>Plan and refund terms</summary><p>Single and All Access provide self-serve contact access, with no contact-quality or viewing guarantee. Concierge has the guarantee shown above, starting at your first completed brief. A tenancy is not guaranteed. Cancel within 24 hours before opening any unlocked contact and, for Concierge, before submitting your brief, for a full refund. Duplicate charges and paid access that we cannot deliver qualify for a refund after review. Request support from your account; refunds are returned to the original payment method, normally within 5 to 7 working days after the refund is issued; your bank or payment provider may take longer. Earlier orders keep their original terms. Access is personal and must not be shared or used to spam posters. Rent, deposit and property bills are separate. HiFlatmate does not reserve a home or collect rent.</p></details>';}
   function costAnchor(ctx){
     const rent=Number(ctx.rent||window.hfListingPreview?.(ctx.id)?.rent||0);
-    return `<div class="hfj-founding-note">✨ Early-bird offer · first 10 new paid customers · no fixed end date</div><div class="hfj-cost-compare" aria-label="Search fee comparison">${rent>0?`<div><span class="hfj-cost-label">💼 Broker fee</span><s>${rupees(rent*100)}</s><small>≈ one month’s rent*</small></div>`:''}<div><img src="/assets/nobroker-logo.svg" alt="NoBroker" width="92" height="22"><s>₹1,649</s><small>Freedom · 25 contacts*</small><small>90 days · +18% GST</small></div><div class="hfj-our-cost"><span>🏡 HiFlatmate</span><strong>₹49</strong><small>All posts · 90 days</small></div></div><details class="hfj-comparison-note"><summary>About this comparison</summary><p>*Broker fee shown at approximately one month’s rent; actual fees may vary. NoBroker Freedom provides up to 25 owner contacts for 90 days at ₹1,649 plus 18% GST (₹1,945.82 total), checked on its live tenant-plan page on 21 November 2026. HiFlatmate All Access opens every available HiFlatmate post for 90 days. NoBroker also offers free access, premium filters and property alerts. This compares self-serve search access with All Access, not Concierge. Inventory and services differ. Rent and deposit are separate. Independent comparison; no affiliation.</p></details>`;
+    return `<div class="hfj-founding-note">✨ Early-bird offer · first 10 new paid customers · no fixed end date</div><div class="hfj-cost-compare" aria-label="Search fee comparison">${rent>0?`<div><span class="hfj-cost-label">💼 Broker fee</span><s>${rupees(rent*100)}</s><small>≈ one month’s rent*</small></div>`:''}<div><img src="/assets/nobroker-logo.svg" alt="NoBroker" width="92" height="22"><s>₹1,649</s><small>Freedom · 25 contacts*</small><small>90 days · +18% GST</small></div><div class="hfj-our-cost"><span>🏡 HiFlatmate</span><strong>₹399</strong><small>25 places · 90 days</small></div></div><details class="hfj-comparison-note"><summary>About this comparison</summary><p>*Broker fee shown at approximately one month’s rent; actual fees may vary. NoBroker Freedom provides up to 25 owner contacts for 90 days at ₹1,649 plus 18% GST (₹1,945.82 total), checked on its live tenant-plan page on 21 November 2026. HiFlatmate All Access opens up to 25 available HiFlatmate places of your choice in 90 days, new places included. NoBroker also offers free access, premium filters and property alerts. This compares self-serve search access with All Access, not Concierge. Inventory and services differ. Rent and deposit are separate. Independent comparison; no affiliation.</p></details>`;
   }
   function founderCall(oid){return `<form class="hfj-founder-call" action="/api/founder-call" method="post" target="_blank"><input type="hidden" name="order_id" value="${esc(oid)}"><span aria-hidden="true">💬</span><div><b>Tell the founder how your search is going</b><p>Optional. Arrange a short call on WhatsApp.</p></div><button type="submit" class="hfj-btn">Ask for a founder call ↗</button></form>`;}
   async function trialAfterExit(){ /* The listing's primary action owns free eligibility. */ }
@@ -190,7 +193,7 @@
   function couponCard(q,e){
     const regular=quoteList(e).find(x=>x.tier===q.tier&&!x.offer_id),premium=q.tier==='concierge';
     return `<div class="hfj-plan-grid"><article class="hfj-plan-card hfj-tier-${q.tier}" aria-label="${esc(q.label)}">
-      <p class="hfj-plan-summary">${premium?'An expert checks matches that fit your brief.':'Unlock every post in Bangalore.'}<span>${premium?'Includes 90-day All Access':'90 days. New listings included.'}</span></p>
+      <p class="hfj-plan-summary">${premium?'An expert checks matches that fit your brief.':'Unlock up to 25 places in Bangalore.'}<span>${premium?'Includes 90-day All Access':'90 days. New listings included.'}</span></p>
       <div class="hfj-price">${regular&&regular.amount>q.amount?`<del aria-label="Regular price ${esc(rupees(regular.amount))}">${rupees(regular.amount)}</del>`:''}<strong>${rupees(q.amount)}</strong>${q.credit?'<span>extra</span>':''}</div>
       ${q.credit?`<p class="hfj-credit">${rupees(q.credit)} already paid and credited. Tier total: ${rupees(q.total)}.</p>`:''}
       ${q.guarantee?`<div class="hfj-card-guarantee"><b>✓ Money-back guarantee</b><p>Availability-checked match + confirmed viewing in 7 days, or your Concierge payment back.</p><details class="hfj-guarantee-details"><summary>How it works</summary><p>${esc(q.guarantee)} The clock starts at your first completed brief. An availability-checked match is one whose availability and fit with your agreed requirements we check with the poster. These checks do not verify anyone’s identity or include a property inspection. The viewing must be confirmed with you and the poster. A poster cancellation removes that milestone. A tenancy is not guaranteed. Upgrade refunds cover this Concierge payment; earlier credited purchases retain their own terms.</p></details></div>`:''}
@@ -234,12 +237,14 @@
     if(expiry){const box=root.firstElementChild,timer=setInterval(()=>{if(!box.isConnected){clearInterval(timer);return;}const n=left(expiry);box.querySelector('[data-recall-clock]').textContent=clock(n);if(!n){clearInterval(timer);recall(ctx,source,{quotes:{}});}},1000);}
     trialAfterExit(ctx,root).catch(()=>{});
   }
+  function limitNote(d){return `<p class="hfj-note">You opened ${Number(d.limitN)||25} places with your pass. Buy a new pass or unlock this place on its own.</p>`;}
   async function options(ctx,entry){
     if(layer||busy)return;track('unlock_intent',{item_id:ctx.id,page:location.pathname});
     const e=await catalog(ctx);
+    const lim=ctx.id?await listing(ctx).catch(()=>({})):{};
     const qs=['month','one','concierge'].map(t=>cheapest(e,t)).filter(Boolean),founding=qs.some(q=>q.founder_offer);
     if(founding)track('founder_offer_viewed',{item_id:ctx.id});
-    const md=modal('A good place starts with a hello.',intro('MAKE YOUR NEXT MOVE',ctx.title)+(founding?costAnchor(ctx):'')+planGrid(qs,e)+planFooter()+'<p class="hfj-status" role="status"></p>',reason=>{
+    const md=modal('A good place starts with a hello.',intro('MAKE YOUR NEXT MOVE',ctx.title)+(lim&&lim.limit?limitNote(lim):'')+(founding?costAnchor(ctx):'')+planGrid(qs,e)+planFooter()+'<p class="hfj-status" role="status"></p>',reason=>{
       if(!['close_button','escape','backdrop'].includes(reason))return;
       track('pricing_dismissed',{item_id:ctx.id,close_reason:reason,trigger:'plan_picker_close'});
       if(founding){session.set('hfj:trial-after-offer:'+ctx.id,true);return;}
@@ -364,7 +369,7 @@
   async function finish(j,ctx){
     refresh();track('access_confirmed',{item_id:ctx.id,plan:j.plan,transaction_id:j.order_id||undefined,acquisition_cohort:j.acquisition_cohort});
     const expiry=j.expires_at?new Date(j.expires_at*1000).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'';
-    const md=modal(j.plan==='free'?'Your free unlock is ready':'You’re in!',`<div class="hfj-success" aria-hidden="true">✓</div><p><b>${esc(j.label||PLANS[j.plan][0])} is active.</b></p><p>${j.plan==='free'||j.plan==='one'||j.plan==='one_x'?'This place’s contact is ready.':'Every place is unlocked for you, including new places added during your access.'}</p>${expiry?`<p class="hfj-note">Access until ${esc(expiry)}.</p>`:''}${j.order_id?`<p class="hfj-note">Order: ${esc(j.order_id)}</p>`:''}${j.brief?'<button class="hfj-btn primary" type="button" data-next>Tell us what you need</button>':ctx.id?'<button class="hfj-btn primary" type="button" data-next>Contact this flatmate</button>':'<a class="hfj-btn primary" href="/app/">Explore your unlocked places</a>'}${j.plan==='free'?'<p class="hfj-note">Your free unlock is saved to your account.</p>':'<p class="hfj-note">You can find paid orders in your account.</p>'+founderCall(j.order_id)}`);
+    const md=modal(j.plan==='free'?'Your free unlock is ready':'You’re in!',`<div class="hfj-success" aria-hidden="true">✓</div><p><b>${esc(j.label||PLANS[j.plan][0])} is active.</b></p><p>${j.plan==='free'||j.plan==='one'||j.plan==='one_x'?'This place’s contact is ready.':'Your pass is active, including new places added during your access.'}</p>${expiry?`<p class="hfj-note">Access until ${esc(expiry)}.</p>`:''}${j.order_id?`<p class="hfj-note">Order: ${esc(j.order_id)}</p>`:''}${j.brief?'<button class="hfj-btn primary" type="button" data-next>Tell us what you need</button>':ctx.id?'<button class="hfj-btn primary" type="button" data-next>Contact this flatmate</button>':'<a class="hfj-btn primary" href="/app/">Explore your unlocked places</a>'}${j.plan==='free'?'<p class="hfj-note">Your free unlock is saved to your account.</p>':'<p class="hfj-note">You can find paid orders in your account.</p>'+founderCall(j.order_id)}`);
     if(md){track(j.plan==='free'?'free_success_viewed':'payment_success_viewed',{item_id:ctx.id,plan:j.plan});const next=md.el.querySelector('[data-next]');if(next)next.onclick=async()=>{md.close();if(j.brief){brief(j.order_id).catch(showError);}else{const el=document.querySelector('[data-journey-id="'+ctx.id+'"]');if(el){await mount(el);el.scrollIntoView({behavior:'smooth',block:'center'});const a=el.querySelector('.primary');if(a)a.focus();}else location.href='/app/?open='+encodeURIComponent(ctx.id);}};
       if((j.plan==='one'||j.plan==='one_x')&&window.hfOffers){const up=document.createElement('button');up.type='button';up.className='hfj-btn';up.textContent='See your All Access upgrade price';up.onclick=()=>{md.close();hfOffers.paid(j.plan,0,p=>begin(p,ctx,true).catch(showError));};md.el.querySelector('.hfj-dialog').appendChild(up);}
     }

@@ -64,8 +64,27 @@ def credit(c,uid,tier,now):
     return max(eligible,key=lambda x:x[0]) if eligible else None
 
 
+def _pass_room(c,e):
+    """Owner, 1 Dec 2026: a pass with a place limit (main.PASS_LIMIT) is full after that many places (NULL = no limit)."""
+    lim=e['place_limit'] if 'place_limit' in e.keys() else None
+    if lim is None:return True
+    try:return c.execute('SELECT COUNT(*) FROM pass_opens WHERE entitlement_id=?',(e['id'],)).fetchone()[0]<lim
+    except Exception:return True
+
+
 def _has(c,uid,kind,now,lid=''):
-    return bool(uid and c.execute("SELECT 1 FROM entitlements WHERE user_id=? AND expires_at>? AND (kind='all' OR (?='one' AND listing_id=?))",(uid,now,kind,lid)).fetchone())
+    """'all': an active pass with room left. 'one': access to this listing (its own unlock, or a pass that has room or
+    already opened it). A full pass no longer blocks buying a new pass or a Single."""
+    if not uid:return False
+    for e in c.execute("SELECT * FROM entitlements WHERE user_id=? AND expires_at>?",(uid,now)).fetchall():
+        if e['kind']=='all':
+            if _pass_room(c,e):return True
+            if kind=='one' and lid:
+                try:
+                    if c.execute('SELECT 1 FROM pass_opens WHERE entitlement_id=? AND listing_id=?',(e['id'],lid)).fetchone():return True
+                except Exception:pass
+        elif kind=='one' and e['listing_id']==lid:return True
+    return False
 
 
 def _names(uid,actors):

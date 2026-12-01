@@ -1017,7 +1017,7 @@ function mdLite(t){ return esc(t||'').replace(/^#{1,6}\s*(.+)$/gm,'<b>$1</b>').r
 function lockBlock(r){return `<div class="pay"><h4>${contactLabel(r)}</h4><div data-journey-id="${esc(r.id)}" data-journey-rent="${Number(r.rent)||0}" data-journey-title="${esc(title(r)+' · '+place(r))}" data-journey-label="${esc(contactLabel(r))}"><p class="note">Checking your access…</p></div></div>`;}
 async function fetchLock(id){if(window.hfJourney) hfJourney.scan();}
 const PRICE=(window.hfOffers&&hfOffers.PRICE)||{one:499,month:699}; let CONC=false;
-async function pay(plan,id){const item=id||S.open,r=DATA.find(x=>x.id===item);return window.hfJourney.begin(plan,{id:item||'',title:r?title(r):'Every place in Bangalore',label:r?contactLabel(r):'Contact the flatmate'});}
+async function pay(plan,id){const item=id||S.open,r=DATA.find(x=>x.id===item);return window.hfJourney.begin(plan,{id:item||'',title:r?title(r):'All Access in Bangalore',label:r?contactLabel(r):'Contact the flatmate'});}
 const pay2=pay;
 function toast(msg){ let el=document.getElementById('toast'); if(!el){ el=document.createElement('div'); el.id='toast'; el.className='toast'; el.setAttribute('role','status'); document.body.appendChild(el); } el.textContent=msg; el.hidden=false; clearTimeout(el._t); el._t=setTimeout(()=>{ el.hidden=true; },4200); }
 async function loadMe(){ try{ const j=await (await fetch('/api/me')).json(); ME=j.user; window.hfClosed=new Set(j.closed||[]); ENT=j.entitlements||[]; ALERTS=j.alerts||[]; if(j.saved) S.saved=new Set(j.saved); window.hfIdentify&&hfIdentify(ME); }catch(e){} return ME; }

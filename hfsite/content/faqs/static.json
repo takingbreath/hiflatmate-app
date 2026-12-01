@@ -11,7 +11,7 @@
       {
         "id": "pricing-which-plan",
         "q": "Which plan should I choose?",
-        "a": "Standard prices are ₹499 for Single (one listing for 30 days) and ₹699 for All Access (every listing for 90 days, including new listings). Choose Single for one place, All Access for a wider search, or Concierge for help checking matches and arranging viewings. The early-bird offer gives the first 10 new paid customers All Access for ₹49 or Concierge for ₹99, with no fixed end date or countdown. Eligibility and your exact price are shown before payment."
+        "a": "Standard prices are ₹499 for Single (one listing for 30 days) and ₹699 for All Access (up to 25 places of your choice in 90 days, new places included). Choose Single for one place, All Access for a wider search, or Concierge for help checking matches and arranging viewings. The early-bird offer gives the first 10 new paid customers All Access for ₹399 or Concierge for ₹599, with no fixed end date or countdown. Eligibility and your exact price are shown before payment."
       },
       {
         "id": "pricing-renew",
