@@ -8,158 +8,117 @@
 <main>
 <section class="hero" data-sec="hero">
   <div class="wrap grid">
-    <div>
-      <span class="eyebrow">For brokers in Bangalore</span>
-      <h1>Every new owner and flatmate listing in Bangalore. Broker posts removed.</h1>
-      <p class="lead">One list with the poster's phone, a closed tag and rent history. Download it to Excel or pull it by API.</p>
-      <div class="btn-row">
-        <a class="btn pri" href="/brokers/app/?buy=annual" data-cta="hero_annual">Get the annual plan</a>
-        <a class="btn" href="/brokers/api/" data-cta="hero_api">See the API</a>
+    <div class="copy">
+      <span class="eyebrow">For rental brokers in Bangalore</span>
+      <h1>Find new clients before other brokers&nbsp;do.</h1>
+      <p class="lede">{{LEDE}}</p>
+      <div class="cta">
+        <a class="btn pri lg" href="/brokers/app/?buy=annual" data-cta="hero_annual">Get 250 leads</a>
+        <p class="priceline"><b data-price-text>₹49,999 + GST a year</b><span data-left-text></span></p>
       </div>
-      <p class="priceline" data-price-line><b data-price-text>₹49,999 + GST a year</b><span data-ladder-text></span></p>
     </div>
-    <div class="anim" role="img" aria-label="Illustration: new listing cards come in, broker posts are removed, the kept places get signals such as New today, Reposted 3 times, Rent down 2,000 rupees and Phone, then they go to a dashboard, an Excel file and an API.">
-{{ANIM}}
-      <p class="cap">Illustration</p>
+    <div class="phone-wrap">
+{{PHONE}}
     </div>
   </div>
 </section>
 
 {{PROOF}}
 
-<section class="sec" id="what" data-sec="what_you_get">
+<section class="sec" data-sec="what_you_get">
   <div class="wrap">
-    <div class="intro">
-      <span class="eyebrow">What you get</span>
-      <h2>The real inventory, ready to call.</h2>
-      <p>Owners and flatmates post new places every day. Broker posts are removed. You see every place first, and you spend a lead only on the contacts you want.</p>
-    </div>
-    <div class="feat">
-      <div class="txt"><h3>One list, four signals</h3><p>Filter by area, type, BHK, rent and phone. Each place shows a closed tag, how many times it was reposted, the rent change and its days on the market. Browsing is free.</p></div>
-      <div class="view"><div class="bar"><i></i><i></i><i></i><span>Places · newest first</span></div><div class="body">{{VIEW_LIST}}</div></div>
-    </div>
-    <div class="feat rev">
-      <div class="txt"><h3>Open a lead, call at once</h3><p>Open the contact to get the poster's phone or WhatsApp, the full post, the map location when the poster gave one, and the post link. A place counts once: open it again any time for free.</p></div>
-      <div class="view"><div class="bar"><i></i><i></i><i></i><span>Opened lead</span></div><div class="body">{{VIEW_LEAD}}</div></div>
-    </div>
-    <div class="feat">
-      <div class="txt"><h3>Download to Excel</h3><p>Export the current filter or the rows you picked. Before the file, you see how many new leads it opens. Places you opened before are free in every export.</p></div>
-      <div class="view"><div class="bar"><i></i><i></i><i></i><span>leads.xlsx</span></div><div class="body">{{VIEW_XL}}</div></div>
-    </div>
-    <div class="feat rev">
-      <div class="txt"><h3>Rent statistics</h3><p>Median and range of asking rents per area, type and BHK, for the last 30 and 90 days. Price a place for your client in seconds.</p></div>
-      <div class="view"><div class="bar"><i></i><i></i><i></i><span>Rent statistics · last 30 days</span></div><div class="body">{{VIEW_STATS}}</div></div>
-    </div>
-    <div class="feat">
-      <div class="txt"><h3>A daily email</h3><p>Save up to 10 searches. Each morning at 9:00 you get one email with the new places that match. The email shows no contacts, so it spends no leads.</p></div>
-      <div class="view"><div class="bar"><i></i><i></i><i></i><span>Email · 9:00 AM</span></div><div class="body">{{VIEW_MAIL}}</div></div>
+    <h2>What you get</h2>
+    <div class="cards3">
+      <div class="gcard">
+        <div class="pic pic-new" aria-hidden="true"><span class="dot"></span><b>New</b> · posted 4 min ago</div>
+        <h3>New listings every day</h3>
+        <p>Flats and rooms across Bangalore, newest first.</p>
+      </div>
+      <div class="gcard">
+        <div class="pic pic-call" aria-hidden="true"><span class="mini call">Call</span><span class="mini wa">WhatsApp</span></div>
+        <h3>The number in one tap</h3>
+        <p>Call or WhatsApp straight from the list.</p>
+      </div>
+      <div class="gcard">
+        <div class="pic pic-mail" aria-hidden="true"><span class="mail">9:00 AM · 14 new in your areas</span><span class="xls">.xlsx</span></div>
+        <h3>Morning email and Excel</h3>
+        <p>Your areas in your inbox. Any list in Excel.</p>
+      </div>
     </div>
   </div>
 </section>
 
-<section class="sec" id="how" data-sec="how_it_works">
+<section class="sec" data-sec="product">
   <div class="wrap">
-    <div class="intro"><span class="eyebrow">How it works</span><h2>Four steps. No calls with sales.</h2></div>
-    <ol class="steps">
-      <li><b>Sign in and pay</b>Log in with your phone. Add your company name and GSTIN for the invoice.</li>
-      <li><b>Save your searches</b>Area, type, BHK and rent. Turn on the daily email.</li>
-      <li><b>Open the leads you want</b>Each place counts once. Closed places cannot be opened.</li>
-      <li><b>Export or connect</b>Download to Excel, or pull the same data by API.</li>
-    </ol>
+    <h2>All of Bangalore on one screen</h2>
+    <p class="sub">Filter by area, rent and type. Taken places are marked, so you do not call a dead number.</p>
+    <div class="screen" role="img" aria-label="Example of the broker dashboard: four listings with area, type, rent, time posted and a Call button. One is marked Taken.">
+      <div class="bar"><i></i><i></i><i></i><span>hiflatmate.com/brokers</span></div>
+{{SCREEN}}
+    </div>
+    <p class="cap">Example view. Numbers are masked on this page.</p>
   </div>
 </section>
 
-<section class="sec" id="payback" data-sec="calculator">
+<section class="sec" data-sec="payback">
   <div class="wrap">
-    <div class="intro"><span class="eyebrow">Payback</span><h2>Two or three deals pay for the year.</h2><p>You charge 15 days to one month of rent per deal. Put in your numbers.</p></div>
-    <div class="calc" data-calc>
-      <div class="f">
-        <div><label for="c-rent">Average monthly rent: <span class="val" data-out="rent">₹30,000</span></label><input id="c-rent" type="range" min="8000" max="150000" step="1000" value="30000" data-in="rent"></div>
-        <div><label id="c-fee-l">Your fee per deal</label><div class="seg" role="group" aria-labelledby="c-fee-l"><button type="button" data-fee="0.5" aria-pressed="false">15 days of rent</button><button type="button" data-fee="1" aria-pressed="true">1 month of rent</button></div></div>
-        <div><label for="c-deals">Deals a month from these leads: <span class="val" data-out="deals">2</span></label><input id="c-deals" type="range" min="1" max="5" step="1" value="2" data-in="deals"></div>
-      </div>
-      <div class="out" aria-live="polite">
-        <div class="muted small">Your fee income in a year</div>
-        <div class="big" data-out="year">₹7,20,000</div>
-        <p class="small" style="margin-top:10px">The annual plan costs <b data-out="cost">₹58,999</b> with GST. It is paid back after <b data-out="payback">2 deals</b>.</p>
-        <p class="small muted" style="margin:0">Example only. Your results depend on your work.</p>
-      </div>
+    <div class="payback" data-calc>
+      <h2>One or two deals pay for the year</h2>
+      <label for="rent">Rent of a typical deal: <b data-out="rent">₹30,000</b></label>
+      <input id="rent" type="range" min="10000" max="80000" step="1000" value="30000" data-in="rent">
+      <p class="out">At one month's rent per deal, you earn <b data-out="earn">₹30,000</b> a deal. The plan is <b data-out="cost">₹58,999</b> with GST, so <b data-out="deals">2 deals</b> pay for the year.</p>
     </div>
   </div>
 </section>
 
 <section class="sec" id="pricing" data-sec="pricing">
   <div class="wrap">
-    <div class="intro"><span class="eyebrow">Pricing</span><h2>One plan for a broker. Credits for the API.</h2><p>The annual price goes up by ₹5,000 after every 3 sales. Your price stays when you renew before the end date.</p></div>
-    <div class="prices">
-      <div class="pcard main">
-        <h3>Annual plan</h3>
-        <div class="amt"><span data-price-amt>₹49,999</span> <small>+ GST / year</small></div>
-        <div class="ladderbar" data-ladder hidden><div class="track"><i></i><i></i><i></i></div><div class="lbl" data-ladder-lbl></div></div>
-        <ul>
-          <li>250 leads a year (a lead without a phone counts as half)</li>
-          <li>Dashboard with filters and the four signals</li>
-          <li>Daily email for up to 10 saved searches</li>
-          <li>Excel export</li>
-          <li>Rent statistics per area, type and BHK</li>
-          <li>Extra leads after 250: ₹200 with phone, ₹100 without, + GST</li>
-        </ul>
-        <a class="btn pri block" href="/brokers/app/?buy=annual" data-cta="pricing_annual">Get the annual plan</a>
-      </div>
-      <div class="pcard">
-        <h3>API</h3>
-        <div class="amt">₹200 <small>+ GST per lead with phone</small></div>
-        <div class="muted">₹100 + GST per lead without phone</div>
-        <ul>
-          <li>Prepaid credits from ₹5,000 + GST</li>
-          <li>Credits stay valid 365 days</li>
-          <li>Each place is charged once; fetch it again for free</li>
-          <li>Search, signals and rent statistics are free</li>
-        </ul>
-        <div class="btn-row"><a class="btn block" href="/brokers/app/?buy=credits" data-cta="pricing_credits">Add credits</a><a class="linkbtn" href="/brokers/api/" data-cta="pricing_docs">Read the API docs</a></div>
-      </div>
+    <h2>One plan. One price.</h2>
+    <div class="pcard">
+      <div class="pname">Annual plan</div>
+      <div class="amt"><span data-price-amt>₹49,999</span> <small>+ GST a year</small></div>
+      <ul>
+        <li><b>250 leads</b> (a lead is one contact you open)</li>
+        <li>New listings every day, all of Bangalore</li>
+        <li>Morning email for your areas</li>
+        <li>Download to Excel</li>
+        <li>GST invoice. No auto renewal.</li>
+      </ul>
+      <a class="btn pri lg wide" href="/brokers/app/?buy=annual" data-cta="pricing_annual">Get 250 leads</a>
+      <p class="ladder" data-ladder-line>The price goes up by ₹5,000 after every 3 sales.</p>
     </div>
-    <p class="pnote">GST invoice with your company name and GSTIN. Secure payment by UPI, card or net banking. No automatic renewal.</p>
+    <p class="apilink">Need the data in your own software? <a href="/brokers/api/" data-cta="pricing_api">See the API</a></p>
   </div>
 </section>
 
-<section class="sec" id="api" data-sec="api">
+<section class="sec" data-sec="faq">
   <div class="wrap">
-    <div class="intro"><span class="eyebrow">API</span><h2>The same data in your own system.</h2><p>Search for free. Unlock a place to get its contact. Fetch a place again at any time, free.</p></div>
-    <div class="apigrid">
-      <pre class="code" aria-label="Example request">{{API_REQ}}</pre>
-      <pre class="code" aria-label="Example answer">{{API_RES}}</pre>
+    <h2>Questions</h2>
+    <div class="faq">
+      <details><summary>Are these broker posts?</summary><p>No. We filter out broker posts. If one gets through, tell us and we remove it.</p></details>
+      <details><summary>How fresh are the listings?</summary><p>New listings come in several times a day. The newest show first.</p></details>
+      <details><summary>What is a lead?</summary><p>One place whose contact you open. A place with no phone number uses half a lead. Opening it again is free.</p></details>
+      <details><summary>What if the place is already taken?</summary><p>Places we know are taken are marked, and you cannot spend a lead on them.</p></details>
+      <details><summary>Do I get a GST invoice?</summary><p>Yes. Add your GSTIN at checkout. The tax invoice is in your dashboard.</p></details>
+      <details><summary>Can I get a refund?</summary><p>If you pay and do not get access, we refund in full. Leads are not refunded. See the <a href="/brokers/terms/">broker terms</a>.</p></details>
     </div>
-    <p class="small muted" style="margin-top:10px">Example answer. Contact values are masked here.</p>
-    <p><a class="btn" href="/brokers/api/" data-cta="api_docs">Read the API docs</a></p>
   </div>
 </section>
 
-<section class="sec faq" id="faq" data-sec="faq">
-  <div class="wrap narrow">
-    <div class="intro"><span class="eyebrow">Questions</span><h2>Before you buy</h2></div>
-    <details><summary>Are these broker posts?</summary><p>No. Our rules remove posts that look like broker posts: many different places from one poster, brokerage words, and the same advert from many accounts. You get owner listings (mostly whole flats) and flatmate listings (rooms in shared flats), and a few PGs.</p></details>
-    <details><summary>How new are the listings?</summary><p>Owners and flatmates post new places every day, and new places are added through the day. Each place shows when it was posted and its days on the market, and you can sort newest first.</p></details>
-    <details><summary>What is a lead?</summary><p>A lead is one place whose contact you open. Each place counts once: open it again, export it again, or see a repost of the same place, and it costs nothing more. A place with a phone number uses 1 lead. A place with only a message link or email uses half a lead.</p></details>
-    <details><summary>What if the place is already taken?</summary><p>Closed places carry a closed tag with the reason (filled, deleted, reported taken or expired), and you cannot spend a lead on them. A place can still be taken after you open it; that lead stays used.</p></details>
-    <details><summary>Can my team share one account?</summary><p>No. One account is for one person with one verified phone. Buy one plan per person, or use the API with prepaid credits for a team system.</p></details>
-    <details><summary>Do I get a GST invoice?</summary><p>Yes. Every payment gets a tax invoice with your company name, your GSTIN (optional) and your billing state. GST of 18% is added to the price.</p></details>
-    <details><summary>Can I get a refund?</summary><p>Used leads and used credits are not refunded. If we charge you and do not deliver the data, we refund that charge. Write to support@hiflatmate.com.</p></details>
-    <details><summary>Can I pay by UPI?</summary><p>Yes, or by card or net banking, through Razorpay. UPI usually allows up to ₹1,00,000 per payment. For a larger credit top-up, use a card or net banking.</p></details>
-    <details><summary>What happens after 250 leads?</summary><p>Add credits and continue at API prices: ₹200 per lead with a phone, ₹100 without, plus GST. Credits stay valid 365 days.</p></details>
-    <details><summary>What happens at the end of the year?</summary><p>There is no automatic renewal. We email you 14 days and 3 days before the end. Renew before the end date and your price stays. Unused leads of the year end with the plan.</p></details>
-  </div>
-</section>
-
-<section class="wrap" data-sec="final_cta">
-  <div class="final">
-    <h2>Start with the real inventory today.</h2>
-    <p><span data-price-text-2>₹49,999 + GST a year</span><span data-ladder-text-2></span></p>
-    <a class="btn pri" href="/brokers/app/?buy=annual" data-cta="final_annual">Get the annual plan</a>
+<section class="sec" data-sec="final">
+  <div class="wrap">
+    <div class="final">
+      <h2>The next client is posting now.</h2>
+      <p>Call first.</p>
+      <a class="btn pri lg" href="/brokers/app/?buy=annual" data-cta="final_annual">Get 250 leads</a>
+    </div>
   </div>
 </section>
 </main>
-<div class="sticky" aria-label="Annual plan"><div class="p"><b data-price-sticky>₹49,999 + GST</b>Annual plan · 250 leads</div><a class="btn pri sm" href="/brokers/app/?buy=annual" data-cta="sticky_annual">Get the plan</a></div>
+<div class="sticky" data-sticky>
+  <div class="p"><b data-price-sticky>₹49,999 + GST</b>Annual plan · 250 leads</div>
+  <a class="btn pri" href="/brokers/app/?buy=annual" data-cta="sticky_annual">Get 250 leads</a>
+</div>
 {{FOOTER}}
 {{SCRIPTS}}
 </body>

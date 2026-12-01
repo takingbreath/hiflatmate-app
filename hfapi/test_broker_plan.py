@@ -277,6 +277,8 @@ class BrokerTests(unittest.TestCase):
         self.client.post('/api/broker/searches', json={'name': 'HSR flats', 'filters': {'area': ['HSR Layout']}, 'email_daily': True})
         sent = []
         now = int(time.mktime(time.strptime('2026-12-01 09:00', '%Y-%m-%d %H:%M')))
+        with closing(api.db()) as c:   # the plan was paid "now" (real time); let it cover the fixed digest time
+            c.execute('UPDATE broker_periods SET starts_at=?, ends_at=?', (now - 86400, now + 365 * 86400)); c.commit()
         n = api.broker.digest(now=now, send=lambda to, s, h, t: sent.append((to, s, t)) or True)
         self.assertEqual(n, 1); self.assertIn('4 new places', sent[0][1]); self.assertNotIn('9876543210', sent[0][2])
         self.assertEqual(api.broker.digest(now=now, send=lambda *a: sent.append(a) or True), 0)   # nothing new: no second mail

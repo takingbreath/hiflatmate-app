@@ -1,13 +1,17 @@
-"""Build the B2B broker pages (owner, 1 Dec 2026; plan docs/strategy/broker-plan-2026-12-01.md, contracts
-docs/strategy/broker-build-contracts.md):
+"""Build the B2B broker pages (owner, 1 Dec 2026; plan docs/strategy/broker-plan-2026-12-01.md, landing v2
+docs/strategy/broker-landing-v2-plan.md, contracts docs/strategy/broker-build-contracts.md):
 
-  /brokers/        landing (brokers.tpl.html): hero animation, proof strip, product views, calculator, pricing, API, FAQ
-  /brokers/app/    dashboard shell (assets/brokers.js draws it from the /api/broker/* endpoints)
-  /brokers/api/    API documentation
-  /brokers/terms/  broker terms (placeholder text; the owner's lawyer replaces it)
+  /brokers/           landing for the annual plan (brokers.tpl.html): phone feed, three cards, one product view,
+                      payback line, one price card, six questions
+  /brokers/app/       dashboard shell (assets/brokers.js draws it from the /api/broker/* endpoints)
+  /brokers/api/       landing for API buyers (a separate audience: developers at large firms and proptech teams)
+  /brokers/api/docs/  API reference (left navigation, text, code panel with cURL / Python / Node.js tabs)
+  /brokers/terms/     broker terms (placeholder text; the owner's lawyer replaces it)
 
-the proof numbers, the product views (real public facts, contact values masked) and the API example. Works without the
-feed: the proof strip is left out and the views use clearly generic examples.
+the "thousands" line, the area count and the example rows (real public facts, contact values masked). Works without
+the feed: the numbers are left out and the rows use clearly generic examples.
+Number rule (owner, 1 Dec 2026): no exact counts on the page. "Thousands" only when the last full month had 2,000+
+new places; areas are rounded down to 50.
 Rules: every page noindex,nofollow; no sitemap entry; no link from tenant pages; never the word for the listing source.
 HF_BROKER_FEED and HF_BROKER_OUT override the feed path and the output folder (local checks)."""
 import datetime as dt, hashlib, html, json, os, re
@@ -15,7 +19,7 @@ import datetime as dt, hashlib, html, json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 FEED = os.environ.get('HF_BROKER_FEED', os.path.join(HERE, 'server', 'broker_feed.json'))
 OUT = os.environ.get('HF_BROKER_OUT', os.path.join(HERE, 'brokers'))
-CYCLE = 8.0   # seconds of one hero animation loop
+BASE = 'https://hiflatmate.com/api/v1'
 esc = lambda s: html.escape(str(s if s is not None else ''), quote=True)
 
 
@@ -48,6 +52,7 @@ def head(title, desc):
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 <meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/fonts.css">
@@ -59,7 +64,7 @@ def head(title, desc):
 def header():
     return '''<header class="bh"><div class="wrap">
 <a class="blogo" href="/brokers/" aria-label="HiFlatmate for brokers"><span class="hi">hi</span>flatmate<span class="tag">for brokers</span></a>
-<nav class="bnav" aria-label="Broker pages"><a class="hide-s" href="/brokers/#how">How it works</a><a class="hide-s" href="/brokers/#pricing">Pricing</a><a href="/brokers/api/">API</a><a href="/login/?next=/brokers/app/" data-login-link>Log in</a></nav>
+<nav class="bnav" aria-label="Broker pages"><a class="hide-s" href="/brokers/#pricing">Pricing</a><a href="/brokers/api/">API</a><a class="btn-login" href="/login/?next=/brokers/app/" data-login-link>Log in</a></nav>
 </div></header>'''
 
 
@@ -68,7 +73,7 @@ def footer():
 <div><p><b>HiFlatmate for brokers</b> is a service of Peereve Technologies Private Limited.<br>
 Registered office: 176F, Sainik Colony, Jammu, 180011, India.<br>Corporate office: Gali 1, Sector 21, Noida, 201301, India.<br>
 GSTIN 01AANCP6432F1ZM · <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a></p></div>
-<nav aria-label="Legal"><a href="/brokers/terms/">Broker terms</a><a href="/brokers/api/">API docs</a><a href="/privacy/">Privacy</a><a href="/refund/">Refund policy</a></nav>
+<nav aria-label="Legal"><a href="/brokers/terms/">Broker terms</a><a href="/brokers/api/">API</a><a href="/brokers/api/docs/">API docs</a><a href="/privacy/">Privacy</a><a href="/refund/">Refund policy</a></nav>
 </div></footer>'''
 
 
@@ -76,7 +81,7 @@ def scripts():
     return f'<script src="/assets/brokers.js?v={ver("assets/brokers.js")}" defer></script>'
 
 
-def page(title, desc, bpage, body):
+def page(title, desc, bpage, body, foot=True):
     return f'''<!doctype html>
 <html lang="en">
 <head>
@@ -85,137 +90,52 @@ def page(title, desc, bpage, body):
 <body data-bpage="{bpage}">
 {header()}
 {body}
-{footer()}
+{footer() if foot else ''}
 {scripts()}
 </body>
 </html>
 '''
 
 
-# ---------- hero animation: inline SVG + CSS keyframes ----------
-def keyframes(name, frames):
-    """frames: [(seconds, 'css;css')] -> @keyframes with percentages of CYCLE."""
-    parts = []
-    for t, css in frames:
-        parts.append(f'{round(t / CYCLE * 100, 2)}%{{{css}}}')
-    return f'@keyframes {name}{{{"".join(parts)}}}'
+# ---------- numbers from the feed (rounded down, with floors) ----------
+def month_numbers(feed):
+    """New places in the last full calendar month before the feed was built, and areas with a live place."""
+    if not feed: return {}
+    try: built = dt.datetime.fromisoformat(feed.get('built'))
+    except Exception: built = dt.datetime.now()
+    first = built.replace(day=1)
+    last_month = (first - dt.timedelta(days=1)).strftime('%Y-%m')
+    ps = [p for p in feed['places'].values() if isinstance(p, dict) and p.get('status') != 'held']
+    monthly = sum(1 for p in ps if (p.get('first_posted') or '')[:7] == last_month)
+    areas = len({p.get('area') for p in ps if p.get('status') == 'live' and p.get('area')})
+    return {'monthly': monthly, 'areas': areas}
 
 
-def chip_svg(x, y, text, kind):
-    fill, stroke, color = {'new': ('#fff0f3', '#ffd0da', '#232946'), 'ok': ('#e9f6ef', '#cde9da', '#1f7a4d'),
-                           'soft': ('#f6f6fa', '#e7e8ef', '#232946')}[kind]
-    w = round(len(text) * 5.9 + 14)
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="17" rx="8.5" fill="{fill}" stroke="{stroke}"/>'
-            f'<text class="chipt" x="{x + 7}" y="{y + 12}" fill="{color}">{esc(text)}</text>'), w
+def lede(nums):
+    if nums.get('monthly', 0) >= 2000:
+        return 'Thousands of new flat and flatmate listings every month, from owners and tenants, with the number to call.'
+    return 'New flat and flatmate listings every day, from owners and tenants, with the number to call.'
 
 
-def hero_animation():
-    X, W, H, Y0, STEP = 16, 328, 46, 26, 54
-    cards = [  # (title, sub, broker?, chips)
-        ('Room in 3 BHK · HSR Layout · ₹16,000', 'Posted 40 min ago', False, [('New today', 'new')]),
-        ('10+ flats in all areas · brokerage applies', 'Posted today', True, []),
-        ('2 BHK whole flat · Bellandur · ₹34,000', '12 days on market', False, [('Reposted 3×', 'soft'), ('Rent ↓ ₹2,000', 'ok')]),
-        ('Bachelor flats in 20+ societies · call now', 'Posted today', True, []),
-        ('1 BHK whole flat · Whitefield · ₹22,000', 'Posted 3 h ago', False, [('Phone ✓', 'ok')]),
-    ]
-    shift = {2: -54, 4: -108}
-    hit = {1: 2.45, 3: 2.85}
-    css, svg = [], []
-    svg.append('<text class="lbl" x="16" y="15">NEW POSTS</text>')
-    chip_i = 0
-    for i, (title, sub, broker, chips) in enumerate(cards):
-        y = Y0 + STEP * i; a = 0.2 + 0.25 * i
-        g = [f'<g class="c c{i}">', f'<rect x="{X}" y="{y}" width="{W}" height="{H}" rx="10" fill="#fff" stroke="#e7e8ef"/>',
-             f'<circle cx="{X + 18}" cy="{y + 23}" r="9" fill="#e7e8ef"/>',
-             f'<text class="ct" x="{X + 36}" y="{y + 19}">{esc(title)}</text>',
-             f'<text class="cs" x="{X + 36}" y="{y + 36}">{esc(sub)}</text>']
-        cx = X + 144
-        for text, kind in chips:
-            s, w = chip_svg(cx, y + 24, text, kind)
-            g.append(f'<g class="ch ch{chip_i}">{s}</g>')
-            t0 = 4.5 + 0.15 * chip_i
-            css.append(keyframes(f'hch{chip_i}', [(0, 'opacity:0'), (t0, 'opacity:0'), (t0 + 0.25, 'opacity:1'), (7.5, 'opacity:1'), (7.9, 'opacity:0'), (8, 'opacity:0')]))
-            css.append(f'.ha .ch{chip_i}{{animation:hch{chip_i} 8s linear infinite}}')
-            cx += w + 6; chip_i += 1
-        if broker:
-            g.append(f'<g class="bo bo{i}"><rect x="{X}" y="{y}" width="{W}" height="{H}" rx="10" fill="#fdecef" stroke="#f6c9d1"/>'
-                     f'<text class="ct" x="{X + 36}" y="{y + 28}" style="fill:#b3364b">Broker post removed</text>'
-                     f'<path d="M{X + 14} {y + 18} l10 10 M{X + 24} {y + 18} l-10 10" stroke="#b3364b" stroke-width="2"/></g>')
-            h = hit[i]
-            css.append(keyframes(f'hbo{i}', [(0, 'opacity:0'), (h, 'opacity:0'), (h + 0.15, 'opacity:1'), (8, 'opacity:1')]))
-            css.append(f'.ha .bo{i}{{opacity:1;animation:hbo{i} 8s linear infinite}}')
-            css.append(keyframes(f'hc{i}', [(0, 'opacity:0;transform:translateY(-16px)'), (a, 'opacity:0;transform:translateY(-16px)'),
-                                             (a + 0.4, 'opacity:1;transform:translateY(0)'), (3.4, 'opacity:1;transform:translateY(0)'),
-                                             (3.8, 'opacity:0;transform:translateY(0)'), (8, 'opacity:0;transform:translateY(0)')]))
-            css.append(f'.ha .c{i}{{opacity:0}}')
-        else:
-            s = shift.get(i, 0)
-            fr = [(0, 'opacity:0;transform:translateY(-16px)'), (a, 'opacity:0;transform:translateY(-16px)'),
-                  (a + 0.4, 'opacity:1;transform:translateY(0)')]
-            if s: fr += [(3.9, 'opacity:1;transform:translateY(0)'), (4.4, f'opacity:1;transform:translateY({s}px)')]
-            fr += [(7.5, f'opacity:1;transform:translateY({s}px)'), (7.9, f'opacity:0;transform:translateY({s}px)'), (8, f'opacity:0;transform:translateY({s}px)')]
-            css.append(keyframes(f'hc{i}', fr))
-            if s: css.append(f'.ha .c{i}{{transform:translateY({s}px)}}')
-        css.append(f'.ha .c{i}{{animation:hc{i} 8s linear infinite}}')
-        g.append('</g>')
-        svg.append(''.join(g))
-    # the broker filter line sweeps down over the cards
-    svg.append('<g class="fl"><line x1="8" y1="20" x2="352" y2="20" stroke="#e0768e" stroke-width="2.5" stroke-dasharray="6 4"/>'
-               '<rect x="262" y="10" width="90" height="20" rx="10" fill="#e0768e"/><text class="chipt" x="273" y="24" fill="#fff">Broker filter</text></g>')
-    css.append(keyframes('hfl', [(0, 'opacity:0;transform:translateY(0)'), (2.0, 'opacity:0;transform:translateY(0)'), (2.1, 'opacity:1;transform:translateY(0)'),
-                                 (3.1, 'opacity:1;transform:translateY(270px)'), (3.3, 'opacity:0;transform:translateY(270px)'), (8, 'opacity:0;transform:translateY(270px)')]))
-    css.append('.ha .fl{opacity:0;animation:hfl 8s linear infinite}')
-    # flows from the kept cards to three outputs
-    ends = [68, 180, 292]
-    for k, ex in enumerate(ends):
-        svg.append(f'<path class="fw fw{k}" d="M180 186 C180 244, {ex} 238, {ex} 296" fill="none" stroke="#232946" stroke-width="1.6" pathLength="1" stroke-dasharray="1"/>')
-        css.append(keyframes(f'hfw{k}', [(0, 'opacity:0;stroke-dashoffset:1'), (5.0, 'opacity:0;stroke-dashoffset:1'), (5.05, 'opacity:1;stroke-dashoffset:1'),
-                                         (5.6, 'opacity:1;stroke-dashoffset:0'), (7.5, 'opacity:1;stroke-dashoffset:0'), (7.9, 'opacity:0;stroke-dashoffset:0'), (8, 'opacity:0;stroke-dashoffset:0')]))
-        css.append(f'.ha .fw{k}{{stroke-dashoffset:0;animation:hfw{k} 8s linear infinite}}')
-    oy = 300
-    out0 = ('<g class="o o0"><rect x="16" y="300" width="104" height="130" rx="10" fill="#fff" stroke="#cfd2de"/>'
-            '<text class="lbl" x="26" y="318">DASHBOARD</text>'
-            + ''.join(f'<rect x="26" y="{330 + 24 * r}" width="{60 - 8 * r}" height="7" rx="3.5" fill="#d9dbe6"/>'
-                      f'<rect x="26" y="{341 + 24 * r}" width="34" height="7" rx="3.5" fill="{["#ffd0da", "#cde9da", "#e7e8ef", "#cde9da"][r]}"/>'
-                      f'<rect x="92" y="{330 + 24 * r}" width="18" height="7" rx="3.5" fill="#232946"/>' for r in range(4)) + '</g>')
-    out1 = ('<g class="o o1"><rect x="128" y="300" width="104" height="130" rx="10" fill="#fff" stroke="#cfd2de"/>'
-            '<text class="lbl" x="138" y="318">EXCEL</text><rect x="138" y="326" width="84" height="14" fill="#eef5f0" stroke="#dfe3e8"/>'
-            + ''.join(f'<rect x="138" y="{340 + 14 * r}" width="84" height="14" fill="#fff" stroke="#dfe3e8"/>' for r in range(5))
-            + '<line x1="166" y1="326" x2="166" y2="410" stroke="#dfe3e8"/><line x1="194" y1="326" x2="194" y2="410" stroke="#dfe3e8"/></g>')
-    js_lines = ['{', ' "rent": 34000,', ' "reposts": 3,', ' "has_phone": true', '}']
-    out2 = ('<g class="o o2"><rect x="240" y="300" width="104" height="130" rx="10" fill="#151a33"/>'
-            '<text class="lbl" x="250" y="318" style="fill:#ffb4c4">API</text>'
-            + ''.join(f'<text class="mono" x="250" y="{338 + 15 * r}" xml:space="preserve">{esc(l)}</text>' for r, l in enumerate(js_lines)) + '</g>')
-    svg += [out0, out1, out2]
-    for k in range(3):
-        t0 = 5.4 + 0.15 * k
-        css.append(keyframes(f'ho{k}', [(0, 'opacity:0;transform:translateY(10px)'), (t0, 'opacity:0;transform:translateY(10px)'),
-                                        (t0 + 0.4, 'opacity:1;transform:translateY(0)'), (7.5, 'opacity:1;transform:translateY(0)'),
-                                        (7.9, 'opacity:0;transform:translateY(0)'), (8, 'opacity:0;transform:translateY(0)')]))
-        css.append(f'.ha .o{k}{{animation:ho{k} 8s linear infinite}}')
-    # base styles are the last frame; animations run only for people who allow motion
-    anim = [c for c in css if c.startswith('@keyframes') or 'animation:' in c]
-    base = [re.sub(r';?animation:[^;}]*', '', c) for c in css if not c.startswith('@keyframes')]
-    base = [b for b in base if not re.search(r'\{\s*\}$', b)]
-    style = ('<style>' + ''.join(base) + '@media (prefers-reduced-motion:no-preference){'
-             + ''.join(c for c in anim) + '}</style>')
-    return (style + '<svg class="ha" viewBox="0 0 360 440" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">'
-            + ''.join(svg) + '</svg>')
+def proof(nums):
+    tiles = []
+    if nums.get('monthly', 0) >= 2000: tiles.append(('Thousands', 'of new listings every month'))
+    elif nums.get('monthly', 0) >= 1000: tiles.append(('1,000+', 'new listings every month'))
+    if nums.get('areas', 0) >= 50: tiles.append((f"{nums['areas'] // 50 * 50}+", 'areas across Bangalore'))
+    tiles.append(('Direct', 'from owners and tenants'))
+    cells = ''.join(f'<div class="stat"><b>{esc(n)}</b><span>{esc(l)}</span></div>' for n, l in tiles)
+    return f'<section class="proof" data-sec="proof" aria-label="In numbers"><div class="wrap"><div class="stats">{cells}</div></div></section>'
 
 
-# ---------- product views from the feed (public facts only; contacts masked) ----------
-KIND_SHORT = {'Room in shared flat': 'Room in shared flat', 'Whole flat for rent': 'Whole flat', 'PG / co-living': 'PG'}
+# ---------- example rows (real public facts of recent places; contacts masked) ----------
 EXAMPLES = [
-    {'place_id': 'ex1', 'title': 'Room in a 3 BHK in HSR Layout', 'kind': 'Room in shared flat', 'area': 'HSR Layout', 'bhk': 3, 'rent': 16000,
-     'posted': '', 'days_on_market': 0, 'reposts': 1, 'rent_change': None, 'has_phone': True, 'status': 'live', 'closed': None},
-    {'place_id': 'ex2', 'title': '2 BHK whole flat in Bellandur', 'kind': 'Whole flat for rent', 'area': 'Bellandur', 'bhk': 2, 'rent': 34000,
-     'posted': '', 'days_on_market': 12, 'reposts': 3, 'rent_change': -2000, 'has_phone': True, 'status': 'live', 'closed': None},
-    {'place_id': 'ex3', 'title': 'Room in a 2 BHK in Marathahalli', 'kind': 'Room in shared flat', 'area': 'Marathahalli', 'bhk': 2, 'rent': 14500,
-     'posted': '', 'days_on_market': 4, 'reposts': 2, 'rent_change': None, 'has_phone': False, 'status': 'live', 'closed': None},
-    {'place_id': 'ex4', 'title': '1 BHK whole flat in Whitefield', 'kind': 'Whole flat for rent', 'area': 'Whitefield', 'bhk': 1, 'rent': 22000,
-     'posted': '', 'days_on_market': 9, 'reposts': 1, 'rent_change': None, 'has_phone': True, 'status': 'closed', 'closed': {'reason': 'filled', 'at': ''}},
+    {'place_id': 'ex1', 'kind': 'Whole flat for rent', 'area': 'HSR Layout', 'bhk': 2, 'rent': 32000, 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex2', 'kind': 'Room in shared flat', 'area': 'Bellandur', 'bhk': 3, 'rent': 16000, 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex3', 'kind': 'Whole flat for rent', 'area': 'Whitefield', 'bhk': 1, 'rent': 22000, 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex4', 'kind': 'Room in shared flat', 'area': 'Koramangala', 'bhk': 2, 'rent': 18500, 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex5', 'kind': 'Whole flat for rent', 'area': 'Marathahalli', 'bhk': 3, 'rent': 41000, 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex6', 'kind': 'Room in shared flat', 'area': 'Electronic City', 'bhk': 2, 'rent': 12500, 'has_phone': True, 'status': 'live'},
 ]
-CLOSED = {'filled': 'poster said filled', 'deleted': 'post deleted', 'taken': 'reported taken', 'expired': 'expired'}
 
 
 def bhk_txt(b):
@@ -224,145 +144,68 @@ def bhk_txt(b):
     return s if 'BHK' in s or 'RK' in s else s + ' BHK'
 
 
-def chips(p, built):
-    out = []
-    if p.get('status') == 'closed' and p.get('closed'):
-        c = p['closed']; out.append(('closed', 'Closed: ' + CLOSED.get(c.get('reason'), c.get('reason') or 'closed')))
-    elif (p.get('days_on_market') or 0) <= 1:
-        out.append(('new', 'New today'))
-    if (p.get('reposts') or 1) > 1: out.append(('', f"Reposted {p['reposts']}×"))
-    rc = p.get('rent_change')
-    if rc: out.append(('down' if rc < 0 else 'up', f"Rent {'↓' if rc < 0 else '↑'} {inr(abs(rc))}"))
-    if (p.get('days_on_market') or 0) > 1: out.append(('', f"{p['days_on_market']} days on market"))
-    out.append(('ok', 'Phone ✓') if p.get('has_phone') else ('off', 'No phone'))
-    return '<div class="chips">' + ''.join(f'<span class="chip {k}">{esc(t)}</span>' for k, t in out) + '</div>'
+def short_type(p):
+    k, b = p.get('kind') or '', bhk_txt(p.get('bhk'))
+    if k.startswith('Whole'): return f'{b} whole flat' if b else 'Whole flat'
+    if k.startswith('PG'): return 'PG room'
+    return f'Room in {b} flat' if b else 'Room in shared flat'
 
 
-def pick(feed):
-    if not feed: return EXAMPLES, True
-    ps = [p for p in feed['places'].values() if isinstance(p, dict) and p.get('status') == 'live' and p.get('rent')]
-    ps.sort(key=lambda p: (p.get('posted') or ''), reverse=True)
-    out, areas = [], set()
-    # one new, one reposted with a rent change, one without phone, one with many days: varied signals
-    tests = [lambda p: p.get('has_phone') and (p.get('days_on_market') or 0) <= 1,
-             lambda p: (p.get('reposts') or 1) > 1 and (p.get('rent_change') or 0) < 0,
-             lambda p: not p.get('has_phone'),
-             lambda p: p.get('has_phone') and (p.get('days_on_market') or 0) >= 7]
-    for t in tests:
-        for p in ps:
-            if p['place_id'] in {o['place_id'] for o in out} or p.get('area') in areas: continue
-            if t(p): out.append(p); areas.add(p.get('area')); break
+def recent(feed, n, need_phone=True):
+    """Newest live places with a rent (and a phone), one per area first."""
+    if not feed: return EXAMPLES[:n]
+    ps = [p for p in feed['places'].values() if isinstance(p, dict) and p.get('status') == 'live' and p.get('rent')
+          and p.get('area') and (p.get('has_phone') or not need_phone) and 6000 <= p['rent'] <= 150000]
+    ps.sort(key=lambda p: (p['rent'] % 500 == 0, p.get('posted') or ''), reverse=True)   # round rents read as examples
+    out, seen = [], set()
     for p in ps:
-        if len(out) >= 4: break
-        if p['place_id'] not in {o['place_id'] for o in out}: out.append(p)
-    return (out or EXAMPLES)[:4], not out
+        if p['area'] in seen: continue
+        out.append(p); seen.add(p['area'])
+        if len(out) >= n: break
+    return out if len(out) >= min(n, 4) else EXAMPLES[:n]
 
 
-def view_list(ps, built):
+AGES = ['Just now', '3 min ago', '9 min ago', '16 min ago', '24 min ago']
+
+
+def feed_row(p, age):
+    return (f'<li class="frow"><div class="l1"><b>{esc(short_type(p))}</b><span class="ago">{esc(age)}</span></div>'
+            f'<div class="l2">{esc(p.get("area"))} · {inr(p["rent"])}</div></li>')
+
+
+def phone(feed):
+    ps = recent(feed, 16)
+    first = ''.join(feed_row(p, AGES[i]) for i, p in enumerate(ps[:5]))
+    pool = [{'t': short_type(p), 'a': p.get('area'), 'r': inr(p['rent'])} for p in ps[5:]] or \
+           [{'t': short_type(p), 'a': p.get('area'), 'r': inr(p['rent'])} for p in EXAMPLES]
+    return (f'<div class="phone" role="img" aria-label="Example: a phone shows new listings arriving at the top, each with type, area and rent. '
+            f'One is opened and shows a masked phone number with Call and WhatsApp buttons.">'
+            f'<div class="scr"><div class="ptop"><span class="live" aria-hidden="true"></span>New listings · Bangalore</div>'
+            f'<ul class="feed" data-feed aria-hidden="true">{first}</ul></div></div>'
+            f'<script type="application/json" data-feed-pool>{json.dumps(pool, ensure_ascii=False)}</script>'
+            '<p class="cap">Example. Numbers are masked on this page.</p>')
+
+
+def screen(feed):
+    ps = recent(feed, 16)
+    ps = ps[8:12] if len(ps) >= 12 else ps   # other places than the hero phone shows
     rows = []
-    for p in ps:
-        meta = ' · '.join(x for x in (KIND_SHORT.get(p.get('kind'), p.get('kind') or ''), bhk_txt(p.get('bhk')), p.get('area') or '') if x)
-        rows.append(f'<div class="vrow"><div><div class="t">{esc(p.get("title") or meta)}</div><div class="m">{esc(meta)}</div></div>'
-                    f'<div class="r">{inr(p["rent"]) if p.get("rent") else ""}</div>{chips(p, built)}</div>')
-    return ''.join(rows)
+    ages = ['12 min ago', '38 min ago', '1 h ago', '2 h ago']
+    for i, p in enumerate(ps[:4]):
+        taken = i == 2
+        act = '<span class="taken">Taken</span>' if taken else '<span class="call">Call</span>'
+        rows.append(f'<div class="srow{" is-taken" if taken else ""}"><div class="what"><b>{esc(short_type(p))}</b><span>{esc(p.get("area"))}</span></div>'
+                    f'<div class="rent">{inr(p["rent"])}</div><div class="when">{ages[i]}</div><div class="act">{act}</div></div>')
+    return '<div class="sbody">' + ''.join(rows) + '</div>'
 
 
-def view_lead(p):
-    meta = ' · '.join(x for x in (KIND_SHORT.get(p.get('kind'), p.get('kind') or ''), p.get('area') or '') if x)
-    return (f'<div class="lead"><div class="m muted">{esc(meta)} · {inr(p["rent"]) if p.get("rent") else ""}</div>'
-            f'<div class="t" style="font-weight:700;color:var(--navy)">{esc(p.get("title") or meta)}</div>'
-            '<div class="muted small" style="margin-top:10px">Poster</div><div class="ph">+91 98xxx xxxxx</div>'
-            '<div class="chips"><span class="chip ok">WhatsApp</span><span class="chip">Call</span><span class="chip">Map location</span><span class="chip">Open post</span></div>'
-            '<div class="muted small" style="margin-top:12px">Full post</div><div class="skel" style="width:96%"></div><div class="skel" style="width:88%"></div><div class="skel" style="width:70%"></div>'
-            '<p class="small muted" style="margin:10px 0 0">Example. Contact masked on this page.</p></div>')
-
-
-def view_xl(ps):
-    head_ = ''.join(f'<th>{h}</th>' for h in ('Place', 'Area', 'Type', 'BHK', 'Rent', 'Phone', 'Days on market', 'Reposts', 'Post link'))
-    body = ''.join(
-        f'<tr><td>{esc(p["place_id"])}</td><td>{esc(p.get("area") or "")}</td><td>{esc(KIND_SHORT.get(p.get("kind"), p.get("kind") or ""))}</td>'
-        f'<td>{esc(bhk_txt(p.get("bhk")))}</td><td class="n">{inr(p["rent"]) if p.get("rent") else ""}</td>'
-        f'<td>{"98xxx xxxxx" if p.get("has_phone") else "–"}</td><td class="n">{p.get("days_on_market") or 0}</td>'
-        f'<td class="n">{p.get("reposts") or 1}</td><td>Open post</td></tr>' for p in ps)
-    return f'<table class="xl"><thead><tr>{head_}</tr></thead><tbody>{body}</tbody></table>'
-
-
-def view_stats(feed):
-    rows = []
-    if feed:
-        rs = [r for r in feed.get('rent_stats') or [] if r.get('days') == 30 and r.get('median')]
-        rs.sort(key=lambda r: -(r.get('n') or 0))
-        seen = set()
-        for r in rs:
-            k = (r.get('area'), r.get('kind'))
-            if k in seen: continue
-            seen.add(k); rows.append(r)
-            if len(rows) >= 5: break
-    if not rows:
-        rows = [{'area': 'Bellandur', 'kind': 'Room in shared flat', 'bhk': None, 'n': 40, 'p25': 13000, 'median': 15500, 'p75': 18000},
-                {'area': 'HSR Layout', 'kind': 'Whole flat for rent', 'bhk': 2, 'n': 22, 'p25': 30000, 'median': 34000, 'p75': 39000}]
-    body = ''.join(f'<tr><td>{esc(r.get("area"))}</td><td>{esc(KIND_SHORT.get(r.get("kind"), r.get("kind")))}</td><td>{esc(bhk_txt(r.get("bhk")) or "All")}</td>'
-                   f'<td class="n">{r.get("n")}</td><td class="n">{inr(r["p25"])}</td><td class="n"><b>{inr(r["median"])}</b></td><td class="n">{inr(r["p75"])}</td></tr>' for r in rows)
-    return ('<table class="xl" style="min-width:440px"><thead><tr><th>Area</th><th>Type</th><th>BHK</th><th>Places</th><th>25%</th><th>Median</th><th>75%</th></tr></thead>'
-            f'<tbody>{body}</tbody></table>')
-
-
-def view_mail(ps):
-    p = ps[0]
-    lines = ''.join(f'<div class="vrow"><div><div class="t">{esc(q.get("title") or q.get("area"))}</div><div class="m">{esc(q.get("area") or "")} · {"Phone ✓" if q.get("has_phone") else "No phone"}</div></div><div class="r">{inr(q["rent"]) if q.get("rent") else ""}</div></div>' for q in ps[:3])
-    return (f'<div class="mailv"><div class="subj">3 new places for your search “{esc(p.get("area") or "your area")}”</div>'
-            f'<div class="muted small">Public facts only. Open the contact in your dashboard.</div>{lines}</div>')
-
-
-def proof(feed):
-    pr = (feed or {}).get('proof') or {}
-    if not pr: return ''
-    stats = []
-    if pr.get('live'): stats.append((f"{int(pr['live']):,}", 'places live now'))
-    if pr.get('new_7d'): stats.append((f"{int(pr['new_7d']):,}", 'new places in the last 7 days'))
-    if pr.get('with_phone_pct') is not None: stats.append((f"{float(pr['with_phone_pct']):.0f}%", 'of live places have a phone number'))
-    if pr.get('reposted_pct') is not None: stats.append((f"{float(pr['reposted_pct']):.0f}%", 'of live places were reposted at least once'))
-    if not stats: return ''
-    when = ''
-    try: when = dt.datetime.fromisoformat(feed.get('built')).strftime('%-d %b %Y, %-I:%M %p IST')
-    except Exception: pass
-    cells = ''.join(f'<div class="s"><div class="n">{esc(n)}</div><div class="l">{esc(l)}</div></div>' for n, l in stats)
-    return (f'<section class="proof" data-sec="proof" aria-label="Measured numbers"><div class="wrap">{cells}'
-            f'<div class="when">Measured on the live list{(" · " + esc(when)) if when else ""}. Broker posts are not counted.</div></div></section>')
-
-
-def color_json(s):
-    s = esc(s)
-    s = re.sub(r'(&quot;[a-z_]+&quot;)(:)', r'<span class="k">\1</span>\2', s)
-    return re.sub(r'(:\s*)(&quot;[^&]*&quot;)', r'\1<span class="s">\2</span>', s)
-
-
-def api_sample(ps):
-    p = next((q for q in ps if q.get('has_phone')), ps[0])
-    req = ('<span class="c"># 1. Search: free</span>\n'
-           f'curl "https://hiflatmate.com/api/v1/places?area={esc((p.get("area") or "Bellandur").replace(" ", "+"))}&amp;has_phone=1" \\\n'
-           '  -H "Authorization: Bearer hfk_…"\n\n'
-           '<span class="c"># 2. Unlock one place: ₹200 + GST once</span>\n'
-           f'curl -X POST https://hiflatmate.com/api/v1/places/{esc(p["place_id"])}/unlock \\\n'
-           '  -H "Authorization: Bearer hfk_…"')
-    res = {'place_id': p['place_id'], 'area': p.get('area'), 'kind': p.get('kind'), 'rent': p.get('rent'),
-           'days_on_market': p.get('days_on_market'), 'reposts': p.get('reposts'), 'rent_change': p.get('rent_change'),
-           'status': p.get('status'), 'contacts': {'phones': ['+91 98xxx xxxxx']}, 'post_url': 'https://…',
-           'charged_paise': 20000, 'credit_left_paise': 480000}
-    return req, color_json(json.dumps(res, indent=2, ensure_ascii=False))
-
-
-# ---------- pages ----------
 def landing(feed):
-    built = (feed or {}).get('built') or ''
-    ps, _generic = pick(feed)
-    req, res = api_sample(ps)
+    nums = month_numbers(feed)
     tpl = open(os.path.join(HERE, 'brokers.tpl.html'), encoding='utf-8').read()
-    parts = {'HEAD': head('HiFlatmate for brokers: new owner and flatmate listings in Bangalore',
-                          'Every new owner and flatmate listing in Bangalore, broker posts removed. Phone numbers, closed tags, repost signals, rent statistics, Excel export and an API.'),
-             'HEADER': header(), 'FOOTER': footer(), 'SCRIPTS': scripts(), 'ANIM': hero_animation(), 'PROOF': proof(feed),
-             'VIEW_LIST': view_list(ps, built), 'VIEW_LEAD': view_lead(ps[0]), 'VIEW_XL': view_xl(ps), 'VIEW_STATS': view_stats(feed),
-             'VIEW_MAIL': view_mail(ps), 'API_REQ': req, 'API_RES': res}
+    parts = {'HEAD': head('HiFlatmate for brokers: find new clients before other brokers do',
+                          'New flat and flatmate listings in Bangalore every day, from owners and tenants, with the number to call. One annual plan for rental brokers.'),
+             'HEADER': header(), 'FOOTER': footer(), 'SCRIPTS': scripts(), 'LEDE': esc(lede(nums)), 'PHONE': phone(feed),
+             'PROOF': proof(nums), 'SCREEN': screen(feed)}
     for k, v in parts.items(): tpl = tpl.replace('{{' + k + '}}', v)
     assert '{{' not in tpl, 'unfilled placeholder in brokers.tpl.html'
     return tpl
@@ -376,80 +219,267 @@ def app_page():
     return page('Dashboard · HiFlatmate for brokers', 'Your broker dashboard.', 'app', body)
 
 
-def api_page():
-    rows = [
-        ('GET', '/api/v1/places', 'free', 'Search places. Query: <code>updated_since</code>, <code>area</code>, <code>kind</code>, <code>bhk</code>, <code>rent_min</code>, <code>rent_max</code>, <code>status</code> (live, closed, all), <code>has_phone</code> (1 or 0), <code>cursor</code>. 100 places per page.'),
-        ('GET', '/api/v1/places/{place_id}', 'free', 'One place: public facts and signals.'),
-        ('POST', '/api/v1/places/{place_id}/unlock', '₹200 / ₹100 once', 'Contact, full text, location and <code>post_url</code>. The same call again returns the same data for free. Send an <code>Idempotency-Key</code> header to retry safely.'),
-        ('POST', '/api/v1/unlock', 'sum', 'Body <code>{"place_ids": [...], "max_spend": 100000}</code>, up to 50 ids. Per id: the data, or a reason: <code>closed</code>, <code>held</code>, <code>insufficient_balance</code>.'),
-        ('GET', '/api/v1/unlocked', 'free', 'Places this account already opened. Query: <code>since</code>.'),
-        ('GET', '/api/v1/stats/rent', 'free', 'Rent statistics. Query: <code>area</code>, <code>kind</code>, <code>bhk</code>, <code>days</code> (30 or 90).'),
-        ('GET', '/api/v1/account', 'free', 'Credit balance with expiry dates, leads left on an annual plan, key details.'),
-        ('GET', '/api/v1/ledger', 'free', 'Every top-up and charge. Query: <code>since</code>.'),
-    ]
-    table = ''.join(f'<tr><td><code>{m}</code></td><td><code>{esc(p)}</code></td><td>{c}</td><td>{d}</td></tr>' for m, p, c, d in rows)
-    errors = ''.join(f'<tr><td><code>{c}</code></td><td>{d}</td></tr>' for c, d in (
-        ('401', 'The key is missing, wrong or revoked.'), ('402', 'Not enough credit (or leads) for this unlock.'),
-        ('404', 'Unknown place id.'), ('409', 'The place is closed or held for review. Nothing is charged.'),
-        ('429', 'More than 60 requests a minute on this key. Wait for <code>Retry-After</code> seconds.')))
-    fields = ''.join(f'<tr><td><code>{f}</code></td><td>{d}</td></tr>' for f, d in (
-        ('place_id', 'Permanent id of the place. Reposts of the same place keep it.'), ('status', '<code>live</code> or <code>closed</code>.'),
-        ('closed', 'null, or <code>{"reason": "filled|deleted|taken|expired", "at": "YYYY-MM-DD"}</code>.'),
-        ('kind, area, bhk, rent, deposit, furn, for, avail', 'Public facts of the place.'),
-        ('posted, first_posted', 'Time of the newest post and of the first post of the place (IST).'),
-        ('days_on_market', 'Days since the first post (for a closed place: until it closed).'),
-        ('reposts, last_repost', 'Number of posts of the place and the date of the last one.'),
-        ('rent_first, rent_change', 'Rent in the first post, and the change since then.'),
-        ('has_phone', 'true when the poster gave a phone number. An unlock of such a place costs ₹200; else ₹100.'),
-        ('contacts, text, location, post_url', 'Only in an unlock answer: phone, WhatsApp, email and links the poster gave, the full post, the map location when given, and the link to the post.')))
-    unlock = json.dumps({'place_id': 'rpwzjq', 'status': 'live', 'area': 'Bellandur', 'kind': 'Whole flat for rent', 'bhk': 2, 'rent': 34000,
-                         'days_on_market': 12, 'reposts': 3, 'rent_change': -2000, 'has_phone': True,
-                         'contacts': {'people': [{'name': 'R. K.', 'phone': '98xxxxxxxx', 'role': 'owner'}], 'phones': ['98xxxxxxxx']},
-                         'text': '2 BHK in … (full post)', 'location': {'lat': 12.9, 'lng': 77.6, 'maps': 'https://…'},
-                         'post_url': 'https://…', 'charged_paise': 20000, 'credit_left_paise': 480000}, indent=2, ensure_ascii=False)
-    body = f'''<main class="doc"><div class="wrap narrow">
-<span class="eyebrow">API · version 1</span>
-<h1>HiFlatmate API for brokers</h1>
-<p class="lead muted" style="font-size:18px">The same places, signals and contacts as the dashboard, in your own system. Search is free. You pay only to unlock a contact, and each place is charged once.</p>
-<div class="note"><b>Pricing.</b> ₹200 per place with a phone number, ₹100 per place without one, plus 18% GST. Prepaid credits from ₹5,000 + GST, valid 365 days from each top-up; the oldest credit is used first. An annual-plan account uses its leads first, then credits. <a href="/brokers/app/?buy=credits" data-cta="docs_credits">Add credits</a></div>
-<h2>Start</h2>
-<ol><li>Log in to the <a href="/brokers/app/">dashboard</a> and add your billing details.</li><li>Add credits.</li><li>Create a key in <b>Account → API keys</b>. The key shows once; keep it secret.</li></ol>
-<h2>Authentication</h2>
-<p>Base URL <code>https://hiflatmate.com/api/v1/</code>. Send the key in every request:</p>
-<pre class="code">Authorization: Bearer hfk_…</pre>
-<p>Answers are JSON. Rate limit: 60 requests a minute per key.</p>
-<h2>Endpoints</h2>
-<div class="tbl"><table><thead><tr><th>Method</th><th>Path</th><th>Cost</th><th>What it does</th></tr></thead><tbody>{table}</tbody></table></div>
-<h2>Examples</h2>
-<h3>Search places with a phone number in an area</h3>
-<pre class="code">curl "https://hiflatmate.com/api/v1/places?area=Bellandur&amp;has_phone=1&amp;status=live" \\
-  -H "Authorization: Bearer hfk_…"</pre>
-<p>The answer has <code>places</code> and <code>next_cursor</code>. Send <code>cursor=&lt;next_cursor&gt;</code> for the next page. To get only what changed, send <code>updated_since</code> with the time of your last call.</p>
-<h3>Unlock one place</h3>
-<pre class="code">curl -X POST https://hiflatmate.com/api/v1/places/rpwzjq/unlock \\
-  -H "Authorization: Bearer hfk_…" \\
-  -H "Idempotency-Key: 6f1c0c1e-unlock-rpwzjq"</pre>
-<pre class="code">{color_json(unlock)}</pre>
-<p class="small muted">Example answer; contact values are masked here.</p>
-<h3>Unlock many places with a spending limit</h3>
-<pre class="code">curl -X POST https://hiflatmate.com/api/v1/unlock \\
-  -H "Authorization: Bearer hfk_…" -H "Content-Type: application/json" \\
-  -d '{{"place_ids": ["rpwzjq", "886hwe"], "max_spend": 50000}}'</pre>
-<p><code>max_spend</code> is in paise. The call stops before it would spend more.</p>
-<h3>Check your balance</h3>
-<pre class="code">curl https://hiflatmate.com/api/v1/account -H "Authorization: Bearer hfk_…"</pre>
-<h2>Place fields</h2>
-<div class="tbl"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody>{fields}</tbody></table></div>
-<h2>Errors</h2>
-<div class="tbl"><table><thead><tr><th>Code</th><th>Meaning</th></tr></thead><tbody>{errors}</tbody></table></div>
-<h2>Rules</h2>
-<ul><li>Each place is charged once per account. A repost of the same place keeps its <code>place_id</code> and costs nothing more.</li>
-<li>Closed and held places cannot be unlocked, and nothing is charged.</li>
-<li>Prices are in paise in every answer (₹200 = <code>20000</code>).</li>
-<li>Use of the data follows the <a href="/brokers/terms/">broker terms</a>.</li></ul>
-<p>Questions: <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a></p>
-</div></main>'''
-    return page('API docs · HiFlatmate for brokers', 'HiFlatmate API for brokers: search, unlock contacts, rent statistics. ₹200 / ₹100 + GST per place, charged once.', 'api', body)
+# ---------- code samples (cURL, Python, Node.js) ----------
+def color_json(s):
+    s = esc(s)
+    s = re.sub(r'(&quot;[a-z_]+&quot;)(:)', r'<span class="k">\1</span>\2', s)
+    s = re.sub(r'(:\s*)(&quot;[^&]*&quot;)', r'\1<span class="s">\2</span>', s)
+    return re.sub(r'(:\s*)(-?\d+(?:\.\d+)?|true|false|null)([,\n])', r'\1<span class="n">\2</span>\3', s)
+
+
+def samples(method, path, query=None, body=None):
+    """Return {'curl', 'python', 'node'} source text for one request (escaped HTML with comment colouring)."""
+    query = query or {}
+    qs = '&'.join(f'{k}={str(v).replace(" ", "+")}' for k, v in query.items())
+    url = BASE + path + (('?' + qs) if qs else '')
+    # cURL
+    c = [f'curl {"-X " + method + " " if method != "GET" else ""}"{url}" \\', '  -H "Authorization: Bearer $HF_KEY"']
+    if body is not None:
+        c[-1] += ' \\'; c += ['  -H "Content-Type: application/json" \\', f"  -d '{json.dumps(body, ensure_ascii=False)}'"]
+    # Python
+    py = ['import os, requests', '', f'r = requests.{method.lower()}(', f'    "{BASE + path}",']
+    if query: py.append('    params={' + ', '.join(f'"{k}": {json.dumps(v, ensure_ascii=False)}' for k, v in query.items()) + '},')
+    if body is not None: py.append(f'    json={json.dumps(body, ensure_ascii=False)},')
+    py += ['    headers={"Authorization": f"Bearer {os.environ[\'HF_KEY\']}"},', '    timeout=30,', ')', 'r.raise_for_status()', 'print(r.json())']
+    # Node.js (18+, built-in fetch)
+    nd = []
+    if query:
+        nd.append('const params = new URLSearchParams({ ' + ', '.join(f'{k}: {json.dumps(str(v), ensure_ascii=False)}' for k, v in query.items()) + ' });')
+        nd.append(f'const r = await fetch(`{BASE + path}?${{params}}`, {{')
+    else:
+        nd.append(f'const r = await fetch("{BASE + path}", {{')
+    if method != 'GET': nd.append(f'  method: "{method}",')
+    hdr = '  headers: { Authorization: `Bearer ${process.env.HF_KEY}`' + (', "Content-Type": "application/json"' if body is not None else '') + ' },'
+    nd.append(hdr)
+    if body is not None: nd.append(f'  body: JSON.stringify({json.dumps(body, ensure_ascii=False)}),')
+    nd += ['});', 'console.log(await r.json());']
+    return {'curl': esc('\n'.join(c)), 'python': esc('\n'.join(py)), 'node': esc('\n'.join(nd))}
+
+
+LANGS = [('curl', 'cURL'), ('python', 'Python'), ('node', 'Node.js')]
+
+
+def codebox(title, s):
+    tabs = ''.join(f'<button type="button" role="tab" data-lang="{k}" aria-selected="{"true" if i == 0 else "false"}">{v}</button>' for i, (k, v) in enumerate(LANGS))
+    pres = ''.join(f'<pre data-lang="{k}"{"" if i == 0 else " hidden"}><code>{s[k]}</code></pre>' for i, (k, _) in enumerate(LANGS))
+    return (f'<div class="cbox" data-cbox><div class="cbh"><span class="ct">{esc(title)}</span><div class="ctabs" role="tablist">{tabs}</div>'
+            f'<button type="button" class="copy" data-copy>Copy</button></div>{pres}</div>')
+
+
+def jsonbox(title, obj):
+    return (f'<div class="cbox resp" data-cbox><div class="cbh"><span class="ct">{esc(title)}</span>'
+            f'<button type="button" class="copy" data-copy>Copy</button></div><pre><code>{color_json(json.dumps(obj, indent=2, ensure_ascii=False))}</code></pre></div>')
+
+
+def params(rows):
+    body = ''.join(f'<div class="prm"><div class="pn"><code>{esc(n)}</code><span class="pt">{esc(t)}</span>{"<span class=req>required</span>" if r else ""}</div><p>{d}</p></div>'
+                   for n, t, r, d in rows)
+    return f'<div class="prms">{body}</div>'
+
+
+def endpoint(method, path):
+    return f'<div class="ep"><span class="m m-{method.lower()}">{method}</span><code>{esc(path)}</code></div>'
+
+
+def sample_place(feed):
+    ps = recent(feed, 1)
+    p = dict(ps[0]) if ps else dict(EXAMPLES[0])
+    keep = ['place_id', 'url', 'status', 'closed', 'kind', 'area', 'soc', 'bhk', 'rent', 'deposit', 'furn', 'for', 'avail', 'title', 'summary',
+            'photo', 'posted', 'first_posted', 'days_on_market', 'reposts', 'last_repost', 'rent_first', 'rent_change', 'has_phone', 'contact_kinds']
+    d = {k: p.get(k) for k in keep}
+    if d.get('url') and not str(d['url']).startswith('http'): d['url'] = 'https://hiflatmate.com' + d['url']
+    if d.get('photo') and not str(d['photo']).startswith('http'): d['photo'] = 'https://hiflatmate.com' + d['photo']
+    return d
+
+
+# ---------- /brokers/api/ : landing for API buyers ----------
+def api_landing(feed):
+    nums = month_numbers(feed)
+    p = sample_place(feed)
+    much = 'Thousands of new flats and rooms every month, as JSON.' if nums.get('monthly', 0) >= 2000 else 'New flats and rooms every day, as JSON.'
+    req = esc(f'GET /v1/places?area={(p.get("area") or "HSR Layout").replace(" ", "+")}&has_phone=1')
+    js_lines = [('place_id', p.get('place_id')), ('area', p.get('area')), ('kind', p.get('kind')), ('rent', p.get('rent')),
+                ('posted', p.get('posted')), ('has_phone', True)]
+    resp = '{\n' + ',\n'.join(f'  <span class="k">"{k}"</span>: ' + (f'<span class="s">"{esc(v)}"</span>' if isinstance(v, str) else f'<span class="n">{json.dumps(v)}</span>')
+                              for k, v in js_lines) + '\n}'
+    body = f'''<main class="apil">
+<section class="hero api-hero" data-sec="api_hero"><div class="wrap grid">
+<div class="copy">
+<span class="eyebrow">HiFlatmate API</span>
+<h1>Bangalore rental listings in your own software.</h1>
+<p class="lede">{esc(much)} Search for free. Pay only for the contacts you unlock.</p>
+<div class="cta"><div class="btn-row"><a class="btn pri lg" href="/brokers/app/?buy=credits" data-cta="api_hero_key">Get an API key</a><a class="btn lg" href="/brokers/api/docs/" data-cta="api_hero_docs">Read the docs</a></div></div>
+</div>
+<div class="flow" data-flow role="img" aria-label="A request for places goes to the HiFlatmate API, a JSON place comes back, and a row fills in a CRM table.">
+<div class="fbox req"><div class="fh">Your request</div><pre><code data-type>{req}</code></pre></div>
+<div class="arrow" aria-hidden="true"></div>
+<div class="fbox res"><div class="fh">200 OK · JSON</div><pre><code>{resp}</code></pre></div>
+<div class="arrow" aria-hidden="true"></div>
+<div class="fbox crm"><div class="fh">Your CRM</div><div class="crow h"><span>Area</span><span>Type</span><span>Rent</span></div>
+<div class="crow"><span>Bellandur</span><span>Room</span><span>₹16,000</span></div>
+<div class="crow new"><span>{esc(p.get("area"))}</span><span>{esc("Whole flat" if str(p.get("kind") or "").startswith("Whole") else "Room")}</span><span>{inr(p.get("rent") or 0)}</span></div></div>
+</div>
+</div></section>
+<section class="sec" data-sec="api_price"><div class="wrap">
+<h2>Pay per contact. Nothing else.</h2>
+<div class="pcard api">
+<div class="amt">₹200 <small>+ GST per contact</small></div>
+<p class="muted">₹100 + GST when the place has no phone number. Each place is charged once.</p>
+<ul><li>Search and place details are free</li><li>Prepaid credits from ₹5,000 + GST</li><li>Credits stay valid for 365 days</li><li>Closed places are never charged</li><li>GST invoice for every top-up</li></ul>
+<a class="btn pri lg wide" href="/brokers/app/?buy=credits" data-cta="api_price_key">Get an API key</a>
+</div>
+</div></section>
+<section class="sec" data-sec="api_dev"><div class="wrap">
+<h2>Made for developers</h2>
+<div class="cards3">
+<div class="gcard"><h3>REST and JSON</h3><p>Bearer key, one base URL, clear error codes.</p></div>
+<div class="gcard"><h3>Only what changed</h3><p>Send <code>updated_since</code> and get new and closed places since your last call.</p></div>
+<div class="gcard"><h3>Safe to retry</h3><p>A second unlock of the same place returns the same data and costs nothing.</p></div>
+</div>
+<p class="apilink"><a href="/brokers/api/docs/" data-cta="api_docs_link">Read the API docs</a> · Need the annual plan for your team instead? <a href="/brokers/">See the plan</a></p>
+</div></section>
+</main>'''
+    return page('HiFlatmate API: Bangalore rental listings as JSON', 'Bangalore flat and room listings as JSON. Search for free, pay ₹200 + GST per contact you unlock, charged once per place.', 'api', body)
+
+
+# ---------- /brokers/api/docs/ : reference ----------
+def docs_page(feed):
+    p = sample_place(feed)
+    pid = p.get('place_id') or 'rpwzjq'
+    area = p.get('area') or 'HSR Layout'
+    lead = {**p, 'opened': True,
+            'contacts': {'people': [{'name': 'R. K.', 'phone': '+91 98xxx xxxxx', 'role': 'owner'}], 'phones': ['+91 98xxx xxxxx'],
+                         'whatsapp': ['+91 98xxx xxxxx'], 'emails': [], 'links': [], 'forms': []},
+            'text': '(the full text of the listing)', 'society': p.get('soc'), 'location': {'maps': 'https://maps.google.com/?q=…'},
+            'post_url': 'https://…', 'opened_at': 1764566400, 'units': 0, 'paise': 20000}
+    acct = {'company': 'Sharma Realty', 'gstin': '29ABCDE1234F1Z5', 'billing_state': 'Karnataka', 'invoice_email': 'accounts@example.com',
+            'plan': None, 'starts_at': None, 'ends_at': None, 'period_ends_at': None, 'price_paise': None, 'renew_price_paise': None,
+            'units_total': 0, 'units_used': 0, 'units_left': 0, 'leads_left': 0, 'credit_paise': 480000,
+            'credits': [{'paise_left': 480000, 'expires_at': 1796102400}], 'active': True}
+    secs = []
+
+    def sec(sid, title, text, code=''):
+        secs.append((sid, title, f'<section class="ds" id="{sid}"><div class="dt"><h2>{esc(title)}</h2>{text}</div><div class="dc">{code}</div></section>'))
+
+    sec('intro', 'Introduction', f'''<p>The HiFlatmate API gives you new flat and room listings in Bangalore as JSON: the public facts of every place, and the
+contact of a place when you unlock it. It is the same data as the broker dashboard.</p>
+<p>Base URL: <code>{BASE}</code>. Every request and answer is JSON. Times of posts are in India time (IST), other times are Unix seconds.
+Money is in paise (₹200 = <code>20000</code>).</p>
+<p><b>Price.</b> Search and place details are free. An unlock costs ₹200 + GST for a place with a phone number and ₹100 + GST
+for a place without one. Each place is charged once per account.</p>''',
+        codebox('Your first call', samples('GET', '/account')))
+    sec('quickstart', 'Quickstart', '''<ol class="steps"><li><b>Add credits.</b> Log in to the <a href="/brokers/app/">dashboard</a>, add your billing details and add credits (from ₹5,000 + GST). An annual plan also works.</li>
+<li><b>Create a key.</b> In <b>Account → API keys</b>, create a key. It shows once. Keep it in a secret store, for example the environment variable <code>HF_KEY</code>.</li>
+<li><b>Search, then unlock.</b> List places with your filters. Unlock only the places you want to call.</li></ol>''',
+        codebox('Search places', samples('GET', '/places', {'area': area, 'has_phone': 1})))
+    sec('auth', 'Authentication', '''<p>Send your key in the <code>Authorization</code> header of every request. Keys start with <code>hfk_</code>.
+A missing, wrong or revoked key gets <code>401</code>. You can revoke a key and create a new one in the dashboard at any time.</p>
+<p>Keep keys on your server. Do not put a key in a web page or a mobile app.</p>''',
+        '<div class="cbox"><div class="cbh"><span class="ct">Header</span></div><pre><code>Authorization: Bearer hfk_…</code></pre></div>')
+    sec('errors', 'Errors', '''<p>An error has an HTTP status, a text <code>detail</code> for people and a <code>need</code> code for your program.</p>
+<table class="dtbl"><thead><tr><th>Status</th><th><code>need</code></th><th>Meaning</th></tr></thead><tbody>
+<tr><td>400</td><td><code>error</code></td><td>A filter has a bad value, for example <code>bhk=two</code>.</td></tr>
+<tr><td>401</td><td><code>login</code></td><td>The key is missing, wrong or revoked.</td></tr>
+<tr><td>402</td><td><code>leads</code></td><td>No active plan or credit, or not enough credit for this unlock.</td></tr>
+<tr><td>404</td><td><code>not_found</code></td><td>No place with this id.</td></tr>
+<tr><td>409</td><td><code>closed</code></td><td>The place is closed or under review. Nothing is charged.</td></tr>
+<tr><td>429</td><td><code>rate_limit</code></td><td>Too many requests. Wait for the seconds in <code>Retry-After</code>.</td></tr>
+</tbody></table>''',
+        jsonbox('402 Payment Required', {'detail': 'No leads or credit left. Add credit to open more places.', 'need': 'leads'}))
+    sec('limits', 'Rate limits', '''<p>60 requests a minute per key. Above that, the API answers <code>429</code> with a <code>Retry-After</code> header
+(seconds). One bulk unlock of 50 places counts as one request.</p>''',
+        '<div class="cbox"><div class="cbh"><span class="ct">429 Too Many Requests</span></div><pre><code>Retry-After: 30\n\n{\n  <span class="k">"detail"</span>: <span class="s">"Rate limit: 60 requests a minute."</span>,\n  <span class="k">"need"</span>: <span class="s">"rate_limit"</span>\n}</code></pre></div>')
+    sec('pagination', 'Pagination', '''<p>Lists answer up to 100 items and a <code>next_cursor</code>. Send it as <code>cursor</code> to get the next page.
+<code>next_cursor</code> is <code>null</code> on the last page.</p>
+<p>To sync, keep the time of your last call and send it as <code>updated_since</code>. You get places that were posted, reposted or closed since then.</p>''',
+        codebox('Next page', samples('GET', '/places', {'updated_since': '2026-12-01T09:00', 'cursor': 100})))
+    sec('billing', 'Credits and charges', '''<ul><li>An unlock uses the leads of an annual plan first (a place without a phone number uses half a lead), then credits, the oldest first.</li>
+<li>Each place is charged once per account. Unlocking it again, or a repost of the same place, returns the same data with <code>charged_paise: 0</code> and <code>new: false</code>. So a retry is always safe.</li>
+<li>Closed places and places under review cannot be unlocked and are never charged.</li>
+<li>Credits stay valid for 365 days from each top-up. Every top-up gets a GST invoice in the dashboard.</li></ul>''')
+    common = [('area', 'string, repeatable', False, f'Area name, for example <code>{esc(area)}</code>. Repeat it for more areas (up to 30).'),
+              ('kind', 'string', False, '<code>Room in shared flat</code>, <code>Whole flat for rent</code> or <code>PG / co-living</code>.'),
+              ('bhk', 'integer', False, 'Flat size, for example <code>2</code>.'),
+              ('rent_min, rent_max', 'integer', False, 'Monthly rent in rupees.'),
+              ('furn', 'string', False, '<code>Fully furnished</code>, <code>Semi furnished</code> or <code>Unfurnished</code>.'),
+              ('has_phone', '0 or 1', False, '<code>1</code>: only places with a phone number.'),
+              ('reposted', '0 or 1', False, '<code>1</code>: only places that were posted more than once.'),
+              ('min_days, max_days', 'integer', False, 'Days on the market.'),
+              ('q', 'string', False, 'Words to find in the title, summary, society and area.'),
+              ('status', 'string', False, '<code>live</code> (default), <code>closed</code> or <code>all</code>.'),
+              ('updated_since', 'string', False, 'IST time, for example <code>2026-12-01T09:00</code>. Places posted, reposted or closed since then.'),
+              ('cursor', 'integer', False, 'From <code>next_cursor</code> of the last page.')]
+    sec('places-list', 'List places', endpoint('GET', '/v1/places') + '''<p>Search places, newest first. Free. Needs an active plan or credit.</p>''' + params(common)
+        + '<p>Answer: <code>places</code> (Place objects), <code>next_cursor</code>, <code>total</code>.</p>',
+        codebox('Request', samples('GET', '/places', {'area': area, 'kind': 'Whole flat for rent', 'rent_max': 40000, 'has_phone': 1}))
+        + jsonbox('Response', {'places': [p], 'next_cursor': 100, 'total': 214}))
+    sec('places-get', 'Retrieve a place', endpoint('GET', '/v1/places/{place_id}') + '<p>One place with its public facts. Free.</p>'
+        + params([('place_id', 'string', True, 'The permanent id of the place.')]),
+        codebox('Request', samples('GET', f'/places/{pid}')) + jsonbox('Response', {'place': p}))
+    sec('unlock', 'Unlock a place', endpoint('POST', '/v1/places/{place_id}/unlock') + '''<p>The contact, the full text, the map link and the post link of one
+place. Charged once: ₹200 + GST with a phone number, ₹100 + GST without. Errors: <code>402</code>, <code>404</code>, <code>409</code>.</p>'''
+        + params([('place_id', 'string', True, 'The place to unlock.')])
+        + '<p>Answer: <code>lead</code> (the Place object with <code>contacts</code>, <code>text</code>, <code>location</code>, <code>post_url</code>), <code>charged_paise</code>, <code>new</code>, <code>balance</code>.</p>',
+        codebox('Request', samples('POST', f'/places/{pid}/unlock'))
+        + jsonbox('Response (contact masked here)', {'lead': lead, 'charged_paise': 20000, 'charged_units': 0, 'new': True,
+                                                     'balance': {'credit_paise': 480000, 'leads_left': 0}}))
+    sec('unlock-bulk', 'Unlock many places', endpoint('POST', '/v1/unlock') + '<p>Up to 50 places in one call, with an optional spending limit.</p>'
+        + params([('place_ids', 'array of strings', True, 'Up to 50 place ids.'),
+                  ('max_spend', 'integer', False, 'The most credit this call may spend, in paise. Places above the limit get the error <code>max_spend</code>.')])
+        + '<p>Each result has the <code>lead</code>, or an <code>error</code>: <code>not_found</code>, <code>closed</code>, <code>held</code>, <code>max_spend</code> or <code>insufficient_balance</code>.</p>',
+        codebox('Request', samples('POST', '/unlock', body={'place_ids': [pid, 'q7m2xd'], 'max_spend': 50000}))
+        + jsonbox('Response', {'results': [{'place_id': pid, 'lead': {'place_id': pid, '…': '…'}, 'charged_paise': 20000, 'new': True},
+                                           {'place_id': 'q7m2xd', 'error': 'closed'}],
+                               'charged_paise': 20000, 'balance': {'credit_paise': 460000, 'leads_left': 0}}))
+    sec('unlocked', 'List unlocked places', endpoint('GET', '/v1/unlocked') + '<p>The places this account already unlocked, oldest first, with their contacts. Free.</p>'
+        + params([('since', 'integer', False, 'Unix seconds. Only unlocks at or after this time.'), ('cursor', 'integer', False, 'From <code>next_cursor</code>.')]),
+        codebox('Request', samples('GET', '/unlocked', {'since': 1764547200})) + jsonbox('Response', {'leads': [{'place_id': pid, '…': '…'}], 'next_cursor': None}))
+    sec('rent', 'Rent statistics', endpoint('GET', '/v1/stats/rent') + '<p>Rent by area, type and size, from the places of the last 30 or 90 days. Groups with fewer than 5 places are left out. Free.</p>'
+        + params([('area', 'string', False, 'Area name.'), ('kind', 'string', False, 'Place type.'), ('bhk', 'integer', False, 'Flat size.'), ('days', '30 or 90', False, 'Period.')]),
+        codebox('Request', samples('GET', '/stats/rent', {'area': area, 'days': 30}))
+        + jsonbox('Response', {'rows': [{'area': area, 'kind': 'Room in shared flat', 'bhk': None, 'days': 30, 'n': 43, 'p25': 12000, 'median': 15000, 'p75': 17700}], 'built': '2026-12-01T11:30'}))
+    sec('account', 'Account', endpoint('GET', '/v1/account') + '<p>Your credit with expiry dates, the leads left on an annual plan, the key and the prices.</p>',
+        codebox('Request', samples('GET', '/account'))
+        + jsonbox('Response', {'account': acct, 'key': {'id': 12, 'prefix': 'hfk_8f2a', 'created_at': 1764560000},
+                               'prices': {'lead_with_phone_paise': 20000, 'lead_without_phone_paise': 10000, 'gst_rate': 18}}))
+    sec('ledger', 'Ledger', endpoint('GET', '/v1/ledger') + '''<p>Every change to your balance, oldest first, up to 1,000 entries per call. <code>reason</code> is
+<code>topup</code>, <code>annual</code> or <code>lead</code>.</p>''' + params([('since', 'integer', False, 'Unix seconds.')]),
+        codebox('Request', samples('GET', '/ledger', {'since': 1764547200}))
+        + jsonbox('Response', {'entries': [{'delta_paise': 500000, 'delta_units': None, 'reason': 'topup', 'order_id': 'order_…', 'lead_id': None, 'at': 1764550000},
+                                           {'delta_paise': -20000, 'delta_units': None, 'reason': 'lead', 'order_id': None, 'lead_id': 311, 'at': 1764566400}]}))
+    fields = [('place_id', 'string', 'Permanent id. A repost of the same place keeps it.'), ('url', 'string', 'Public page of the place.'),
+              ('status', 'string', '<code>live</code>, <code>closed</code> or <code>held</code> (under review).'),
+              ('closed', 'object or null', '<code>{"reason": "filled|deleted|taken|expired", "at": "YYYY-MM-DD"}</code>.'),
+              ('kind', 'string', 'Place type.'), ('area', 'string', 'Area name.'), ('soc', 'string or null', 'Society name, when public.'),
+              ('bhk', 'integer or null', 'Flat size.'), ('rent, deposit', 'integer or null', 'Rupees.'), ('furn', 'string or null', 'Furnishing.'),
+              ('for', 'string or null', '<code>For men</code>, <code>For women</code> or <code>Open to all</code>.'), ('avail', 'string or null', 'Move-in date.'),
+              ('title, summary', 'string', 'Short public text.'), ('photo', 'string or null', 'First public photo.'),
+              ('posted, first_posted', 'string', 'IST time of the newest post and of the first post.'),
+              ('days_on_market', 'integer', 'Days since the first post (for a closed place: until it closed).'),
+              ('reposts, last_repost', 'integer, string', 'Number of posts and the date of the last one.'),
+              ('rent_first, rent_change', 'integer or null', 'Rent in the first post and the change since then.'),
+              ('has_phone', 'boolean', 'The listing has a phone number. Sets the unlock price.'),
+              ('contact_kinds', 'array', 'Which contact ways exist (no values), for example <code>["phone", "whatsapp"]</code>.'),
+              ('contacts, text, location, post_url', 'unlock only', 'Phone, WhatsApp, email and links; the full text; the map link; the link to the listing.')]
+    ftbl = ''.join(f'<tr><td><code>{esc(n)}</code></td><td>{esc(t)}</td><td>{d}</td></tr>' for n, t, d in fields)
+    sec('place-object', 'The Place object', f'<table class="dtbl"><thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead><tbody>{ftbl}</tbody></table>',
+        jsonbox('Place', p))
+    sec('changelog', 'Changelog', '''<p><b>v1 · 1 December 2026.</b> First version: places, unlock, bulk unlock, unlocked, rent statistics, account, ledger.</p>
+<p>Changes inside v1 only add fields. A change that breaks a client gets a new version.</p>
+<p>Questions: <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a>. Use of the data follows the <a href="/brokers/terms/">broker terms</a>.</p>''')
+    groups = [('Start', ['intro', 'quickstart', 'auth', 'errors', 'limits', 'pagination', 'billing']),
+              ('Endpoints', ['places-list', 'places-get', 'unlock', 'unlock-bulk', 'unlocked', 'rent', 'account', 'ledger']),
+              ('Reference', ['place-object', 'changelog'])]
+    title = {sid: t for sid, t, _ in secs}
+    nav = ''.join(f'<p class="ng">{g}</p>' + ''.join(f'<a href="#{s}">{esc(title[s])}</a>' for s in ids) for g, ids in groups)
+    body = f'''<main class="docs"><div class="dwrap">
+<nav class="dnav" aria-label="API docs" data-dnav><details open><summary>On this page</summary>{nav}</details></nav>
+<div class="dmain">
+<div class="dhead"><span class="eyebrow">API reference · v1</span><h1>HiFlatmate API</h1>
+<p class="lede">Bangalore flat and room listings as JSON. Search for free, pay only for the contacts you unlock.</p></div>
+{''.join(h for _, _, h in secs)}
+</div></div></main>'''
+    return page('API docs · HiFlatmate for brokers', 'HiFlatmate API reference: authentication, errors, rate limits, pagination, places, unlock, rent statistics, account and ledger.', 'docs', body)
 
 
 def terms_page():
@@ -495,7 +525,8 @@ def write(rel, text):
 
 def main():
     feed = load_feed()
-    pages = {'index.html': landing(feed), 'app/index.html': app_page(), 'api/index.html': api_page(), 'terms/index.html': terms_page()}
+    pages = {'index.html': landing(feed), 'app/index.html': app_page(), 'api/index.html': api_landing(feed),
+             'api/docs/index.html': docs_page(feed), 'terms/index.html': terms_page()}
     for rel, text in pages.items():
         assert 'facebook' not in text.lower(), f'source word in /brokers/{rel}'
         assert 'noindex' in text, rel

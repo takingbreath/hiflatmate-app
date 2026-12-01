@@ -48,6 +48,62 @@
   }
 
   // ---------- landing ----------
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function sectionViews() {
+    var seen = {};
+    if (!('IntersectionObserver' in window)) return;
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var s = e.target.getAttribute('data-sec'); if (seen[s]) return; seen[s] = 1;
+        track('broker_section_view', { section: s, page: page });
+        if (s === 'pricing') track('broker_pricing_view');
+      });
+    }, { threshold: 0.35 });
+    $$('[data-sec]').forEach(function (el) { io.observe(el); });
+  }
+  function whenVisible(el, start, stop) { // run an animation only while it is on screen and the tab is visible
+    var on = false, vis = !('IntersectionObserver' in window);
+    function upd() { var want = vis && !document.hidden; if (want && !on) { on = true; start(); } else if (!want && on) { on = false; stop(); } }
+    if (!vis) new IntersectionObserver(function (es) { vis = es[0].isIntersecting; upd(); }, { threshold: 0.2 }).observe(el);
+    document.addEventListener('visibilitychange', upd); upd();
+  }
+  // hero phone: new listings drop in at the top; every third one is opened and shows a masked number
+  function phoneFeed() {
+    var ul = $('[data-feed]'), poolEl = $('[data-feed-pool]');
+    if (!ul || !poolEl || reduce) return;
+    var pool = []; try { pool = JSON.parse(poolEl.textContent) || []; } catch (e) {}
+    if (!pool.length) return;
+    var i = 0, n = 0, timer = null, ages = [0, 3, 9, 16, 24];
+    function ago(m) { return m <= 0 ? 'Just now' : m + ' min ago'; }
+    function row(it) {
+      var li = document.createElement('li'); li.className = 'frow in fresh';
+      li.innerHTML = '<div class="l1"><b>' + esc(it.t) + '</b><span class="ago">Just now</span></div><div class="l2">' + esc(it.a) + ' · ' + esc(it.r) + '</div>';
+      return li;
+    }
+    function drop(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
+    function open(li) {
+      li.classList.add('tap');
+      var d = document.createElement('div'); d.className = 'open';
+      d.innerHTML = '<span class="num">+91 98xxx xxxxx</span><span class="b call">Call</span><span class="b wa">WhatsApp</span>';
+      li.appendChild(d);
+      setTimeout(function () { li.classList.add('opened'); }, 350);
+      setTimeout(function () { li.classList.remove('opened', 'tap'); setTimeout(function () { drop(d); }, 400); }, 2600);
+    }
+    function step() {
+      var rows = $$('.frow', ul);
+      ages = [0].concat(ages.map(function (m) { return m + 2 + Math.floor(Math.random() * 3); })).slice(0, 5);
+      var li = row(pool[i++ % pool.length]);
+      ul.insertBefore(li, ul.firstChild);
+      $$('.frow', ul).forEach(function (r, k) { var a = $('.ago', r); if (a) a.textContent = ago(ages[k] != null ? ages[k] : 30); });
+      requestAnimationFrame(function () { requestAnimationFrame(function () { li.classList.remove('in'); }); });
+      if (rows.length >= 5) { var last = rows[rows.length - 1]; last.classList.add('out'); setTimeout(function () { drop(last); }, 450); }
+      n++;
+      if (n % 3 === 0) setTimeout(function () { open(li); }, 900);
+      timer = setTimeout(step, n % 3 === 0 ? 4400 : 2300);
+    }
+    whenVisible(ul, function () { timer = setTimeout(step, 1200); }, function () { clearTimeout(timer); });
+  }
   function landing() {
     var u = new URL(location.href);
     track('broker_landing_view', { src: u.searchParams.get('src') || u.searchParams.get('utm_source') || '', referrer_host: document.referrer ? (function () { try { return new URL(document.referrer).hostname; } catch (e) { return ''; } })() : '' });
@@ -55,57 +111,93 @@
     loadPrice().then(function (p) {
       if (!p) return;
       calcCost = p.total_paise || calcCost;
-      var txt = money(p.price_paise) + ' + GST a year';
-      $$('[data-price-text],[data-price-text-2]').forEach(function (el) { el.textContent = txt; });
-      $$('[data-ladder-text],[data-ladder-text-2]').forEach(function (el) { el.textContent = ladderText(p); });
+      $$('[data-price-text]').forEach(function (el) { el.textContent = money(p.price_paise) + ' + GST a year'; });
       $$('[data-price-amt]').forEach(function (el) { el.textContent = money(p.price_paise); });
       $$('[data-price-sticky]').forEach(function (el) { el.textContent = money(p.price_paise) + ' + GST'; });
-      var bar = $('[data-ladder]');
-      if (bar && p.sold_at_price != null) {
-        var per = p.slots_per_step || 3;
-        $$('.track i', bar).forEach(function (i, k) { i.className = k < p.sold_at_price ? 'sold' : ''; });
-        $('[data-ladder-lbl]', bar).textContent = 'Sold at this price: ' + p.sold_at_price + ' of ' + per + (p.next_price_paise ? '. Then ' + money(p.next_price_paise) + ' + GST.' : '.');
-        bar.hidden = false;
+      if (p.left_at_price != null) {
+        $$('[data-left-text]').forEach(function (el) { el.textContent = ' · ' + p.left_at_price + ' left at this price'; });
+        $$('[data-ladder-line]').forEach(function (el) {
+          el.textContent = 'The price goes up by ₹5,000 after every ' + (p.slots_per_step || 3) + ' sales. ' + p.left_at_price + ' left at ' + money(p.price_paise) + '.';
+        });
       }
       calc();
     });
-    // sections seen (once each)
-    var seen = {};
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (es) {
-        es.forEach(function (e) {
-          if (!e.isIntersecting) return;
-          var s = e.target.getAttribute('data-sec'); if (seen[s]) return; seen[s] = 1;
-          track('broker_section_view', { section: s });
-          if (s === 'pricing') track('broker_pricing_view');
-        });
-      }, { threshold: 0.35 });
-      $$('[data-sec]').forEach(function (el) { io.observe(el); });
+    sectionViews();
+    phoneFeed();
+    // the phone bar at the bottom shows only after the hero button has left the screen
+    var bar = $('[data-sticky]'), heroCta = $('.hero .cta');
+    if (bar && heroCta && 'IntersectionObserver' in window) {
+      new IntersectionObserver(function (es) { bar.classList.toggle('away', es[0].isIntersecting); }).observe(heroCta);
     }
-    // payback calculator
-    var box = $('[data-calc]'); if (!box) return;
-    var fee = 1, used = false;
+    // payback line: one deal at one month's rent
+    var box = $('[data-calc]'), used = false;
     function calc() {
       if (!box) return;
-      var rent = +$('[data-in=rent]', box).value, deals = +$('[data-in=deals]', box).value;
-      var perDeal = rent * fee, year = perDeal * deals * 12, cost = calcCost / 100;
+      var rent = +$('[data-in=rent]', box).value, cost = calcCost / 100;
+      var n = Math.max(1, Math.ceil(cost / rent));
       $('[data-out=rent]', box).textContent = inr(rent);
-      $('[data-out=deals]', box).textContent = deals;
-      $('[data-out=year]', box).textContent = inr(year);
-      $('[data-out=cost]', box).textContent = money(calcCost);
-      var n = Math.max(1, Math.ceil(cost / perDeal));
-      $('[data-out=payback]', box).textContent = n + (n === 1 ? ' deal' : ' deals');
+      $('[data-out=earn]', box).textContent = inr(rent);
+      $('[data-out=cost]', box).textContent = inr(Math.round(cost));
+      $('[data-out=deals]', box).textContent = n + (n === 1 ? ' deal' : ' deals');
     }
-    function usedOnce() { if (!used) { used = true; track('broker_calculator_used'); } }
-    $$('input', box).forEach(function (i) { i.addEventListener('input', function () { calc(); usedOnce(); }); });
-    $$('[data-fee]', box).forEach(function (b) {
-      b.addEventListener('click', function () {
-        fee = +b.getAttribute('data-fee');
-        $$('[data-fee]', box).forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-        calc(); usedOnce();
+    if (box) {
+      $('[data-in=rent]', box).addEventListener('input', function () { calc(); if (!used) { used = true; track('broker_calculator_used'); } });
+      calc();
+    }
+  }
+
+  // ---------- API landing: request -> JSON -> CRM row ----------
+  function apiLanding() {
+    track('broker_api_landing_view');
+    sectionViews();
+    var f = $('[data-flow]'); if (!f || reduce) return;
+    var timers = [];
+    function clear() { timers.forEach(clearTimeout); timers = []; }
+    function cycle() {
+      f.classList.remove('s1', 's2', 's3'); f.classList.add('s0');
+      timers.push(setTimeout(function () { f.classList.add('s1'); }, 400));
+      timers.push(setTimeout(function () { f.classList.add('s2'); }, 1600));
+      timers.push(setTimeout(function () { f.classList.add('s3'); }, 2700));
+      timers.push(setTimeout(cycle, 7000));
+    }
+    whenVisible(f, cycle, function () { clear(); f.classList.remove('s0', 's1', 's2', 's3'); });
+  }
+
+  // ---------- docs: language tabs (one choice for every code box), copy, current section ----------
+  function docs() {
+    track('broker_api_docs_view');
+    var lang = 'curl'; try { lang = localStorage.getItem('hf_api_lang') || 'curl'; } catch (e) {}
+    function setLang(l) {
+      lang = l; try { localStorage.setItem('hf_api_lang', l); } catch (e) {}
+      $$('[data-cbox]').forEach(function (b) {
+        $$('button[data-lang]', b).forEach(function (t) { t.setAttribute('aria-selected', t.getAttribute('data-lang') === l ? 'true' : 'false'); });
+        $$('pre[data-lang]', b).forEach(function (pre) { pre.hidden = pre.getAttribute('data-lang') !== l; });
       });
+    }
+    setLang(lang);
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('button[data-lang]');
+      if (t) { setLang(t.getAttribute('data-lang')); track('broker_api_docs_lang', { lang: lang }); return; }
+      var c = e.target.closest && e.target.closest('[data-copy]');
+      if (!c) return;
+      var box = c.closest('[data-cbox]'), pre = $$('pre', box).filter(function (p) { return !p.hidden; })[0];
+      if (!pre || !navigator.clipboard) return;
+      navigator.clipboard.writeText(pre.innerText).then(function () { c.textContent = 'Copied'; setTimeout(function () { c.textContent = 'Copy'; }, 1500); }, function () {});
+      track('broker_api_docs_copy', { section: (c.closest('section') || {}).id || '' });
     });
-    calc();
+    var nav = $('[data-dnav]'); if (!nav) return;
+    if (window.matchMedia('(max-width: 979px)').matches) { var d = $('details', nav); if (d) d.open = false; }
+    $$('a', nav).forEach(function (a) { a.addEventListener('click', function () { if (window.matchMedia('(max-width: 979px)').matches) { var d2 = $('details', nav); if (d2) d2.open = false; } }); });
+    if (!('IntersectionObserver' in window)) return;
+    var links = {}; $$('a', nav).forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        $$('a.on', nav).forEach(function (a) { a.classList.remove('on'); });
+        var a = links[e.target.id]; if (a) a.classList.add('on');
+      });
+    }, { rootMargin: '-15% 0px -75% 0px' });
+    $$('section.ds').forEach(function (s) { io.observe(s); });
   }
 
   // ---------- shared: buttons and login link ----------
@@ -122,7 +214,8 @@
     }).catch(function () {});
   }
   if (page === 'landing') landing();
-  if (page === 'api') track('broker_api_docs_view');
+  if (page === 'api') apiLanding();
+  if (page === 'docs') docs();
   if (page !== 'app') return;
 
   // =====================================================================
@@ -554,7 +647,7 @@
     }).join('') + '</tbody></table></div>' : '<p class="muted">No invoices yet.</p>') + '</div>';
     // keys
     var keys = (me.keys || []).filter(function (k) { return !k.revoked_at; });
-    h += '<div class="box" id="keys"><h3>API keys</h3><p class="muted small">Use a key with the <a href="/brokers/api/">API</a>. A key shows once when you create it.</p><div id="newkey"></div>' +
+    h += '<div class="box" id="keys"><h3>API keys</h3><p class="muted small">Use a key with the <a href="/brokers/api/docs/">API</a>. A key shows once when you create it.</p><div id="newkey"></div>' +
       (keys.length ? '<div class="dtable"><table><thead><tr><th>Key</th><th>Created</th><th>Last used</th><th></th></tr></thead><tbody>' + keys.map(function (k) {
         return '<tr><td><code>' + esc(k.prefix) + '…</code></td><td>' + esc(day(k.created_at)) + '</td><td>' + esc(day(k.last_used_at) || 'never') + '</td><td><button class="linkbtn" type="button" data-revoke="' + esc(k.id) + '">Revoke</button></td></tr>';
       }).join('') + '</tbody></table></div>' : '') +
