@@ -224,6 +224,7 @@
       }
       if (!x.r.ok) { root.innerHTML = '<div class="ba-card"><p>We could not load your dashboard.</p><button class="ba-btn" type="button" onclick="location.reload()">Try again</button></div>'; return; }
       S.me = x.j; S.account = x.j.account || null;
+      try { if (window.hfIdentify && x.j.user) window.hfIdentify(x.j.user); } catch (e) {}   // tie this browser to u_<id>, as the server events are
       $$('[data-login-link]').forEach(function (a) { a.textContent = 'Dashboard'; a.href = '/brokers/app/'; });
       return Promise.all([loadPrice(), api('/api/broker/options').then(function (o) { S.options = o.r.ok ? o.j : null; }).catch(function () {})]).then(route);
     }).catch(function () { root.innerHTML = '<div class="ba-card"><p>We could not reach the server. Check your connection and try again.</p></div>'; });
@@ -379,6 +380,7 @@
     tab(first || 'places');
   }
   function tab(name) {
+    if (S.tabSeen !== name) { S.tabSeen = name; track('broker_tab_view', { tab: name, paid: hasPlan(S.account) || hasCredit(S.account) }); }
     $$('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === name ? 'true' : 'false'); });
     $$('.ba-panel').forEach(function (p) { p.hidden = p.id !== 'p-' + name; });
     if (name === 'places' && !$('#plist')) placesPanel();
@@ -478,6 +480,8 @@
       ps.forEach(function (pl) { list.insertAdjacentHTML('beforeend', placeHTML(pl)); bindPlace(list.lastElementChild, pl); });
       btn.hidden = !S.cursor;
       $('#bcount').textContent = (S.total != null ? n(S.total) : S.places.length) + ' places';
+      var fk = Object.keys(S.filters).filter(function (k) { var v = S.filters[k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length); });
+      track('broker_places_search', { more: !!more, filters: fk.sort().join(','), areas: (S.filters.area || []).length, results: S.total != null ? S.total : S.places.length, paid: hasPlan(S.account) || hasCredit(S.account) });
     }).catch(function () { btn.disabled = false; list.innerHTML = '<p class="ba-empty">We could not reach the server.</p>'; });
   }
   function chipsHTML(p) {
@@ -632,7 +636,7 @@
     var nSel = Object.keys(S.selected).length;
     var dl = dialog('Download to Excel', '<form class="ba-form" id="fexp">' +
       '<label class="ba-check-field"><input type="radio" name="scope" value="filter" checked> All ' + esc(S.total != null ? n(S.total) : '') + ' places in this list</label>' +
-      '<label class="ba-check-field"><input type="radio" name="scope" value="selected"' + (nSel ? '' : ' disabled') + '> Only the ' + nSel + ' places you ticked</label>' +
+      (nSel ? '<label class="ba-check-field"><input type="radio" name="scope" value="selected"> Only the ' + nSel + ' place' + (nSel === 1 ? '' : 's') + ' you ticked</label>' : '') +
       '<label class="ba-check-field"><input type="checkbox" name="contacts"> Add phone numbers (opens new leads)</label>' +
       '<p class="ba-muted">Without numbers, the file is free. Places you opened before are always free.</p>' +
       '<div id="exprev" class="ba-sum" aria-live="polite"></div>' +

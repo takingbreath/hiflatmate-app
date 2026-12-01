@@ -77,10 +77,11 @@
   var base = Object.assign({ page_type: pageType(location.pathname), logged_in: false, identity_class: 'anonymous_unclassified' },landingContext);
   function measurement() {
     try { internalBrowser=internalBrowser||localStorage.getItem('hf_internal_browser')==='1'; } catch (e) {}
-    var host = location.hostname.toLowerCase();
+    var host = location.hostname.toLowerCase(), prod = /^(www\.)?hiflatmate\.com$/.test(host);
+    var internal = internalBrowser || !prod;   // a local or preview host is always a test (1 Dec 2026: local broker tests reached the default funnels)
     return {measurement_version:MEASUREMENT_VERSION, event_source:'browser', site_host:host,
-      environment:/^(www\.)?hiflatmate\.com$/.test(host)?'production':'nonproduction',
-      landing_experiment:base.landing_experiment,landing_variant:base.landing_variant,is_internal_traffic:internalBrowser, traffic_type:internalBrowser?'internal':'external', identity_class:base.identity_class};
+      environment:prod?'production':'nonproduction',
+      landing_experiment:base.landing_experiment,landing_variant:base.landing_variant,is_internal_traffic:internal, traffic_type:internal?'internal':'external', identity_class:base.identity_class};
   }
   // Also decorate SDK pageviews/autocapture without changing their $-prefixed internal fields.
   window.hfMeasurementEvent = function(event) {
