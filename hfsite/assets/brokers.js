@@ -272,7 +272,7 @@
       '<p class="amount">' + money(pp.price_paise) + ' <small>+ GST a year</small></p><p class="total">' + money(total) + ' including GST</p>' +
       '<ul>' + ['250 leads for 365 days', 'All of Bangalore, new places every day', 'GST invoice. No auto renewal.'].map(function (t) { return '<li>' + TICK + esc(t) + '</li>'; }).join('') + '</ul>' +
       (renew ? '<p class="tier-note">Your price stays ' + money(pp.price_paise) + ' + GST. The new year starts when the current one ends.</p>' : ladderBox()) +
-      '<button class="cta" type="button" id="bpayannual">Pay ' + money(total) + '</button>' +
+      '<button class="cta" type="button" id="bpayannual">Pay ' + money(pp.price_paise) + ' + GST</button>' +   // owner: the GST total shows in Razorpay
       '<p class="ba-fine">' + ico('lock') + 'Secure payment by Razorpay. We ask for your invoice details after you pay.</p></div>';
   }
   function bindAnnual(scope, renew) {
@@ -307,7 +307,7 @@
     function upd() {
       var gst = Math.round(chosen * 100 * 0.18), total = chosen * 100 + gst;
       $('#csum', scope).innerHTML = inr(chosen) + ' credit + GST ' + money(gst) + ' = <b>' + money(total) + '</b><span>About ' + n(Math.floor(chosen / LEAD)) + ' contacts with a phone</span>';
-      $('#bpaycredit', scope).textContent = 'Pay ' + money(total);
+      $('#bpaycredit', scope).textContent = 'Pay ' + inr(chosen) + ' + GST';
     }
     packs.forEach(function (b) { b.addEventListener('click', function () { chosen = +b.getAttribute('data-pack'); custom.value = ''; packs.forEach(function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); upd(); }); });
     custom.addEventListener('input', function () { var v = Math.round(+custom.value || 0); if (v) { chosen = v; packs.forEach(function (x) { x.setAttribute('aria-checked', 'false'); }); upd(); } });
