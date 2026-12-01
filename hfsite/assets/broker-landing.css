@@ -30,3 +30,19 @@ footer{padding-block:42px}.footer-title{flex-wrap:wrap;gap:20px;margin-bottom:23
 .payback{margin-top:14px;max-width:35ch;color:#3f3646}.payback b{color:var(--ink)}
 @media(max-width:900px){.reason-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:700px){.reasons{padding-block:43px}.reason-grid{grid-template-columns:1fr;gap:20px;margin-top:22px}.reason-grid>div{display:grid;grid-template-columns:44px 1fr;column-gap:14px}.reason-grid .feature-icon{grid-row:span 2;width:42px;height:42px;margin:0}.reason-grid p{margin-top:3px;max-width:44ch}}
+
+/* broker account menu (owner, 1 Dec 2026): same rules in broker-family.css and broker-landing.css */
+.ba-acct{position:relative}
+.ba-acct-btn{display:inline-flex;align-items:center;gap:8px;font:600 .95rem Figtree,system-ui,sans-serif;color:#241c32;background:#fff;border:1px solid #bbaac5;border-radius:999px;padding:4px 12px 4px 4px;cursor:pointer}
+.ba-acct-btn:hover{border-color:#633c78}
+.ba-acct-btn:focus-visible{outline:2px solid #633c78;outline-offset:2px}
+.ba-acct-btn .av{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#533266;color:#fff;font-weight:600;font-size:.9rem}
+.ba-acct-btn svg{width:12px;height:12px}
+.ba-acct-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:20;min-width:240px;background:#fff;border:1px solid #ded3e3;border-radius:14px;box-shadow:0 12px 32px #28173222;padding:6px;display:grid;font-family:Figtree,system-ui,sans-serif}
+.ba-acct-menu[hidden]{display:none}
+.ba-acct-menu .who{padding:10px 12px 12px;border-bottom:1px solid #ded8e0;margin-bottom:4px;display:grid;gap:2px;font-size:.95rem;line-height:1.35;color:#241c32}
+.ba-acct-menu .who span{color:#615969;font-size:.88rem}
+.nav nav .ba-acct-menu a,.ba-acct-menu button{display:block;text-align:left;padding:9px 12px;border-radius:9px;font:600 .95rem Figtree,system-ui,sans-serif;color:#241c32;text-decoration:none;background:none;border:0;cursor:pointer}
+.nav nav .ba-acct-menu a:hover,.ba-acct-menu button:hover{background:#efe7f4;text-decoration:none}
+.ba-acct-menu [data-logout]{border-top:1px solid #ded8e0;border-radius:0 0 9px 9px;margin-top:4px;color:#8a2f3c}
+@media(max-width:640px){.ba-acct-btn .nm{display:none}.ba-acct-btn{padding:3px 8px 3px 3px}.ba-acct-menu{position:fixed;left:12px;right:12px;top:68px;min-width:0}}

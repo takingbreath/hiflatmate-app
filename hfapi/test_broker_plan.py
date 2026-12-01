@@ -288,6 +288,23 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/broker/export/preview', json={'contacts': False}).status_code, 402)
         self.assertEqual(api.broker.digest(send=lambda *a: True), 0)   # no plan, no 9 AM email
 
+    def test_my_leads_and_payment_history(self):
+        """Owner, 1 Dec 2026: the account shows its payments, and the contacts it opened stay listed."""
+        self.buyer()
+        self.client.post('/api/broker/open', json={'place_id': 'p1'})
+        self.client.post('/api/broker/open', json={'place_id': 'p2'})
+        r = self.client.get('/api/broker/leads').json()
+        self.assertEqual((r['total'], r['next_cursor']), (2, None))
+        self.assertEqual({x['place_id'] for x in r['leads']}, {'p1', 'p2'})
+        self.assertTrue(all(x['opened'] and 'contacts' in x for x in r['leads']))
+        me = self.client.get('/api/broker/me').json()
+        self.assertEqual(me['leads_opened'], 2)
+        self.assertEqual([(p['kind'], p['total_paise']) for p in me['payments']], [('annual', 4999900 + 899982)])
+        self.assertTrue(me['payments'][0]['invoice'] and me['payments'][0]['invoice_url'].startswith('/api/broker/invoice/'))
+        other = TestClient(api.app, base_url='https://testserver'); self.user(2, other)
+        self.assertEqual(other.get('/api/broker/leads').json()['total'], 0)   # never another account's leads
+        self.assertEqual(TestClient(api.app, base_url='https://testserver').get('/api/broker/leads').status_code, 401)
+
     def test_api_key_unlock_and_revoke(self):
         self.buyer(kind='credit', credit_paise=500000)
         k = self.client.post('/api/broker/keys').json()

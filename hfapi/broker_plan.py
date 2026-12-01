@@ -846,8 +846,16 @@ def register(app, b: Broker, user, limit, ip, src_of):
             keys = c.execute('SELECT id,prefix,created_at,last_used_at,revoked_at FROM broker_keys WHERE account_id=? ORDER BY id DESC', (a['id'],)).fetchall() if a else []
             s = b.summary(c, a)
             if a and b.period(c, a['id']): trim_sessions(c, u['id'])
+            paid = c.execute("SELECT o.order_id,o.kind,o.taxable_paise,o.gst_paise,o.amount,o.paid_at,i.number FROM broker_orders o "
+                             "LEFT JOIN broker_invoices i ON i.order_id=o.order_id WHERE o.account_id=? AND o.status='paid' "
+                             "ORDER BY o.paid_at DESC", (a['id'],)).fetchall() if a else []
+            leads = c.execute('SELECT COUNT(*) FROM broker_leads WHERE account_id=?', (a['id'],)).fetchone()[0] if a else 0
         return J({'user': {'id': u['id'], 'phone': u.get('phone'), 'name': u.get('name'), 'email': u.get('email')},
-                  'account': s,
+                  'account': s, 'leads_opened': leads,
+                  'payments': [{'kind': r['kind'], 'taxable_paise': r['taxable_paise'], 'gst_paise': r['gst_paise'],
+                                'total_paise': r['amount'], 'paid_at': r['paid_at'], 'invoice': r['number'],
+                                'invoice_url': '/api/broker/invoice/' + r['number'].replace('/', '_') if r['number'] else None}
+                               for r in paid],
                   'invoices': [{'number': r['number'], 'at': r['at'], 'total_paise': json.loads(r['data'])['total_paise'],
                                 'url': '/api/broker/invoice/' + r['number'].replace('/', '_')} for r in inv],
                   'keys': [dict(r) for r in keys]})
@@ -965,6 +973,21 @@ def register(app, b: Broker, user, limit, ip, src_of):
         with closing(b.db()) as c: row = c.execute('SELECT * FROM broker_leads WHERE account_id=? AND place_id=?', (a['id'], pid)).fetchone()
         if not row: raise HTTPException(404, 'Not opened yet.')
         return J({'lead': b.lead_data(b.place(pid) or {'place_id': pid}, row)})
+
+    @app.get('/api/broker/leads')
+    def broker_leads(req: Request, cursor: int = 0):
+        """Contacts this account opened, newest first. A logged-in account always sees its own leads (they stay free to reopen)."""
+        u, a = active_account(req, need_active=False)
+        limit('broker-leads:' + str(u['id']), 120, 600)
+        cursor = max(0, cursor)
+        with closing(b.db()) as c:
+            total = c.execute('SELECT COUNT(*) FROM broker_leads WHERE account_id=?', (a['id'],)).fetchone()[0]
+            rows = c.execute('SELECT * FROM broker_leads WHERE account_id=? ORDER BY at DESC, id DESC LIMIT 50 OFFSET ?',
+                             (a['id'], cursor)).fetchall()
+            ids = [r[0] for r in c.execute('SELECT place_id FROM broker_leads WHERE account_id=? ORDER BY at DESC, id DESC LIMIT ?',
+                                           (a['id'], MAX_EXPORT)).fetchall()] if cursor == 0 else None
+        return J({'leads': [b.lead_data(b.place(r['place_id']) or {'place_id': r['place_id']}, r) for r in rows],
+                  'total': total, 'next_cursor': cursor + 50 if cursor + 50 < total else None, 'place_ids': ids})
 
     def export_places(body):
         f = b.filters(body.get('filters') or {})

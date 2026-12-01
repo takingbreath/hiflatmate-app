@@ -169,7 +169,7 @@
   });
   if (page !== 'app') {
     api('/api/me').then(function (x) {
-      if (x.r.ok && x.j && x.j.user) $$('[data-login-link]').forEach(function (a) { a.textContent = 'Dashboard'; a.href = '/brokers/app/'; });
+      if (x.r.ok && x.j && x.j.user) accountMenu(x.j.user, false);   // logged in: the account menu with Dashboard and Log out
     }).catch(function () {});
   }
   if (page === 'landing') landing();
@@ -225,7 +225,7 @@
       if (!x.r.ok) { root.innerHTML = '<div class="ba-card"><p>We could not load your dashboard.</p><button class="ba-btn" type="button" onclick="location.reload()">Try again</button></div>'; return; }
       S.me = x.j; S.account = x.j.account || null;
       try { if (window.hfIdentify && x.j.user) window.hfIdentify(x.j.user); } catch (e) {}   // tie this browser to u_<id>, as the server events are
-      $$('[data-login-link]').forEach(function (a) { a.textContent = 'Dashboard'; a.href = '/brokers/app/'; });
+      accountMenu(x.j.user, true);
       return Promise.all([loadPrice(), api('/api/broker/options').then(function (o) { S.options = o.r.ok ? o.j : null; }).catch(function () {})]).then(route);
     }).catch(function () { root.innerHTML = '<div class="ba-card"><p>We could not reach the server. Check your connection and try again.</p></div>'; });
   }
@@ -249,7 +249,13 @@
     var buy = new URL(location.href).searchParams.get('buy');
     if (buy === 'credits') return checkoutCredits();
     if (buy === 'annual' && !hasPlan(S.account)) return checkoutAnnual();
-    shell(buy === 'annual' ? 'plan' : null);
+    var want = S.openTab || new URL(location.href).searchParams.get('tab'); S.openTab = null;
+    if (['places', 'leads', 'searches', 'plan', 'api', 'account'].indexOf(want) < 0) want = null;
+    shell(buy === 'annual' ? 'plan' : want);
+  }
+  function openTab(name) { // from the account menu: works on the checkout pages too
+    if ($('#tab-' + name)) { tab(name); window.scrollTo(0, 0); return; }
+    S.openTab = name; go('');
   }
 
   // ---------- checkout: annual plan (its own page; nothing about API credit) ----------
@@ -371,10 +377,10 @@
     var a = S.account, who = (a && a.company) || (S.me.user && (S.me.user.name || S.me.user.phone)) || '';
     root.innerHTML = '<div class="ba-head"><div><p class="ba-eyebrow">' + esc(who) + '</p><h1>Your <em>leads</em></h1></div><div class="ba-meter" id="bmeter">' + meterHTML() + '</div></div>' +
       '<div id="bnote"></div>' +
-      '<div class="ba-tabs" role="tablist">' + [['places', 'Places'], ['searches', 'Saved searches'], ['plan', 'Annual plan'], ['api', 'API'], ['account', 'Invoices']].map(function (t) {
+      '<div class="ba-tabs" role="tablist">' + [['places', 'Places'], ['leads', 'My leads'], ['searches', 'Saved searches'], ['plan', 'Annual plan'], ['api', 'API'], ['account', 'Account']].map(function (t) {
         return '<button type="button" role="tab" id="tab-' + t[0] + '" aria-controls="p-' + t[0] + '" aria-selected="false" data-tab="' + t[0] + '">' + t[1] + '</button>';
       }).join('') + '</div>' +
-      ['places', 'searches', 'plan', 'api', 'account'].map(function (k) { return '<section class="ba-panel" role="tabpanel" id="p-' + k + '" aria-labelledby="tab-' + k + '" hidden></section>'; }).join('');
+      ['places', 'leads', 'searches', 'plan', 'api', 'account'].map(function (k) { return '<section class="ba-panel" role="tabpanel" id="p-' + k + '" aria-labelledby="tab-' + k + '" hidden></section>'; }).join('');
     $$('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.getAttribute('data-tab')); }); });
     notes();
     tab(first || 'places');
@@ -383,7 +389,10 @@
     if (S.tabSeen !== name) { S.tabSeen = name; track('broker_tab_view', { tab: name, paid: hasPlan(S.account) || hasCredit(S.account) }); }
     $$('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-tab') === name ? 'true' : 'false'); });
     $$('.ba-panel').forEach(function (p) { p.hidden = p.id !== 'p-' + name; });
+    var tb = $('#tab-' + name), bar = tb && tb.parentNode;   // phone: the chosen tab scrolls into view
+    if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, tb.offsetLeft - bar.offsetLeft - 16);
     if (name === 'places' && !$('#plist')) placesPanel();
+    if (name === 'leads') leadsPanel(false);
     if (name === 'searches') searchesPanel();
     if (name === 'plan') planPanel();
     if (name === 'api') apiPanel();
@@ -499,19 +508,21 @@
     if (p.status !== 'live') return '<span class="ba-muted">' + (p.status === 'held' ? 'On hold' : 'Taken') + '</span>';
     return '<button class="ba-btn sm" type="button" data-open title="Uses ' + (p.has_phone ? '1 lead' : 'half a lead') + '">' + ico('phone') + 'Open contact</button>';
   }
-  function placeHTML(p) {
+  function placeHTML(p, o) {
+    o = o || {};
     var k = p.kind || '', b = bhkTxt(p.bhk);   // same words as the landing cards
     var what = k.indexOf('Whole') === 0 ? (b ? b + ' whole flat' : 'Whole flat') : k.indexOf('PG') === 0 ? 'PG room' : (b ? 'Room in ' + b + ' flat' : 'Room in a shared flat');
-    var meta = [p.soc, p.posted ? 'Posted ' + day(p.posted) : '', p.furn, p['for'], p.deposit ? 'Deposit ' + inr(p.deposit) : ''].filter(Boolean).join(' · ');
-    return '<article class="ba-row' + (p.status !== 'live' ? ' off' : '') + '" data-id="' + esc(p.place_id) + '">' +
-      '<input class="sel" type="checkbox" aria-label="Select for Excel"' + (S.selected[p.place_id] ? ' checked' : '') + '>' +
+    var meta = [o.note, p.soc, p.posted ? 'Posted ' + day(p.posted) : '', p.furn, p['for'], p.deposit ? 'Deposit ' + inr(p.deposit) : ''].filter(Boolean).join(' · ');
+    return '<article class="ba-row' + (p.status !== 'live' && !o.mine ? ' off' : '') + (o.mine ? ' mine' : '') + '" data-id="' + esc(p.place_id) + '">' +
+      (o.mine ? '' : '<input class="sel" type="checkbox" aria-label="Select for Excel"' + (S.selected[p.place_id] ? ' checked' : '') + '>') +
       (p.photo ? '<img class="ph" src="' + esc(p.photo) + '" alt="" loading="lazy" decoding="async">' : '<span class="ph none" aria-hidden="true">' + ico(p.kind && p.kind.indexOf('Whole') === 0 ? 'sheet' : 'phone') + '</span>') +
-      '<div class="main"><h3>' + esc(p.area || '') + ' <span>' + esc(what) + '</span></h3><p>' + esc(meta) + '</p>' + chipsHTML(p) + '</div>' +
+      '<div class="main"><h3>' + esc(p.area || 'Place') + ' <span>' + esc(what) + '</span></h3><p>' + esc(meta) + '</p>' + chipsHTML(p) + '</div>' +
       '<div class="side"><div class="rent">' + (p.rent ? inr(p.rent) : '') + '</div><div class="act">' + actHTML(p) + '</div></div>' +
       '<div class="slot"></div></article>';
   }
   function bindPlace(el, p) {
-    $('.sel', el).addEventListener('change', function (e) { if (e.target.checked) S.selected[p.place_id] = 1; else delete S.selected[p.place_id]; });
+    var tick = $('.sel', el);
+    if (tick) tick.addEventListener('change', function (e) { if (e.target.checked) S.selected[p.place_id] = 1; else delete S.selected[p.place_id]; });
     var o = $('[data-open]', el), s = $('[data-show]', el);
     if (o) o.addEventListener('click', function () { openLead(el, p, o); });
     if (s) s.addEventListener('click', function () { showLead(el, p, s); });
@@ -725,7 +736,7 @@
     p.innerHTML = '<div class="ba-co-grid ba-inpanel"><div class="ba-card"><p class="plan-label">Annual plan</p><h2>' + left + ' <em>leads left</em></h2>' +
       '<div class="ba-bar" role="img" aria-label="' + used + ' of ' + total + ' leads used"><i style="width:' + Math.min(100, Math.round(used / total * 100)) + '%"></i></div>' +
       '<p class="ba-muted">' + used + ' of ' + total + ' used · active until ' + esc(day(a.period_ends_at || a.ends_at)) + '</p>' +
-      '<ul class="ba-ticks"><li>' + TICK + 'Your price: ' + money(a.price_paise) + ' + GST a year. It stays when you renew.</li><li>' + TICK + 'Numbers you opened stay free to reopen.</li></ul>' +
+      '<ul class="ba-ticks">' + (a.price_paise ? '<li>' + TICK + 'Your price: ' + money(a.price_paise) + ' + GST a year. It stays when you renew.</li>' : '') + '<li>' + TICK + 'Numbers you opened stay free to reopen.</li></ul>' +
       '<p class="ba-other">Out of leads before the year ends? Add credit for extra contacts at ₹200 each + GST. <a href="/brokers/app/?buy=credits" data-nav="credits">Add credit</a></p></div>' +
       '<div>' + annualCard(true) + '</div></div>';
     bindAnnual(p, true); navLinks(p);
@@ -772,14 +783,103 @@
   }
 
   // ---------- invoices tab: invoice details and invoices ----------
+  var KIND_NAME = { annual: 'Annual plan', credit: 'API credit' };
   function accountPanel() {
-    var p = $('#p-account'), me = S.me || {}, inv = me.invoices || [];
-    p.innerHTML = '<div class="ba-co-grid ba-inpanel"><div class="ba-card"><p class="plan-label">Invoice details</p><div id="billform"></div></div>' +
-      '<div class="ba-card"><p class="plan-label">Your invoices</p>' + (inv.length ? '<table class="ba-table"><thead><tr><th>Number</th><th>Date</th><th>Total</th></tr></thead><tbody>' + inv.map(function (i) {
-        return '<tr><td><a href="' + esc(i.url || ('/api/broker/invoice/' + encodeURIComponent(i.number))) + '" target="_blank" rel="noopener">' + esc(i.number) + '</a></td><td>' + esc(day(i.at)) + '</td><td>' + money(i.total_paise) + '</td></tr>';
-      }).join('') + '</tbody></table>' : '<p class="ba-muted">' + (S.account && S.account.invoice_waiting ? 'Your invoice is ready as soon as you add your details.' : 'No invoices yet.') + '</p>') +
-      '<p class="ba-muted ba-after">Logged in as ' + esc((me.user && me.user.phone) || '') + '. Questions: <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a></p></div></div>';
-    billingForm($('#billform'), {}, function () { refreshMe().then(function () { accountPanel(); }); });
+    var p = $('#p-account'), me = S.me || {}, u = me.user || {}, a = S.account || {}, pays = me.payments || [];
+    var login = [u.name, u.phone ? phoneParts(u.phone).show : '', u.email].filter(Boolean);
+    var use = hasPlan(a) ? '<p>Annual plan until <b>' + esc(day(a.period_ends_at || a.ends_at)) + '</b></p><p><b>' + leadsLeft(a) + '</b> of ' + ((a.units_total || 500) / 2) + ' leads left</p>'
+      : '<p>No annual plan yet. Browsing places is free.</p>';
+    if (hasCredit(a)) use += '<p><b>' + money(a.credit_paise) + '</b> API credit</p>';
+    p.innerHTML = '<div class="ba-acgrid ba-inpanel">' +
+      '<div class="ba-card ph-no-capture" data-clarity-mask="true"><p class="plan-label">Your login</p><p class="ba-who">' + (login.length ? login.map(esc).join('<br>') : 'Logged in') + '</p>' +
+        '<p class="ba-muted">To change your phone or email, write to <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a>.</p>' +
+        '<div class="ba-actions"><button class="ba-btn" type="button" data-logout>Log out</button></div></div>' +
+      '<div class="ba-card"><p class="plan-label">Plan and use</p>' + use + (me.leads_opened ? '<p class="ba-muted">' + n(me.leads_opened) + ' contact' + (me.leads_opened === 1 ? '' : 's') + ' opened in all. Reopening is free.</p>' : '') +
+        '<div class="ba-actions"><button class="ba-btn sm" type="button" data-to="leads">My leads</button><button class="ba-btn sm" type="button" data-to="plan">' + (hasPlan(a) ? 'Annual plan' : 'Get annual plan') + '</button></div></div>' +
+      '<div class="ba-card"><p class="plan-label">Payments and invoices</p>' + (pays.length ? '<table class="ba-table"><thead><tr><th>Date</th><th>For</th><th>Paid</th><th>Invoice</th></tr></thead><tbody>' + pays.map(function (x) {
+          return '<tr><td>' + esc(day(x.paid_at)) + '</td><td>' + esc(KIND_NAME[x.kind] || x.kind) + '</td><td>' + money(x.total_paise) + '<br><small class="ba-muted">' + money(x.taxable_paise) + ' + ' + money(x.gst_paise) + ' GST</small></td><td>' +
+            (x.invoice_url ? '<a href="' + esc(x.invoice_url) + '" target="_blank" rel="noopener">' + esc(x.invoice) + '</a>' : '<button class="ba-link" type="button" data-tobill>Add details</button>') + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="ba-muted">No payments yet.</p>') + '</div>' +
+      (pays.length || billed(a) ? '<div class="ba-card" id="billcard"><p class="plan-label">Invoice details</p>' + (a.invoice_waiting ? '<p class="ba-muted">Add these to get your GST invoice.</p>' : '') + '<div id="billform"></div></div>' : '') +   // asked after payment, not before
+      '</div><p class="ba-muted ba-after">Questions: <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a></p>';
+    if ($('#billform')) billingForm($('#billform'), {}, function () { refreshMe().then(function () { accountPanel(); }); });
+    $$('[data-to]', p).forEach(function (b) { b.addEventListener('click', function () { tab(b.getAttribute('data-to')); }); });
+    $$('[data-tobill]', p).forEach(function (b) { b.addEventListener('click', function () { var c = $('#billcard'); c.scrollIntoView({ behavior: 'smooth', block: 'start' }); var i = $('input', c); if (i) setTimeout(function () { i.focus(); }, 300); }); });
+    $$('[data-logout]', p).forEach(function (b) { b.addEventListener('click', function () { logout(b); }); });
+  }
+
+  // ---------- My leads: every contact this account opened ----------
+  function leadsPanel(more) {
+    var p = $('#p-leads');
+    if (!more) { S.leadCursor = 0; p.innerHTML = '<p class="ba-empty">Loading your leads…</p>'; }
+    var btn = $('#lmore', p); if (btn) btn.disabled = true;
+    api('/api/broker/leads?cursor=' + (S.leadCursor || 0)).then(function (x) {
+      if (!x.r.ok) { p.innerHTML = '<p class="ba-empty">' + esc(errText(x.j, 'We could not load your leads. Please try again.')) + '</p>'; return; }
+      var ls = x.j.leads || [];
+      if (!more) {
+        if (!ls.length) {
+          p.innerHTML = '<div class="ba-card ba-blank">' + ico('phone') + '<h2>Numbers you open <em>stay here.</em></h2><p class="ba-muted">Open a contact on Places. It stays in this list, and reopening it is free.</p><button class="ba-btn" type="button" data-to="places">Go to places</button></div>';
+          $('[data-to]', p).addEventListener('click', function () { tab('places'); }); return;
+        }
+        S.leadIds = x.j.place_ids || [];
+        var canXl = hasPlan(S.account) || hasCredit(S.account);
+        p.innerHTML = '<div class="ba-toolbar"><p><b>' + n(x.j.total) + '</b> contacts opened, newest first. Reopening is free.</p>' +
+          (canXl ? '<div><button class="ba-btn" type="button" id="bleadxl">' + ico('sheet') + 'Excel of my leads</button></div>' : '') + '</div>' +
+          '<div class="ba-list" id="llist"></div><div class="ba-moreplaces"><button class="ba-btn" type="button" id="lmore" hidden>Show more</button></div>';
+        $('#lmore', p).addEventListener('click', function () { leadsPanel(true); });
+        if (canXl) $('#bleadxl', p).addEventListener('click', function () { leadsExcel(this); });
+      }
+      var list = $('#llist', p);
+      ls.forEach(function (l) {
+        S.leads[l.place_id] = l; l.opened = true;
+        list.insertAdjacentHTML('beforeend', placeHTML(l, { mine: true, note: 'Opened ' + day(l.opened_at) }));
+        bindPlace(list.lastElementChild, l);
+      });
+      S.leadCursor = x.j.next_cursor || 0;
+      var mb = $('#lmore', p); mb.hidden = !x.j.next_cursor; mb.disabled = false;
+      if (!more) track('broker_leads_view', { total: x.j.total });
+    }).catch(function () { p.innerHTML = '<p class="ba-empty">We could not reach the server.</p>'; });
+  }
+  function leadsExcel(btn) { // opened numbers are free, so this file uses no lead
+    var ids = S.leadIds || []; if (!ids.length) return;
+    btn.disabled = true; var t = btn.innerHTML; btn.textContent = 'Preparing…';
+    fetch('/api/broker/export', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ place_ids: ids, contacts: true, confirm: true }) }).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(errText(j, 'The download failed. Nothing was used.')); });
+      var cd = r.headers.get('Content-Disposition') || '', m = cd.match(/filename="?([^";]+)"?/);
+      return r.blob().then(function (blob) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = m ? m[1].replace('places', 'my-leads') : 'hiflatmate-my-leads.xlsx';
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+        track('broker_export', { contacts: true, scope: 'my_leads' }); toast('Your file is downloading.');
+      });
+    }).catch(function (ex) { toast(ex.message); }).then(function () { btn.disabled = false; btn.innerHTML = t; });
+  }
+
+  // ---------- account menu and log out (every broker page) ----------
+  function logout(btn) {
+    if (btn) btn.disabled = true;
+    track('broker_logout');
+    function done() { try { if (window.hfReset) window.hfReset(); } catch (e) {} location.href = '/brokers/'; }
+    api('/api/logout', { method: 'POST' }).then(done, done);
+  }
+  function accountMenu(u, inApp) {
+    if (!u) return;
+    var a = (S && S.account) || {}, name = a.company || u.name || '', sub = u.phone ? phoneParts(u.phone).show : (u.email || '');
+    var first = (name || sub || '?').replace(/^\+91\s*/, '').trim().charAt(0).toUpperCase();
+    $$('[data-login-link]').forEach(function (link) {
+      var w = document.createElement('div'); w.className = 'ba-acct';
+      w.innerHTML = '<button type="button" class="ba-acct-btn" aria-haspopup="true" aria-expanded="false" aria-label="Your account"><span class="av" aria-hidden="true">' + esc(first) + '</span><span class="nm">' + esc(inApp ? 'Account' : 'Dashboard') + '</span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>' +
+        '<div class="ba-acct-menu" hidden><div class="who ph-no-capture" data-clarity-mask="true"><b>' + esc(name || 'Your account') + '</b>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + '</div>' +
+        '<a href="/brokers/app/" data-goto="places">' + (inApp ? 'Places' : 'Open dashboard') + '</a><a href="/brokers/app/?tab=leads" data-goto="leads">My leads</a><a href="/brokers/app/?tab=account" data-goto="account">Account and invoices</a>' +
+        '<a href="mailto:support@hiflatmate.com">Help</a><button type="button" data-logout>Log out</button></div>';
+      link.parentNode.replaceChild(w, link);
+      var b = $('.ba-acct-btn', w), m = $('.ba-acct-menu', w);
+      function set(open) { m.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+      b.addEventListener('click', function () { set(m.hidden); });
+      document.addEventListener('click', function (e) { if (!w.contains(e.target)) set(false); });
+      w.addEventListener('keydown', function (e) { if (e.key === 'Escape') { set(false); b.focus(); } });
+      $$('[data-goto]', m).forEach(function (g) { g.addEventListener('click', function (e) { if (!inApp) return; e.preventDefault(); set(false); openTab(g.getAttribute('data-goto')); }); });
+      $('[data-logout]', m).addEventListener('click', function () { logout(this); });
+    });
   }
   function billingForm(el, o, done) {
     var a = S.account || {}, st = opts().states, me = (S.me && S.me.user) || {};
