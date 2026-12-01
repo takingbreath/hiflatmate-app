@@ -1,8 +1,8 @@
 """Build the B2B broker pages (owner, 1 Dec 2026; plan docs/strategy/broker-plan-2026-12-01.md, landing v2
 docs/strategy/broker-landing-v2-plan.md, contracts docs/strategy/broker-build-contracts.md):
 
-  /brokers/           landing for the annual plan (brokers.tpl.html): phone feed, three cards, one product view,
-                      payback line, one price card, six questions
+  /brokers/           landing for the annual plan (brokers.tpl.html): featured properties with published photos,
+                      product walkthrough, live pricing and FAQ
   /brokers/app/       dashboard shell (assets/brokers.js draws it from the /api/broker/* endpoints)
   /brokers/api/       landing for API buyers (a separate audience: developers at large firms and proptech teams)
   /brokers/api/docs/  API reference (left navigation, text, code panel with cURL / Python / Node.js tabs)
@@ -46,35 +46,29 @@ def load_feed():
 
 
 # ---------- shared page parts ----------
-def head(title, desc):
+def head(title, desc, stylesheet="brokers.css"):
+    family = (f'<link rel="stylesheet" href="/assets/broker-family.css?v={ver("assets/broker-family.css")}">'
+              if stylesheet == "brokers.css" else "")
     return f'''<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(desc)}">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#fbf8fc">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/assets/fonts.css">
-<link rel="stylesheet" href="/assets/brokers.css?v={ver('assets/brokers.css')}">
+<link rel="stylesheet" href="/assets/{stylesheet}?v={ver('assets/' + stylesheet)}">{family}
 <script>(function(c,l,a,r,i,t,y){{c[a]=c[a]||function(){{(c[a].q=c[a].q||[]).push(arguments)}};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);}})(window,document,"clarity","script","");</script>
 <script src="/assets/an.js?v={ver('assets/an.js')}" defer></script>'''
 
 
 def header():
-    return '''<header class="bh"><div class="wrap">
-<a class="blogo" href="/brokers/" aria-label="HiFlatmate for brokers"><span class="hi">hi</span>flatmate<span class="tag">for brokers</span></a>
-<nav class="bnav" aria-label="Broker pages"><a class="hide-s" href="/brokers/#pricing">Pricing</a><a href="/brokers/api/">API</a><a class="btn-login" href="/login/?next=/brokers/app/" data-login-link>Log in</a></nav>
-</div></header>'''
+    return '''<header class="nav"><div class="wrap nav-inner"><a class="brand" href="/brokers/" aria-label="HiFlatmate for brokers"><img src="/favicon.svg" alt="" width="36" height="36"><span>flatmate</span><small>For brokers</small></a><nav aria-label="Main navigation"><a href="/brokers/#pricing">Pricing</a><a href="/brokers/api/">API</a><a class="login" data-login-link href="/login/?next=/brokers/app/">Log in</a></nav></div></header>'''
 
 
 def footer():
-    return '''<footer class="bf"><div class="wrap cols">
-<div><p><b>HiFlatmate for brokers</b> is a service of Peereve Technologies Private Limited.<br>
-Registered office: 176F, Sainik Colony, Jammu, 180011, India.<br>Corporate office: Gali 1, Sector 21, Noida, 201301, India.<br>
-GSTIN 01AANCP6432F1ZM · <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a></p></div>
-<nav aria-label="Legal"><a href="/brokers/terms/">Broker terms</a><a href="/brokers/api/">API</a><a href="/brokers/api/docs/">API docs</a><a href="/privacy/">Privacy</a><a href="/refund/">Refund policy</a></nav>
-</div></footer>'''
+    return '''<footer class="wrap broker-footer"><div class="footer-title"><a class="brand" href="/brokers/" aria-label="HiFlatmate for brokers"><img src="/favicon.svg" alt="" width="36" height="36"><span>flatmate</span><small>For brokers</small></a><nav aria-label="Policies"><a href="/brokers/terms/">Broker terms</a><a href="/brokers/api/">API</a><a href="/brokers/api/docs/">API docs</a><a href="/privacy/">Privacy</a><a href="/refund/">Refund policy</a></nav></div><p>HiFlatmate for Brokers is a service of Peereve Technologies Private Limited.</p><p>Registered office: 176F, Sainik Colony, Jammu, 180011, India.<br>Corporate office: Gali 1, Sector 21, Noida, 201301, India.<br>GSTIN 01AANCP6432F1ZM · <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a></p></footer>'''
 
 
 def scripts():
@@ -109,22 +103,6 @@ def month_numbers(feed):
     monthly = sum(1 for p in ps if (p.get('first_posted') or '')[:7] == last_month)
     areas = len({p.get('area') for p in ps if p.get('status') == 'live' and p.get('area')})
     return {'monthly': monthly, 'areas': areas}
-
-
-def lede(nums):
-    if nums.get('monthly', 0) >= 2000:
-        return 'Thousands of new flat and flatmate listings every month, from owners and tenants, with the number to call.'
-    return 'New flat and flatmate listings every day, from owners and tenants, with the number to call.'
-
-
-def proof(nums):
-    """Plain numbers under the hero button (not tiles: a coloured tile reads as a button)."""
-    cells = []
-    if nums.get('monthly', 0) >= 2000: cells.append(('Thousands', 'new listings a month'))
-    elif nums.get('monthly', 0) >= 1000: cells.append(('1,000+', 'new listings a month'))
-    if nums.get('areas', 0) >= 50: cells.append((f"{nums['areas'] // 50 * 50}+", 'areas in Bangalore'))
-    cells.append(('Direct', 'from owners and tenants'))
-    return '<dl class="proof" data-sec="proof">' + ''.join(f'<div><dt>{esc(n)}</dt><dd>{esc(l)}</dd></div>' for n, l in cells) + '</dl>'
 
 
 # ---------- example rows (real public facts of recent places; contacts masked) ----------
@@ -165,100 +143,57 @@ def recent(feed, n, need_phone=True):
     return out if len(out) >= min(n, 4) else EXAMPLES[:n]
 
 
-def icon(p):
-    k = p.get('kind') or ''
-    if k.startswith('Whole'):
-        b = str(p.get('bhk') or '').replace('.0', '')
-        return f'<span class="ic ic-flat">{esc(b) or "1"}<small>BHK</small></span>'
-    return f'<span class="ic ic-room">{"PG" if k.startswith("PG") else "Room"}</span>'
+def featured_places(feed):
+    """Select public examples across both property types, each with its own published photo."""
+    if not feed:
+        return []
+    groups = {'flat': [], 'room': []}
+    seen = set()
+    for p in sorted(feed['places'].values(), key=lambda p: p.get('posted') or '', reverse=True):
+        kind = 'flat' if (p.get('kind') or '').startswith('Whole') else 'room'
+        area = p.get('area')
+        if (p.get('status') != 'live' or not p.get('has_phone') or not area or not p.get('rent')
+                or not re.fullmatch(r'/p/[a-zA-Z0-9_-]+\.(webp|jpg)', p.get('photo') or '')
+                or not (p.get('kind') or '').startswith(('Whole', 'Room'))):
+            continue
+        if (kind, area) in seen or len(groups[kind]) == 3:
+            continue
+        groups[kind].append(p)
+        seen.add((kind, area))
+        if len(seen) == 6:
+            break
+    return [group[i] for i in range(3) for group in groups.values() if i < len(group)]
 
 
-def wrow(p, tag):
-    """One row of the product list. tag: 'new', 'today', 'yesterday' or 'taken'."""
-    sub = ' · '.join(x for x in (p.get('area'), p.get('furn')) if x)
-    t = {'new': '<span class="tag new">New</span>', 'today': '<span class="tag">Today</span>',
-         'yesterday': '<span class="tag">Yesterday</span>', 'taken': '<span class="tag taken">Taken</span>'}[tag]
-    act = '<span class="wcall off">–</span>' if tag == 'taken' else '<span class="wcall">Call</span>'
-    return (f'<li class="wr{" is-taken" if tag == "taken" else ""}">{icon(p)}<div class="wt"><b>{esc(short_type(p))}</b><span>{esc(sub)}</span></div>'
-            f'<div class="wrent">{inr(p["rent"])}</div>{t}{act}</li>')
-
-
-def hero_visual(feed):
-    """The real product, not a device drawing: the broker's list of new places, an opened lead and the morning email."""
-    ps = recent(feed, 16)
-    rows = ps[:5]
-    tags = ['new', 'new', 'today', 'taken', 'today']
-    lst = ''.join(wrow(p, tags[i]) for i, p in enumerate(rows))
-    lead = rows[0]
-    pool = [{'h': icon(p), 't': short_type(p), 's': ' · '.join(x for x in (p.get('area'), p.get('furn')) if x), 'r': inr(p['rent'])}
-            for p in (ps[5:] or EXAMPLES)]
-    return f'''<div class="hv" role="img" aria-label="Example of the broker dashboard: a list of new flats and rooms with rent and a Call button, an opened listing with a masked phone number and Call and WhatsApp buttons, and the morning email with new places in your areas.">
-  <div class="win" aria-hidden="true">
-    <div class="wbar"><i></i><i></i><i></i><span>hiflatmate.com/brokers</span></div>
-    <div class="wtool"><span class="fchip on">All areas</span><span class="fchip">Any type</span><span class="fchip">₹10k to ₹60k</span><span class="fchip">With phone</span></div>
-    <ul class="wlist" data-wlist>{lst}</ul>
-  </div>
-  <div class="float flead" aria-hidden="true">
-    <div class="fl-h"><span class="dot"></span>Lead opened</div>
-    <b>{esc(short_type(lead))} · {esc(lead.get("area"))}</b>
-    <span class="fl-r">{inr(lead["rent"])} a month</span>
-    <div class="fl-n">+91 98xxx xxxxx</div>
-    <div class="fl-b"><span class="b call">Call</span><span class="b wa">WhatsApp</span></div>
-  </div>
-  <div class="float fmail" aria-hidden="true"><span class="env"></span><div><b>9:00 AM · Your morning email</b><span>14 new places in your areas</span></div></div>
-  <script type="application/json" data-wpool>{json.dumps(pool, ensure_ascii=False)}</script>
-</div>'''
-
-
-def bento_list(feed):
-    ps = recent(feed, 16)
-    ps = ps[8:13] if len(ps) >= 13 else ps[:5]
-    return '<ul class="wlist mini" aria-hidden="true">' + ''.join(wrow(p, t) for p, t in zip(ps, ['new', 'new', 'today', 'today', 'yesterday'])) + '</ul>'
-
-
-BASE_PAISE, STEP_PAISE, SLOTS = 4999900, 500000, 3   # as hfapi/broker_plan.py (START, STEP, slots per step)
-
-
-def short_inr(paise):
-    return inr(paise // 100)
-
-
-def ladder(price_paise=BASE_PAISE, left=SLOTS, slots=SLOTS):
-    """The price staircase (owner, 1 Dec 2026: "the thing the other guy uses"): sold steps struck with a tick, the
-    current step in butter with one dot per place (filled = still open), the next steps rising and fading.
-    brokers.js redraws it from /api/broker/price with the same markup."""
-    past = max(0, (price_paise - BASE_PAISE) // STEP_PAISE)
-    steps = []
-    for k in range(min(past, 2), 0, -1): steps.append(('past', price_paise - k * STEP_PAISE))
-    steps.append(('now', price_paise))
-    k = 1
-    while len(steps) < 6: steps.append(('next', price_paise + k * STEP_PAISE)); k += 1
-    cols = []
-    for i, (kind, p) in enumerate(steps):
-        h = 30 + i * 9
-        if kind == 'past':
-            inner = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-            lab = f'<s>{short_inr(p)}</s>'
-        elif kind == 'now':
-            inner = ''.join(f'<i class="{"open" if j < left else "sold"}"></i>' for j in range(slots))
-            lab = f'<b>{short_inr(p)}</b>'
-        else:
-            inner, lab = '', short_inr(p)
-        cols.append(f'<div class="st {kind}"><span class="pr">{lab}</span><span class="bar" style="height:{h}px">{inner}</span></div>')
-    cap = f'<b>{left} of {slots} left at {short_inr(price_paise)}.</b> Price rises {short_inr(STEP_PAISE)} after every {slots} sales.'
-    return (f'<div class="ladder" data-ladder><div class="steps" role="img" aria-label="Price steps: {left} of {slots} plans left at {short_inr(price_paise)}, '
-            f'then {short_inr(price_paise + STEP_PAISE)}.">{"".join(cols)}</div><p class="lcap" data-ladder-cap>{cap}</p></div>')
+def listing_card(p, index):
+    area, title = esc(p['area']), esc(short_type(p))
+    kind = 'flat' if p['kind'].startswith('Whole') else 'room'
+    hidden = ' hidden' if index >= 3 else ''
+    return f'''<article class="listing" data-kind="{kind}"{hidden}>
+<div class="listing-photo"><img src="{esc(p['photo'])}" alt="{title} in {area}" loading="lazy" width="640" height="400"></div>
+<div class="listing-body"><h3>{area}</h3><p>{title}</p><div class="rent">{inr(p['rent'])} <small>/ month</small></div>
+<div class="contact"><span>+91 98xxx xxxxx</span><button class="call" data-example="{index}" aria-label="Preview calling a listing in {area}">Call</button></div></div></article>'''
 
 
 def landing(feed):
-    nums = month_numbers(feed)
-    tpl = open(os.path.join(HERE, 'brokers.tpl.html'), encoding='utf-8').read()
-    parts = {'HEAD': head('HiFlatmate for brokers: find new clients before other brokers do',
-                          'New flat and flatmate listings in Bangalore every day, from owners and tenants, with the number to call. One annual plan for rental brokers.'),
-             'HEADER': header(), 'FOOTER': footer(), 'SCRIPTS': scripts(), 'LEDE': esc(lede(nums)), 'HERO_VISUAL': hero_visual(feed),
-             'PROOF': proof(nums), 'BENTO_LIST': bento_list(feed), 'LADDER': ladder()}
-    for k, v in parts.items(): tpl = tpl.replace('{{' + k + '}}', v)
-    assert '{{' not in tpl, 'unfilled placeholder in brokers.tpl.html'
+    places = featured_places(feed)
+    sample = ''
+    if places:
+        p = places[0]
+        sample = (f'<a class="sample-slip" href="#listings"><span><small>Listing preview</small>'
+                  f'<strong>{esc(short_type(p))} · {esc(p["area"])}</strong></span>'
+                  f'<b>{inr(p["rent"])}<small>/ month</small></b></a>')
+    title = 'HiFlatmate for Brokers: find flats and the people looking for them'
+    desc = 'Find Bangalore rental listings and people looking for a flat or room. Explore the annual plan for rental brokers.'
+    parts = {'HEAD': head(title, desc, 'broker-landing.css'), 'HEADER': header(), 'FOOTER': footer(),
+             'CARDS': ''.join(listing_card(p, i) for i, p in enumerate(places)), 'SAMPLE': sample,
+             'INVENTORY_ATTR': '' if places else 'hidden',
+             'SCRIPTS': scripts() + f'<script src="/assets/broker-landing.js?v={ver("assets/broker-landing.js")}" defer></script>'}
+    with open(os.path.join(HERE, 'brokers.tpl.html'), encoding='utf-8') as f:
+        tpl = f.read()
+    for k, v in parts.items():
+        tpl = tpl.replace('{{' + k + '}}', v)
+    assert '{{' not in tpl
     return tpl
 
 
@@ -357,7 +292,7 @@ def api_landing(feed):
 <section class="hero api-hero" data-sec="api_hero"><div class="wrap grid">
 <div class="copy">
 <span class="eyebrow">HiFlatmate API</span>
-<h1>Bangalore rental listings in your own software.</h1>
+<h1>Bangalore rental listings <em>in your own software.</em></h1>
 <p class="lede">{esc(much)} Search for free. Pay only for the contacts you unlock.</p>
 <div class="cta"><div class="btn-row"><a class="btn pri lg" href="/brokers/app/?buy=credits" data-cta="api_hero_key">Get an API key</a><a class="btn lg" href="/brokers/api/docs/" data-cta="api_hero_docs">Read the docs</a></div></div>
 </div>
@@ -420,7 +355,7 @@ Money is in paise (₹200 = <code>20000</code>).</p>
 <p><b>Price.</b> Search and place details are free. An unlock costs ₹200 + GST for a place with a phone number and ₹100 + GST
 for a place without one. Each place is charged once per account.</p>''',
         codebox('Your first call', samples('GET', '/account')))
-    sec('quickstart', 'Quickstart', '''<ol class="steps"><li><b>Add credits.</b> Log in to the <a href="/brokers/app/">dashboard</a>, add your billing details and add credits (from ₹5,000 + GST). An annual plan also works.</li>
+    sec('quickstart', 'Quickstart', '''<ol class="quickstart-steps"><li><b>Add credits.</b> Log in to the <a href="/brokers/app/">dashboard</a>, add your billing details and add credits (from ₹5,000 + GST). An annual plan also works.</li>
 <li><b>Create a key.</b> In <b>Account → API keys</b>, create a key. It shows once. Keep it in a secret store, for example the environment variable <code>HF_KEY</code>.</li>
 <li><b>Search, then unlock.</b> List places with your filters. Unlock only the places you want to call.</li></ol>''',
         codebox('Search places', samples('GET', '/places', {'area': area, 'has_phone': 1})))

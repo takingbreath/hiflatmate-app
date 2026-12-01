@@ -68,29 +68,6 @@
     if (!vis) new IntersectionObserver(function (es) { vis = es[0].isIntersecting; upd(); }, { threshold: 0.2 }).observe(el);
     document.addEventListener('visibilitychange', upd); upd();
   }
-  // hero: new places drop into the product list at the top, the oldest row leaves at the bottom
-  function heroFeed() {
-    var ul = $('[data-wlist]'), poolEl = $('[data-wpool]');
-    if (!ul || !poolEl || reduce) return;
-    var pool = []; try { pool = JSON.parse(poolEl.textContent) || []; } catch (e) {}
-    if (!pool.length) return;
-    var i = 0, timer = null;
-    function drop(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
-    function step() {
-      var it = pool[i++ % pool.length];
-      var li = document.createElement('li'); li.className = 'wr in flash';
-      li.innerHTML = it.h + '<div class="wt"><b>' + esc(it.t) + '</b><span>' + esc(it.s) + '</span></div><div class="wrent">' + esc(it.r) +
-        '</div><span class="tag new">New</span><span class="wcall">Call</span>';
-      ul.insertBefore(li, ul.firstChild);
-      requestAnimationFrame(function () { requestAnimationFrame(function () { li.classList.remove('in'); }); });
-      var rows = $$('.wr', ul);
-      // the third row stops being "New"; the list keeps five rows
-      if (rows[2]) { var t = $('.tag.new', rows[2]); if (t) { t.className = 'tag'; t.textContent = 'Today'; } }
-      if (rows.length > 5) { var last = rows[rows.length - 1]; last.classList.add('in'); setTimeout(function () { drop(last); }, 520); }
-      timer = setTimeout(step, 3600);
-    }
-    whenVisible(ul, function () { timer = setTimeout(step, 1800); }, function () { clearTimeout(timer); });
-  }
   // price staircase: same markup as build_brokers.ladder(), drawn from the live price
   var BASE = 4999900;
   function drawLadder(p) {
@@ -99,7 +76,7 @@
     var past = Math.max(0, Math.round((p.price_paise - BASE) / step)), steps = [];
     for (var k = Math.min(past, 2); k > 0; k--) steps.push(['past', p.price_paise - k * step]);
     steps.push(['now', p.price_paise]);
-    for (k = 1; steps.length < 6; k++) steps.push(['next', p.price_paise + k * step]);
+    for (k = 1; steps.length < 5; k++) steps.push(['next', p.price_paise + k * step]);
     var tick = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     $('.steps', box).innerHTML = steps.map(function (s, i) {
       var inner = '', lab = money(s[1]);
@@ -113,41 +90,24 @@
   function landing() {
     var u = new URL(location.href);
     track('broker_landing_view', { src: u.searchParams.get('src') || u.searchParams.get('utm_source') || '', referrer_host: document.referrer ? (function () { try { return new URL(document.referrer).hostname; } catch (e) { return ''; } })() : '' });
-    var calcCost = 5899882; // ₹49,999 + 18% GST, in paise; replaced by the live price
     loadPrice().then(function (p) {
       if (!p) return;
-      calcCost = p.total_paise || calcCost;
-      var amt = money(p.price_paise), left = p.left_at_price != null ? p.left_at_price + ' left at this price' : '';
-      $$('[data-price-text]').forEach(function (el) { el.textContent = amt + ' + GST a year.'; });
-      $$('[data-price-amt]').forEach(function (el) { el.textContent = amt; });
-      $$('[data-price-sticky]').forEach(function (el) { el.textContent = amt + ' + GST'; });
-      $$('[data-left-text]').forEach(function (el) { el.textContent = left ? left + '.' : ''; });
-      $$('[data-left-sticky]').forEach(function (el) { el.textContent = left || 'Annual plan'; });
-      $$('[data-final-left]').forEach(function (el) { el.textContent = amt + ' + GST a year.' + (left ? ' ' + left + '.' : ''); });
-      drawLadder(p);
-      calc();
+      var amount = money(p.price_paise);
+      var left = p.left_at_price != null ? p.left_at_price + ' left at this price' : '';
+      $('[data-price-amt]').textContent = amount;
+      $('[data-price-sticky]').textContent = amount + ' + GST';
+      $('[data-left-sticky]').textContent = left || 'Annual plan';
+      $('[data-quote-only]').hidden = false;
+      if (p.total_paise) $('[data-total]').textContent = money(p.total_paise) + ' including GST';
+      $$('[data-final-left]').forEach(function (el) {
+        el.textContent = amount + ' + GST a year' + (left ? ' · ' + left : '');
+      });
+      if (p.left_at_price != null) {
+        drawLadder(p);
+        $('[data-ladder]').hidden = false;
+      }
     });
     sectionViews();
-    heroFeed();
-    // the phone bar at the bottom shows only after the hero button has left the screen
-    var bar = $('[data-sticky]'), heroCta = $('.hero .cta');
-    if (bar && heroCta && 'IntersectionObserver' in window) {
-      new IntersectionObserver(function (es) { bar.classList.toggle('away', es[0].isIntersecting); }).observe(heroCta);
-    } else if (bar) bar.classList.remove('away');
-    // payback line: one deal at one month's rent
-    var box = $('[data-calc]'), used = false;
-    function calc() {
-      if (!box) return;
-      var rent = +$('[data-in=rent]', box).value, cost = calcCost / 100;
-      var n = Math.max(1, Math.ceil(cost / rent));
-      $('[data-out=rent]', box).textContent = inr(rent);
-      $('[data-out=cost]', box).textContent = inr(Math.round(cost));
-      $('[data-out=deals]', box).textContent = n + (n === 1 ? ' deal' : ' deals');
-    }
-    if (box) {
-      $('[data-in=rent]', box).addEventListener('input', function () { calc(); if (!used) { used = true; track('broker_calculator_used'); } });
-      calc();
-    }
   }
 
   // ---------- API landing: request -> JSON -> CRM row ----------
@@ -760,7 +720,7 @@
         var rz = new window.Razorpay({
           key: o.key_id, amount: o.amount, currency: o.currency || 'INR', order_id: o.order_id,
           name: 'HiFlatmate for brokers', description: o.description || (body.kind === 'annual' ? 'Annual plan' : 'Credits'),
-          prefill: o.prefill || {}, theme: { color: '#232946' },
+          prefill: o.prefill || {}, theme: { color: '#533266' },
           handler: function (resp) {
             var wait = dialog('Payment', '<p>Confirming your payment…</p>');
             api('/api/broker/pay/verify', { method: 'POST', body: resp }).then(function (v) {

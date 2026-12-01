@@ -47,6 +47,17 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
 <style>.help{font-family:Figtree,system-ui,sans-serif}</style>
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","");</script>
 <script src="/assets/an.js?v=55cf398a" defer></script>
+<script id="broker-login-theme">
+if ((new URLSearchParams(location.search).get('next') || '').startsWith('/brokers/')) {
+  const skin = document.createElement('link');
+  skin.rel = 'stylesheet';
+  skin.href = '/assets/broker-login.css?v=2f43b195';
+  document.head.append(skin);
+  const broker = document.createElement('script');
+  broker.src = '/assets/broker-login.js?v=e5f3ff5d';
+  document.head.append(broker);
+}
+</script>
 </head>
 <body>
 <header class="hdr gut"><div class="wrap"><a class="logo" href="/"><span class="hi">hi</span>flatmate</a><nav><a href="/bangalore/">Bangalore</a><a href="/pricing/">Pricing</a><a href="/about/">About</a></nav></div></header>

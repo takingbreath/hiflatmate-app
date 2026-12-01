@@ -1,108 +1,223 @@
 <!doctype html>
-<html lang="en">
-<head>
-{{HEAD}}
+<html lang="en-IN">
+<head>{{HEAD}}
+<meta property="og:type" content="website">
+<meta property="og:title" content="HiFlatmate for Brokers: find flats and the people looking for them">
+<meta property="og:description" content="Find Bangalore rental listings and people looking for a flat or room. Explore the annual plan for rental brokers.">
+<meta property="og:url" content="https://hiflatmate.com/brokers/">
+<meta property="og:image" content="https://hiflatmate.com/assets/broker-media/bangalore-profile.webp">
+<meta name="twitter:card" content="summary_large_image">
 </head>
-<body data-bpage="landing">
-{{HEADER}}
-<main>
-<section class="hero" data-sec="hero">
-  <div class="wrap grid">
-    <div class="copy">
-      <span class="eyebrow">For rental brokers in Bangalore</span>
-      <h1>Find new clients before other brokers&nbsp;do.</h1>
-      <p class="lede">{{LEDE}}</p>
-      <div class="cta">
-        <a class="btn pri lg" href="/brokers/app/?buy=annual" data-cta="hero_annual">Get annual plan <svg class="arr" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-        <p class="priceline"><b data-price-text>₹49,999 + GST a year.</b> <span data-left-text>3 left at this price.</span></p>
-      </div>
-{{PROOF}}
-    </div>
-{{HERO_VISUAL}}
-  </div>
+<body id="top" data-bpage="landing">
+<a class="skip" href="#main">Skip to content</a>{{HEADER}}
+<main id="main">
+<section data-sec="hero" class="hero">
+<div class="wrap hero-grid">
+<div class="hero-copy">
+<p class="location">
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/>
+<circle cx="12" cy="10" r="2.3"/>
+</svg> For rental brokers in Bangalore</p>
+<h1>Flats to show. <em>Renters to call.</em>
+</h1>
+<p class="intro">Find flats and rooms from owners and tenants, alongside posts from people looking to rent. Use the area and budget to decide who to call.</p>
+<div id="hero-buy">
+<a class="cta" data-cta="hero_annual" href="/brokers/app/?buy=annual">Get annual plan</a>
+</div>
+<p class="fine" data-final-left>Price confirmed at checkout</p>
+</div>
+<figure class="city">
+<img class="city-img" src="/assets/broker-media/bangalore-profile.webp" width="1080" height="810" fetchpriority="high" alt="A woman in profile looks left across a tree-lined Bangalore street">
+<figcaption>
+<span class="art-location">
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 0 1 14 0Z"/>
+<circle cx="12" cy="10" r="2.3"/>
+</svg> Bangalore</span>{{SAMPLE}}</figcaption>
+</figure>
+</div>
 </section>
-
-<section class="sec" data-sec="what_you_get">
-  <div class="wrap">
-    <div class="head2"><h2>Everything a broker needs to call first</h2></div>
-    <div class="bento">
-      <div class="bc big">
-        <div class="txt"><h3>New places every day</h3><p>Flats and rooms all over Bangalore, newest first. Filter by area, rent and type.</p></div>
-{{BENTO_LIST}}
-      </div>
-      <div class="bc">
-        <div class="mini-lead" aria-hidden="true"><span class="num">+91 98xxx xxxxx</span><span class="b call">Call</span><span class="b wa">WhatsApp</span></div>
-        <h3>The number in one tap</h3><p>Open a place and call or WhatsApp at once.</p>
-      </div>
-      <div class="bc">
-        <div class="mini-taken" aria-hidden="true"><span class="t">1 BHK whole flat · Koramangala</span><span class="taken">Taken</span></div>
-        <h3>No dead numbers</h3><p>Places we know are taken are marked. You cannot spend a lead on them.</p>
-      </div>
-      <div class="bc wide2">
-        <div class="mini-mail" aria-hidden="true"><span class="env"></span><span><b>9:00 AM</b> · 14 new places in your areas</span><span class="xls">.xlsx</span></div>
-        <div><h3>Morning email and Excel</h3><p>Your areas in your inbox every morning. Download any list to Excel.</p></div>
-      </div>
-    </div>
-  </div>
+<section data-sec="listings" class="inventory" id="listings" {{INVENTORY_ATTR}}>
+<div class="wrap">
+<div class="section-head">
+<div>
+<h2>Featured listings</h2>
+<p>A look at the flats and rooms brokers can find on HiFlatmate.</p>
+</div>
+<div class="filters" role="group" aria-label="Filter sample listings">
+<button aria-pressed="true" data-filter="all">All places</button>
+<button aria-pressed="false" data-filter="flat">Whole flats</button>
+<button aria-pressed="false" data-filter="room">Rooms</button>
+</div>
+</div>
+<div class="cards">{{CARDS}}</div>
+<p hidden id="empty">No matching listings in this sample.</p>
+<p class="caption">
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<rect x="5" y="10" width="14" height="11" rx="2"/>
+<path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+</svg> Listing photos and rents are from the original posts. Contact numbers are hidden in this preview.</p>
+</div>
 </section>
-
-<section class="sec" id="pricing" data-sec="pricing">
-  <div class="wrap pgrid">
-    <div class="pleft">
-      <h2>One plan. One price.</h2>
-      <p class="sub">250 leads for the year. A lead is one place whose contact you open.</p>
-      <div class="payback" data-calc>
-        <label for="rent">Rent of a typical deal: <b data-out="rent">₹30,000</b></label>
-        <input id="rent" type="range" min="10000" max="80000" step="1000" value="30000" data-in="rent">
-        <p class="out">At one month's rent per deal, <b data-out="deals">2 deals</b> pay for the year (<b data-out="cost">₹58,999</b> with GST).</p>
-      </div>
-    </div>
-    <div class="pcard">
-      <div class="pname">Annual plan</div>
-      <div class="amt"><span data-price-amt>₹49,999</span> <small>+ GST a year</small></div>
-{{LADDER}}
-      <ul>
-        <li><b>250 leads</b> in 365 days</li>
-        <li>New places every day, all of Bangalore</li>
-        <li>Morning email and Excel download</li>
-        <li>GST invoice. No auto renewal.</li>
-      </ul>
-      <a class="btn pri lg wide" href="/brokers/app/?buy=annual" data-cta="pricing_annual">Get annual plan</a>
-      <p class="apilink">Need the data in your own software? <a href="/brokers/api/" data-cta="pricing_api">See the API</a></p>
-    </div>
-  </div>
+<section data-sec="walkthrough" class="walkthrough wrap" aria-labelledby="walkthrough-title">
+<div>
+<h2 id="walkthrough-title">From a listing<br> <em>to a viewing.</em>
+</h2>
+<p>See how a broker can pair a Bangalore flat with a renter’s request.</p>
+<details>
+<summary>Read the walkthrough</summary>
+<p>An owner posts a 2 BHK in Bommasandra for ₹37,000. In this example, a renter wants a 2 BHK there for up to ₹40,000. The broker can confirm the flat is available and ask whether the renter would like a viewing.</p>
+</details>
+</div>
+<div class="film">
+<video controls playsinline preload="none" poster="/assets/broker-media/walkthrough-poster.webp" width="960" height="540" aria-label="21-second silent walkthrough of matching a listing to a renter">
+<source src="/assets/broker-media/broker-walkthrough.mp4" type="video/mp4">
+</video>
+<button type="button" class="film-play" aria-label="Play the 21-second product walkthrough">
+<span aria-hidden="true">▶</span> Watch walkthrough · 21s</button>
+</div>
 </section>
-
-<section class="sec" data-sec="faq">
-  <div class="wrap fgrid">
-    <div><h2>Questions</h2><p class="sub">Something else? Write to <a href="mailto:support@hiflatmate.com">support@hiflatmate.com</a>.</p></div>
-    <div class="faq">
-      <details><summary>Are these broker posts?</summary><p>No. We filter out broker posts. If one gets through, tell us and we remove it.</p></details>
-      <details><summary>How fresh are the listings?</summary><p>New listings come in several times a day. The newest show first.</p></details>
-      <details><summary>What is a lead?</summary><p>One place whose contact you open. A place with no phone number uses half a lead. Opening it again is free.</p></details>
-      <details><summary>What if the place is already taken?</summary><p>Places we know are taken are marked, and you cannot spend a lead on them.</p></details>
-      <details><summary>Do I get a GST invoice?</summary><p>Yes. Add your GSTIN at checkout. The tax invoice is in your dashboard.</p></details>
-      <details><summary>Can I get a refund?</summary><p>If you pay and do not get access, we refund in full. Leads are not refunded. See the <a href="/brokers/terms/">broker terms</a>.</p></details>
-    </div>
-  </div>
+<section data-sec="what_you_get" class="benefits wrap">
+<h2>What you get</h2>
+<div class="benefit-grid">
+<div>
+<span class="feature-icon">
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m7 3 3 5-2 2c1.3 2.7 3.3 4.7 6 6l2-2 5 3-1 3c-.3 1-1.3 1.5-2.3 1.4C9.7 20.3 3.7 14.3 2.6 6.3 2.5 5.3 3 4.3 4 4Z"/>
+</svg>
+</span>
+<h3>The number in one tap</h3>
+<p>Choose a listing with a phone number and call the person who posted it.</p>
+</div>
+<div>
+<span class="feature-icon">
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M2 17h20M4 21h16M6 17a6 6 0 0 1 12 0M12 3v3M3 9l2 2m16-2-2 2"/>
+</svg>
+</span>
+<h3>People looking to rent</h3>
+<p>Find posts from renters who need a home. Compare what they want with the flats and rooms you can show.</p>
+</div>
+<div>
+<span class="feature-icon">
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<rect x="3" y="4" width="18" height="16" rx="2"/>
+<path d="M3 9h18M3 14h18M9 9v11"/>
+</svg>
+</span>
+<h3>Download to Excel</h3>
+<p>Take your filtered list into Excel to plan calls and track follow-ups.</p>
+</div>
+</div>
+<p class="taken">
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m4 12 5 5L20 6"/>
+</svg> Known taken places are marked. You can’t spend a lead on them.</p>
 </section>
-
-<section class="sec" data-sec="final">
-  <div class="wrap">
-    <div class="final">
-      <h2>The next client is posting now.</h2>
-      <p>Be the first broker who calls.</p>
-      <a class="btn pri lg" href="/brokers/app/?buy=annual" data-cta="final_annual">Get annual plan</a>
-      <p class="fine" data-final-left>₹49,999 + GST a year. 3 left at this price.</p>
-    </div>
-  </div>
+<section data-sec="pricing" class="pricing" id="pricing">
+<div class="wrap pricing-grid">
+<div>
+<h2>One plan.<br>
+<em>One price.</em>
+</h2>
+<p class="price-intro">Find places to show and renters to speak to across Bangalore. The annual plan includes 250 lead credits.</p>
+<p class="credit-rule">Opening a phone contact uses one credit. A contact without a number uses half a credit. Reopening the same place is free.</p>
+<a class="api" href="/brokers/api/">Need this data in your software? <u>See the API</u>
+</a>
+</div>
+<div class="price-card">
+<p class="plan-label">Annual plan</p>
+<p class="amount">
+<span data-price-amt>Annual pricing</span> <small hidden data-quote-only>+ GST a year</small>
+</p>
+<p class="total" data-total>
+</p>
+<ul>
+<li>
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m4 12 5 5L20 6"/>
+</svg>250 lead credits for 365 days</li>
+<li>
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m4 12 5 5L20 6"/>
+</svg>Bangalore rental listings and renter requests</li>
+<li>
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m4 12 5 5L20 6"/>
+</svg>GST invoice. No auto renewal.</li>
+</ul>
+<div class="ladder" data-ladder hidden>
+<div class="steps">
+</div>
+<p class="tier-note" data-ladder-cap>
+</p>
+</div>
+<a class="cta" data-cta="pricing_annual" href="/brokers/app/?buy=annual">Get annual plan</a>
+</div>
+</div>
+</section>
+<section data-sec="faq" class="faq wrap">
+<div>
+<h2>Questions</h2>
+<p>Something else on your mind?<br>
+<a href="mailto:support@hiflatmate.com">Talk to HiFlatmate</a>
+</p>
+</div>
+<div class="answers">
+<details>
+<summary>Can I find renters as well as properties?</summary>
+<p>Yes. HiFlatmate includes posts from people looking for flats and rooms. Use their requirements to decide which places to offer.</p>
+</details>
+<details>
+<summary>Are these broker posts?</summary>
+<p>We filter out broker posts so you can reach owners and tenants directly. If a broker post gets through, report it and we’ll remove it.</p>
+</details>
+<details>
+<summary>What counts as a lead?</summary>
+<p>Opening a place’s phone contact costs one lead credit. A place with a contact but no phone number costs half a credit. Open the same place again for free.</p>
+</details>
+<details>
+<summary>What if the place is already taken?</summary>
+<p>Places we know are taken are marked, and you cannot spend a lead on them. Confirm availability with the poster when you call.</p>
+</details>
+<details>
+<summary>Do I get a GST invoice?</summary>
+<p>Yes. Add your GSTIN at checkout. You’ll find the invoice in your broker dashboard.</p>
+</details>
+</div>
+</section>
+<section data-sec="final" class="closing wrap">
+<div>
+<h2>Your next client is<br>
+<em>one call away.</em>
+</h2>
+<p>Find a place. Find a renter. Start a conversation.</p>
+</div>
+<div>
+<a class="cta" data-cta="final_annual" href="/brokers/app/?buy=annual">Get annual plan</a>
+<p class="fine" data-final-left>Price confirmed at checkout</p>
+</div>
 </section>
 </main>
-<div class="sticky away" data-sticky>
-  <div class="p"><b data-price-sticky>₹49,999 + GST</b><span data-left-sticky>3 left at this price</span></div>
-  <a class="btn pri" href="/brokers/app/?buy=annual" data-cta="sticky_annual">Get annual plan</a>
-</div>
 {{FOOTER}}
-{{SCRIPTS}}
+<aside class="phone-bar" hidden>
+<span>
+<b data-price-sticky>Annual plan</b>
+<small data-left-sticky>Price at checkout</small>
+</span>
+<a class="cta" data-cta="sticky_annual" href="/brokers/app/?buy=annual">Get annual plan</a>
+</aside>
+<dialog id="example">
+<button class="close" aria-label="Close preview">×</button>
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="m7 3 3 5-2 2c1.3 2.7 3.3 4.7 6 6l2-2 5 3-1 3c-.3 1-1.3 1.5-2.3 1.4C9.7 20.3 3.7 14.3 2.6 6.3 2.5 5.3 3 4.3 4 4Z"/>
+</svg>
+<h2 id="dialog-title">Contact preview</h2>
+<p class="dialog-listing">
+</p>
+<p>This sample hides the number. With the annual plan, opening a listing with a phone number uses one credit. You can call it again for free.</p>
+<a class="cta" data-cta="example_annual" href="/brokers/app/?buy=annual">Get annual plan</a>
+</dialog>{{SCRIPTS}}
 </body>
 </html>
