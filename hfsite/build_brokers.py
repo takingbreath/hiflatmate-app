@@ -75,11 +75,12 @@ def scripts():
     return f'<script src="/assets/brokers.js?v={ver("assets/brokers.js")}" defer></script>'
 
 
-def page(title, desc, bpage, body, foot=True):
+def page(title, desc, bpage, body, foot=True, css=''):
+    extra = f'\n<link rel="stylesheet" href="/assets/{css}?v={ver("assets/" + css)}">' if css else ''
     return f'''<!doctype html>
 <html lang="en">
 <head>
-{head(title, desc)}
+{head(title, desc)}{extra}
 </head>
 <body data-bpage="{bpage}">
 {header()}
@@ -202,7 +203,7 @@ def app_page():
 <div id="bapp" data-clarity-mask="true"><p class="empty">Loading your dashboard…</p></div>
 <noscript><p class="empty">The dashboard needs JavaScript.</p></noscript>
 </div></main>'''
-    return page('Dashboard · HiFlatmate for brokers', 'Your broker dashboard.', 'app', body)
+    return page('Dashboard · HiFlatmate for Brokers', 'Your broker dashboard.', 'app', body, css='broker-app.css')
 
 
 # ---------- code samples (cURL, Python, Node.js) ----------

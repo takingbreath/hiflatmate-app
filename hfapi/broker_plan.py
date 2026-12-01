@@ -109,6 +109,11 @@ def rupees(paise):
     return '₹' + s + (f'.{p:02d}' if p else '')
 
 
+def billed(a):
+    """The buyer gave the details a tax invoice needs."""
+    return bool(a and a['company'] and a['billing_state'] and a['invoice_email'])
+
+
 def gstin_ok(g):
     """Format and check digit of an Indian GSTIN."""
     if not g or not GSTIN_RE.match(g) or g[:2] not in STATES: return False
@@ -259,7 +264,52 @@ class Broker:
                 'units_total': units_total, 'units_used': units_used, 'units_left': left, 'leads_left': left / 2,
                 'credit_paise': sum(r['paise_left'] for r in cr),
                 'credits': [{'paise_left': r['paise_left'], 'expires_at': r['expires_at']} for r in cr],
-                'active': bool(p) or bool(cr)}
+                'active': bool(p) or bool(cr),
+                'details': billed(a),
+                'invoice_waiting': bool(self.waiting_orders(c, a['id']))}
+
+    # ---- an account exists before any detail is known: payment comes first, invoice details after (owner, 1 Dec 2026)
+    def ensure_account(self, c, uid):
+        a = self.account_row(c, uid)
+        if a: return a
+        now = int(time.time())
+        c.execute('INSERT OR IGNORE INTO broker_accounts(user_id,is_internal,created_at,updated_at) VALUES(?,?,?,?)',
+                  (uid, int(bool(self.internal(c, uid))), now, now))
+        c.commit()
+        return self.account_row(c, uid)
+
+    def waiting_orders(self, c, aid):
+        """Paid orders whose tax invoice waits for the buyer's details."""
+        return c.execute("SELECT o.* FROM broker_orders o LEFT JOIN broker_invoices i ON i.order_id=o.order_id "
+                         "WHERE o.account_id=? AND o.status='paid' AND i.id IS NULL ORDER BY o.paid_at, o.order_id", (aid,)).fetchall()
+
+    def issue_waiting(self, aid, fallback_name=None):
+        """Issue the invoices that wait for details, with the details on record now. Returns the invoices issued."""
+        now, out = int(time.time()), []
+        with closing(self.db()) as c:
+            c.execute('BEGIN IMMEDIATE')
+            a = c.execute('SELECT * FROM broker_accounts WHERE id=?', (aid,)).fetchone()
+            if a and (billed(a) or fallback_name):
+                buyer = dict(a)
+                if not buyer['company']: buyer['company'] = fallback_name
+                for o in self.waiting_orders(c, aid):
+                    out.append(self._invoice(c, buyer, o, now))
+            c.commit()
+        for inv in out: self._mail_invoice(a, inv)
+        return out
+
+    def issue_overdue(self, days=7, now=None):
+        """Daily job: an invoice may not wait for ever. After `days`, issue it with the details on record
+        (the buyer's name from login when no company was given)."""
+        now = now or int(time.time())
+        n = 0
+        with closing(self.db()) as c:
+            rows = c.execute("SELECT DISTINCT o.account_id, u.name FROM broker_orders o LEFT JOIN broker_invoices i ON i.order_id=o.order_id "
+                             "JOIN broker_accounts a ON a.id=o.account_id LEFT JOIN users u ON u.id=a.user_id "
+                             "WHERE o.status='paid' AND i.id IS NULL AND o.paid_at<?", (now - days * DAY,)).fetchall()
+        for r in rows:
+            n += len(self.issue_waiting(r['account_id'], fallback_name=r['name'] or 'Customer'))
+        return n
 
     def save_billing(self, c, uid, b):
         company = str(b.get('company') or '').strip()[:120]
@@ -280,7 +330,9 @@ class Broker:
             c.execute('INSERT INTO broker_accounts(user_id,company,gstin,billing_state,invoice_email,is_internal,created_at,updated_at) '
                       'VALUES(?,?,?,?,?,?,?,?)', (uid, company, gstin or None, state, email, int(bool(self.internal(c, uid))), now, now))
         c.commit()
-        return self.account_row(c, uid)
+        a = self.account_row(c, uid)
+        if self.waiting_orders(c, a['id']): self.issue_waiting(a['id'])
+        return a
 
     # ---- orders
     def quote(self, c, a, kind, credit_paise=None, now=None):
@@ -348,10 +400,10 @@ class Broker:
                                 (a['id'], oid, o['taxable_paise'], o['taxable_paise'], now + YEAR, now))
                 c.execute('INSERT INTO broker_ledger(account_id,delta_paise,reason,order_id,credit_id,at) VALUES(?,?,?,?,?,?)',
                           (a['id'], o['taxable_paise'], 'topup', oid, cur.lastrowid, now))
-            inv = self._invoice(c, a, o, now)
+            inv = self._invoice(c, a, o, now) if billed(a) else None   # else it waits for the buyer's details
             c.commit()
         props = {**PRODUCT, 'order_id': oid, 'kind': o['kind'], 'value': o['taxable_paise'] / 100, 'gst': o['gst_paise'] / 100,
-                 'total': o['amount'] / 100, 'currency': 'INR', 'via': via, 'renewal': bool(o['renewal']), 'invoice': inv['number']}
+                 'total': o['amount'] / 100, 'currency': 'INR', 'via': via, 'renewal': bool(o['renewal']), 'invoice': inv['number'] if inv else None}
         self.ph('broker_paid' if o['kind'] == 'annual' else 'broker_credit_topup', o['user_id'], props,
                 {'broker': True, 'broker_company': a['company']})
         self._mail_paid(a, o, inv)
@@ -362,7 +414,7 @@ class Broker:
         seq = (c.execute('SELECT MAX(seq) FROM broker_invoices WHERE fy=?', (fy,)).fetchone()[0] or 0) + 1
         number = f'HFB/{fy}/{seq:04d}'
         s = self.seller()
-        buyer_state = (a['gstin'] or '')[:2] or a['billing_state']
+        buyer_state = (a['gstin'] or '')[:2] or a['billing_state'] or s['state_code']   # no state given: the supplier's
         intra = buyer_state == s['state_code']
         tax = o['gst_paise']
         cg = tax // 2 if intra else 0
@@ -403,16 +455,25 @@ h1{{font-size:22px;margin:0 0 4px}}table{{width:100%;border-collapse:collapse;ma
 
     def _mail_paid(self, a, o, inv):
         what = 'annual plan' if o['kind'] == 'annual' else 'lead credit'
+        name = a['company'] or f"account {a['id']}"
+        note = f"Invoice {inv['number']}." if inv else 'Invoice waits for the buyer to add invoice details (issued automatically after 7 days).'
+        self._send_bg([('support@hiflatmate.com', f"Broker sale: {what} {rupees(o['amount'])} ({name})",
+                        f"{name} paid {rupees(o['amount'])} for the {what}. {note} Order {o['order_id']}.\n")])
+        if inv: self._mail_invoice(a, inv, o)
+
+    def _mail_invoice(self, a, inv, o=None):
+        if not a['invoice_email']: return
         url = f"{self.site}/api/broker/invoice/{inv['number'].replace('/', '_')}"
-        text = (f"Thank you. Your HiFlatmate for Brokers {what} is active.\n\n"
-                f"Amount paid: {rupees(o['amount'])} ({rupees(o['taxable_paise'])} + GST {rupees(o['gst_paise'])}).\n"
-                f"Tax invoice {inv['number']}: {url} (sign in to open it).\n\nYour dashboard: {self.site}/brokers/app/\n\n"
+        text = (f"Thank you for your payment to HiFlatmate for Brokers.\n\n"
+                f"Amount paid: {rupees(inv['total_paise'])} ({rupees(inv['taxable_paise'])} + GST "
+                f"{rupees(inv['total_paise'] - inv['taxable_paise'])}).\n"
+                f"Tax invoice {inv['number']}: {url} (log in to open it).\n\nYour dashboard: {self.site}/brokers/app/\n\n"
                 'Questions: reply to this email or write to support@hiflatmate.com.\n')
+        self._send_bg([(a['invoice_email'], f"HiFlatmate for Brokers: tax invoice {inv['number']}", text)])
+
+    def _send_bg(self, mails):
         def go():
-            for to, subj, body in ((a['invoice_email'], f"HiFlatmate for Brokers: payment received ({inv['number']})", text),
-                                   ('support@hiflatmate.com', f"Broker sale: {what} {rupees(o['amount'])} ({a['company']})",
-                                    f"{a['company']} paid {rupees(o['amount'])} for the {what}. Invoice {inv['number']}. Order {o['order_id']}.\n")):
-                if not to: continue
+            for to, subj, body in mails:
                 try: self.send_mail(to, subj, '<pre style="font:14px/1.5 Arial,sans-serif;white-space:pre-wrap">' + escape(body) + '</pre>', body)
                 except Exception as e: print('broker mail failed', type(e).__name__, e)
         threading.Thread(target=go, daemon=True).start()
@@ -807,8 +868,7 @@ def register(app, b: Broker, user, limit, ip, src_of):
         await b.release_stale()
         if not b.E('RAZORPAY_KEY_ID'): raise HTTPException(503, 'Payments open very soon. Please check back in a little while.')
         with closing(b.db()) as c:
-            a = b.account_row(c, u['id'])
-            if not a or not a['billing_state']: raise HTTPException(400, 'Please add your billing details first.')
+            a = b.ensure_account(c, u['id'])   # payment first; invoice details are asked after it
             pending = c.execute("SELECT order_id FROM broker_orders WHERE user_id=? AND status='created' AND created_at>?",
                                 (u['id'], int(time.time()) - HOLD)).fetchall()
         for p in pending:
@@ -842,7 +902,7 @@ def register(app, b: Broker, user, limit, ip, src_of):
         phone = re.sub(r'\D', '', u.get('phone') or '')
         return J({'order_id': o['id'], 'key_id': b.E('RAZORPAY_KEY_ID'), 'amount': q['total_paise'], 'currency': 'INR',
                   'description': 'HiFlatmate for Brokers: ' + label,
-                  'prefill': {'contact': ('+91' + phone[-10:]) if len(phone) >= 10 else '', 'email': a['invoice_email'] or u.get('email') or '', 'name': a['company'] or ''},
+                  'prefill': {'contact': ('+91' + phone[-10:]) if len(phone) >= 10 else '', 'email': a['invoice_email'] or u.get('email') or '', 'name': a['company'] or u.get('name') or ''},
                   'breakdown': {'taxable_paise': q['taxable_paise'], 'gst_paise': q['gst_paise'], 'total_paise': q['total_paise']}})
 
     @app.post('/api/broker/pay/verify')

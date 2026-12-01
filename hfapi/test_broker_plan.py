@@ -171,6 +171,30 @@ class BrokerTests(unittest.TestCase):
         self.client.cookies.clear(); self.user(1)
         self.assertEqual(self.client.get('/api/broker/invoice/' + inv[1]['number'].replace('/', '_')).status_code, 404)
 
+    def test_pay_first_then_invoice_details(self):
+        """Owner, 1 Dec 2026: payment comes first; the tax invoice waits for the details, then uses them."""
+        self.user()
+        o, v = self.pay()                                  # no billing details at all
+        self.assertEqual(v['account']['plan'], 'annual')
+        self.assertTrue(v['account']['invoice_waiting']); self.assertFalse(v['account']['details'])
+        self.assertEqual(self.sql('SELECT COUNT(*) n FROM broker_invoices')[0]['n'], 0)
+        self.billing(state='01')                           # Jammu and Kashmir, the seller's state: CGST + SGST
+        inv = [json.loads(r['data']) for r in self.sql('SELECT data FROM broker_invoices')]
+        self.assertEqual(len(inv), 1)
+        self.assertEqual(inv[0]['buyer']['name'], 'Acme Realty'); self.assertEqual(inv[0]['total_paise'], o['amount'])
+        self.assertTrue(inv[0]['cgst_paise'] and inv[0]['sgst_paise'] and not inv[0]['igst_paise'])
+        self.assertFalse(self.client.get('/api/broker/me').json()['account']['invoice_waiting'])
+        self.billing(state='29')                           # a later change does not issue a second invoice
+        self.assertEqual(self.sql('SELECT COUNT(*) n FROM broker_invoices')[0]['n'], 1)
+
+    def test_waiting_invoice_issued_after_seven_days(self):
+        self.user(); self.pay(kind='credit', credit_paise=500000)
+        self.assertEqual(api.broker.issue_overdue(), 0)    # too early
+        self.assertEqual(api.broker.issue_overdue(now=int(time.time()) + 8 * 86400), 1)
+        d = json.loads(self.sql('SELECT data FROM broker_invoices')[0]['data'])
+        self.assertEqual(d['buyer']['name'], 'Customer'); self.assertTrue(d['igst_paise'] == 0 and d['cgst_paise'])   # supplier's state
+        self.assertEqual(api.broker.issue_overdue(now=int(time.time()) + 9 * 86400), 0)
+
     def test_gstin_check(self):
         self.assertTrue(bp.gstin_ok('01AANCP6432F1ZM'))
         self.assertFalse(bp.gstin_ok('01AANCP6432F1ZX'))
