@@ -118,23 +118,23 @@ def lede(nums):
 
 
 def proof(nums):
-    tiles = []
-    if nums.get('monthly', 0) >= 2000: tiles.append(('Thousands', 'of new listings every month'))
-    elif nums.get('monthly', 0) >= 1000: tiles.append(('1,000+', 'new listings every month'))
-    if nums.get('areas', 0) >= 50: tiles.append((f"{nums['areas'] // 50 * 50}+", 'areas across Bangalore'))
-    tiles.append(('Direct', 'from owners and tenants'))
-    cells = ''.join(f'<div class="stat"><b>{esc(n)}</b><span>{esc(l)}</span></div>' for n, l in tiles)
-    return f'<section class="proof" data-sec="proof" aria-label="In numbers"><div class="wrap"><div class="stats">{cells}</div></div></section>'
+    """Plain numbers under the hero button (not tiles: a coloured tile reads as a button)."""
+    cells = []
+    if nums.get('monthly', 0) >= 2000: cells.append(('Thousands', 'new listings a month'))
+    elif nums.get('monthly', 0) >= 1000: cells.append(('1,000+', 'new listings a month'))
+    if nums.get('areas', 0) >= 50: cells.append((f"{nums['areas'] // 50 * 50}+", 'areas in Bangalore'))
+    cells.append(('Direct', 'from owners and tenants'))
+    return '<dl class="proof" data-sec="proof">' + ''.join(f'<div><dt>{esc(n)}</dt><dd>{esc(l)}</dd></div>' for n, l in cells) + '</dl>'
 
 
 # ---------- example rows (real public facts of recent places; contacts masked) ----------
 EXAMPLES = [
-    {'place_id': 'ex1', 'kind': 'Whole flat for rent', 'area': 'HSR Layout', 'bhk': 2, 'rent': 32000, 'has_phone': True, 'status': 'live'},
-    {'place_id': 'ex2', 'kind': 'Room in shared flat', 'area': 'Bellandur', 'bhk': 3, 'rent': 16000, 'has_phone': True, 'status': 'live'},
-    {'place_id': 'ex3', 'kind': 'Whole flat for rent', 'area': 'Whitefield', 'bhk': 1, 'rent': 22000, 'has_phone': True, 'status': 'live'},
-    {'place_id': 'ex4', 'kind': 'Room in shared flat', 'area': 'Koramangala', 'bhk': 2, 'rent': 18500, 'has_phone': True, 'status': 'live'},
-    {'place_id': 'ex5', 'kind': 'Whole flat for rent', 'area': 'Marathahalli', 'bhk': 3, 'rent': 41000, 'has_phone': True, 'status': 'live'},
-    {'place_id': 'ex6', 'kind': 'Room in shared flat', 'area': 'Electronic City', 'bhk': 2, 'rent': 12500, 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex1', 'kind': 'Whole flat for rent', 'area': 'HSR Layout', 'bhk': 2, 'rent': 32000, 'furn': 'Semi furnished', 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex2', 'kind': 'Room in shared flat', 'area': 'Bellandur', 'bhk': 3, 'rent': 16000, 'furn': 'Fully furnished', 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex3', 'kind': 'Whole flat for rent', 'area': 'Whitefield', 'bhk': 1, 'rent': 22000, 'furn': None, 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex4', 'kind': 'Room in shared flat', 'area': 'Koramangala', 'bhk': 2, 'rent': 18500, 'furn': 'Fully furnished', 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex5', 'kind': 'Whole flat for rent', 'area': 'Marathahalli', 'bhk': 3, 'rent': 41000, 'furn': 'Semi furnished', 'has_phone': True, 'status': 'live'},
+    {'place_id': 'ex6', 'kind': 'Room in shared flat', 'area': 'Electronic City', 'bhk': 2, 'rent': 12500, 'furn': None, 'has_phone': True, 'status': 'live'},
 ]
 
 
@@ -165,38 +165,89 @@ def recent(feed, n, need_phone=True):
     return out if len(out) >= min(n, 4) else EXAMPLES[:n]
 
 
-AGES = ['Just now', '3 min ago', '9 min ago', '16 min ago', '24 min ago']
+def icon(p):
+    k = p.get('kind') or ''
+    if k.startswith('Whole'):
+        b = str(p.get('bhk') or '').replace('.0', '')
+        return f'<span class="ic ic-flat">{esc(b) or "1"}<small>BHK</small></span>'
+    return f'<span class="ic ic-room">{"PG" if k.startswith("PG") else "Room"}</span>'
 
 
-def feed_row(p, age):
-    return (f'<li class="frow"><div class="l1"><b>{esc(short_type(p))}</b><span class="ago">{esc(age)}</span></div>'
-            f'<div class="l2">{esc(p.get("area"))} · {inr(p["rent"])}</div></li>')
+def wrow(p, tag):
+    """One row of the product list. tag: 'new', 'today', 'yesterday' or 'taken'."""
+    sub = ' · '.join(x for x in (p.get('area'), p.get('furn')) if x)
+    t = {'new': '<span class="tag new">New</span>', 'today': '<span class="tag">Today</span>',
+         'yesterday': '<span class="tag">Yesterday</span>', 'taken': '<span class="tag taken">Taken</span>'}[tag]
+    act = '<span class="wcall off">–</span>' if tag == 'taken' else '<span class="wcall">Call</span>'
+    return (f'<li class="wr{" is-taken" if tag == "taken" else ""}">{icon(p)}<div class="wt"><b>{esc(short_type(p))}</b><span>{esc(sub)}</span></div>'
+            f'<div class="wrent">{inr(p["rent"])}</div>{t}{act}</li>')
 
 
-def phone(feed):
+def hero_visual(feed):
+    """The real product, not a device drawing: the broker's list of new places, an opened lead and the morning email."""
     ps = recent(feed, 16)
-    first = ''.join(feed_row(p, AGES[i]) for i, p in enumerate(ps[:5]))
-    pool = [{'t': short_type(p), 'a': p.get('area'), 'r': inr(p['rent'])} for p in ps[5:]] or \
-           [{'t': short_type(p), 'a': p.get('area'), 'r': inr(p['rent'])} for p in EXAMPLES]
-    return (f'<div class="phone" role="img" aria-label="Example: a phone shows new listings arriving at the top, each with type, area and rent. '
-            f'One is opened and shows a masked phone number with Call and WhatsApp buttons.">'
-            f'<div class="scr"><div class="ptop"><span class="live" aria-hidden="true"></span>New listings · Bangalore</div>'
-            f'<ul class="feed" data-feed aria-hidden="true">{first}</ul></div></div>'
-            f'<script type="application/json" data-feed-pool>{json.dumps(pool, ensure_ascii=False)}</script>'
-            '<p class="cap">Example. Numbers are masked on this page.</p>')
+    rows = ps[:5]
+    tags = ['new', 'new', 'today', 'taken', 'today']
+    lst = ''.join(wrow(p, tags[i]) for i, p in enumerate(rows))
+    lead = rows[0]
+    pool = [{'h': icon(p), 't': short_type(p), 's': ' · '.join(x for x in (p.get('area'), p.get('furn')) if x), 'r': inr(p['rent'])}
+            for p in (ps[5:] or EXAMPLES)]
+    return f'''<div class="hv" role="img" aria-label="Example of the broker dashboard: a list of new flats and rooms with rent and a Call button, an opened listing with a masked phone number and Call and WhatsApp buttons, and the morning email with new places in your areas.">
+  <div class="win" aria-hidden="true">
+    <div class="wbar"><i></i><i></i><i></i><span>hiflatmate.com/brokers</span></div>
+    <div class="wtool"><span class="fchip on">All areas</span><span class="fchip">Any type</span><span class="fchip">₹10k to ₹60k</span><span class="fchip">With phone</span></div>
+    <ul class="wlist" data-wlist>{lst}</ul>
+  </div>
+  <div class="float flead" aria-hidden="true">
+    <div class="fl-h"><span class="dot"></span>Lead opened</div>
+    <b>{esc(short_type(lead))} · {esc(lead.get("area"))}</b>
+    <span class="fl-r">{inr(lead["rent"])} a month</span>
+    <div class="fl-n">+91 98xxx xxxxx</div>
+    <div class="fl-b"><span class="b call">Call</span><span class="b wa">WhatsApp</span></div>
+  </div>
+  <div class="float fmail" aria-hidden="true"><span class="env"></span><div><b>9:00 AM · Your morning email</b><span>14 new places in your areas</span></div></div>
+  <script type="application/json" data-wpool>{json.dumps(pool, ensure_ascii=False)}</script>
+</div>'''
 
 
-def screen(feed):
+def bento_list(feed):
     ps = recent(feed, 16)
-    ps = ps[8:12] if len(ps) >= 12 else ps   # other places than the hero phone shows
-    rows = []
-    ages = ['12 min ago', '38 min ago', '1 h ago', '2 h ago']
-    for i, p in enumerate(ps[:4]):
-        taken = i == 2
-        act = '<span class="taken">Taken</span>' if taken else '<span class="call">Call</span>'
-        rows.append(f'<div class="srow{" is-taken" if taken else ""}"><div class="what"><b>{esc(short_type(p))}</b><span>{esc(p.get("area"))}</span></div>'
-                    f'<div class="rent">{inr(p["rent"])}</div><div class="when">{ages[i]}</div><div class="act">{act}</div></div>')
-    return '<div class="sbody">' + ''.join(rows) + '</div>'
+    ps = ps[8:13] if len(ps) >= 13 else ps[:5]
+    return '<ul class="wlist mini" aria-hidden="true">' + ''.join(wrow(p, t) for p, t in zip(ps, ['new', 'new', 'today', 'today', 'yesterday'])) + '</ul>'
+
+
+BASE_PAISE, STEP_PAISE, SLOTS = 4999900, 500000, 3   # as hfapi/broker_plan.py (START, STEP, slots per step)
+
+
+def short_inr(paise):
+    return inr(paise // 100)
+
+
+def ladder(price_paise=BASE_PAISE, left=SLOTS, slots=SLOTS):
+    """The price staircase (owner, 1 Dec 2026: "the thing the other guy uses"): sold steps struck with a tick, the
+    current step in butter with one dot per place (filled = still open), the next steps rising and fading.
+    brokers.js redraws it from /api/broker/price with the same markup."""
+    past = max(0, (price_paise - BASE_PAISE) // STEP_PAISE)
+    steps = []
+    for k in range(min(past, 2), 0, -1): steps.append(('past', price_paise - k * STEP_PAISE))
+    steps.append(('now', price_paise))
+    k = 1
+    while len(steps) < 6: steps.append(('next', price_paise + k * STEP_PAISE)); k += 1
+    cols = []
+    for i, (kind, p) in enumerate(steps):
+        h = 30 + i * 9
+        if kind == 'past':
+            inner = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            lab = f'<s>{short_inr(p)}</s>'
+        elif kind == 'now':
+            inner = ''.join(f'<i class="{"open" if j < left else "sold"}"></i>' for j in range(slots))
+            lab = f'<b>{short_inr(p)}</b>'
+        else:
+            inner, lab = '', short_inr(p)
+        cols.append(f'<div class="st {kind}"><span class="pr">{lab}</span><span class="bar" style="height:{h}px">{inner}</span></div>')
+    cap = f'<b>{left} of {slots} left at {short_inr(price_paise)}.</b> Price rises {short_inr(STEP_PAISE)} after every {slots} sales.'
+    return (f'<div class="ladder" data-ladder><div class="steps" role="img" aria-label="Price steps: {left} of {slots} plans left at {short_inr(price_paise)}, '
+            f'then {short_inr(price_paise + STEP_PAISE)}.">{"".join(cols)}</div><p class="lcap" data-ladder-cap>{cap}</p></div>')
 
 
 def landing(feed):
@@ -204,8 +255,8 @@ def landing(feed):
     tpl = open(os.path.join(HERE, 'brokers.tpl.html'), encoding='utf-8').read()
     parts = {'HEAD': head('HiFlatmate for brokers: find new clients before other brokers do',
                           'New flat and flatmate listings in Bangalore every day, from owners and tenants, with the number to call. One annual plan for rental brokers.'),
-             'HEADER': header(), 'FOOTER': footer(), 'SCRIPTS': scripts(), 'LEDE': esc(lede(nums)), 'PHONE': phone(feed),
-             'PROOF': proof(nums), 'SCREEN': screen(feed)}
+             'HEADER': header(), 'FOOTER': footer(), 'SCRIPTS': scripts(), 'LEDE': esc(lede(nums)), 'HERO_VISUAL': hero_visual(feed),
+             'PROOF': proof(nums), 'BENTO_LIST': bento_list(feed), 'LADDER': ladder()}
     for k, v in parts.items(): tpl = tpl.replace('{{' + k + '}}', v)
     assert '{{' not in tpl, 'unfilled placeholder in brokers.tpl.html'
     return tpl
@@ -320,23 +371,24 @@ def api_landing(feed):
 <div class="crow new"><span>{esc(p.get("area"))}</span><span>{esc("Whole flat" if str(p.get("kind") or "").startswith("Whole") else "Room")}</span><span>{inr(p.get("rent") or 0)}</span></div></div>
 </div>
 </div></section>
-<section class="sec" data-sec="api_price"><div class="wrap">
+<section class="sec" id="pricing" data-sec="api_price"><div class="wrap pgrid">
+<div class="pleft">
 <h2>Pay per contact. Nothing else.</h2>
-<div class="pcard api">
+<p class="sub">Made for developers at broker firms and property apps.</p>
+<div class="devlist">
+<div><h3>REST and JSON</h3><p>Bearer key, one base URL, clear error codes.</p></div>
+<div><h3>Only what changed</h3><p>Send <code>updated_since</code> and get new and closed places since your last call.</p></div>
+<div><h3>Safe to retry</h3><p>A second unlock of the same place returns the same data and costs nothing.</p></div>
+</div>
+<p class="apilink"><a href="/brokers/api/docs/" data-cta="api_docs_link">Read the API docs</a> · Need the annual plan instead? <a href="/brokers/">See the plan</a></p>
+</div>
+<div class="pcard">
+<div class="pname">API credits</div>
 <div class="amt">₹200 <small>+ GST per contact</small></div>
 <p class="muted">₹100 + GST when the place has no phone number. Each place is charged once.</p>
 <ul><li>Search and place details are free</li><li>Prepaid credits from ₹5,000 + GST</li><li>Credits stay valid for 365 days</li><li>Closed places are never charged</li><li>GST invoice for every top-up</li></ul>
 <a class="btn pri lg wide" href="/brokers/app/?buy=credits" data-cta="api_price_key">Get an API key</a>
 </div>
-</div></section>
-<section class="sec" data-sec="api_dev"><div class="wrap">
-<h2>Made for developers</h2>
-<div class="cards3">
-<div class="gcard"><h3>REST and JSON</h3><p>Bearer key, one base URL, clear error codes.</p></div>
-<div class="gcard"><h3>Only what changed</h3><p>Send <code>updated_since</code> and get new and closed places since your last call.</p></div>
-<div class="gcard"><h3>Safe to retry</h3><p>A second unlock of the same place returns the same data and costs nothing.</p></div>
-</div>
-<p class="apilink"><a href="/brokers/api/docs/" data-cta="api_docs_link">Read the API docs</a> · Need the annual plan for your team instead? <a href="/brokers/">See the plan</a></p>
 </div></section>
 </main>'''
     return page('HiFlatmate API: Bangalore rental listings as JSON', 'Bangalore flat and room listings as JSON. Search for free, pay ₹200 + GST per contact you unlock, charged once per place.', 'api', body)

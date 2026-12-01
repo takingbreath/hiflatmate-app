@@ -68,41 +68,47 @@
     if (!vis) new IntersectionObserver(function (es) { vis = es[0].isIntersecting; upd(); }, { threshold: 0.2 }).observe(el);
     document.addEventListener('visibilitychange', upd); upd();
   }
-  // hero phone: new listings drop in at the top; every third one is opened and shows a masked number
-  function phoneFeed() {
-    var ul = $('[data-feed]'), poolEl = $('[data-feed-pool]');
+  // hero: new places drop into the product list at the top, the oldest row leaves at the bottom
+  function heroFeed() {
+    var ul = $('[data-wlist]'), poolEl = $('[data-wpool]');
     if (!ul || !poolEl || reduce) return;
     var pool = []; try { pool = JSON.parse(poolEl.textContent) || []; } catch (e) {}
     if (!pool.length) return;
-    var i = 0, n = 0, timer = null, ages = [0, 3, 9, 16, 24];
-    function ago(m) { return m <= 0 ? 'Just now' : m + ' min ago'; }
-    function row(it) {
-      var li = document.createElement('li'); li.className = 'frow in fresh';
-      li.innerHTML = '<div class="l1"><b>' + esc(it.t) + '</b><span class="ago">Just now</span></div><div class="l2">' + esc(it.a) + ' · ' + esc(it.r) + '</div>';
-      return li;
-    }
+    var i = 0, timer = null;
     function drop(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
-    function open(li) {
-      li.classList.add('tap');
-      var d = document.createElement('div'); d.className = 'open';
-      d.innerHTML = '<span class="num">+91 98xxx xxxxx</span><span class="b call">Call</span><span class="b wa">WhatsApp</span>';
-      li.appendChild(d);
-      setTimeout(function () { li.classList.add('opened'); }, 350);
-      setTimeout(function () { li.classList.remove('opened', 'tap'); setTimeout(function () { drop(d); }, 400); }, 2600);
-    }
     function step() {
-      var rows = $$('.frow', ul);
-      ages = [0].concat(ages.map(function (m) { return m + 2 + Math.floor(Math.random() * 3); })).slice(0, 5);
-      var li = row(pool[i++ % pool.length]);
+      var it = pool[i++ % pool.length];
+      var li = document.createElement('li'); li.className = 'wr in flash';
+      li.innerHTML = it.h + '<div class="wt"><b>' + esc(it.t) + '</b><span>' + esc(it.s) + '</span></div><div class="wrent">' + esc(it.r) +
+        '</div><span class="tag new">New</span><span class="wcall">Call</span>';
       ul.insertBefore(li, ul.firstChild);
-      $$('.frow', ul).forEach(function (r, k) { var a = $('.ago', r); if (a) a.textContent = ago(ages[k] != null ? ages[k] : 30); });
       requestAnimationFrame(function () { requestAnimationFrame(function () { li.classList.remove('in'); }); });
-      if (rows.length >= 5) { var last = rows[rows.length - 1]; last.classList.add('out'); setTimeout(function () { drop(last); }, 450); }
-      n++;
-      if (n % 3 === 0) setTimeout(function () { open(li); }, 900);
-      timer = setTimeout(step, n % 3 === 0 ? 4400 : 2300);
+      var rows = $$('.wr', ul);
+      // the third row stops being "New"; the list keeps five rows
+      if (rows[2]) { var t = $('.tag.new', rows[2]); if (t) { t.className = 'tag'; t.textContent = 'Today'; } }
+      if (rows.length > 5) { var last = rows[rows.length - 1]; last.classList.add('in'); setTimeout(function () { drop(last); }, 520); }
+      timer = setTimeout(step, 3600);
     }
-    whenVisible(ul, function () { timer = setTimeout(step, 1200); }, function () { clearTimeout(timer); });
+    whenVisible(ul, function () { timer = setTimeout(step, 1800); }, function () { clearTimeout(timer); });
+  }
+  // price staircase: same markup as build_brokers.ladder(), drawn from the live price
+  var BASE = 4999900;
+  function drawLadder(p) {
+    var box = $('[data-ladder]'); if (!box || !p || p.left_at_price == null) return;
+    var step = (p.next_price_paise || p.price_paise + 500000) - p.price_paise, slots = p.slots_per_step || 3, left = p.left_at_price;
+    var past = Math.max(0, Math.round((p.price_paise - BASE) / step)), steps = [];
+    for (var k = Math.min(past, 2); k > 0; k--) steps.push(['past', p.price_paise - k * step]);
+    steps.push(['now', p.price_paise]);
+    for (k = 1; steps.length < 6; k++) steps.push(['next', p.price_paise + k * step]);
+    var tick = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    $('.steps', box).innerHTML = steps.map(function (s, i) {
+      var inner = '', lab = money(s[1]);
+      if (s[0] === 'past') { inner = tick; lab = '<s>' + lab + '</s>'; }
+      else if (s[0] === 'now') { for (var j = 0; j < slots; j++) inner += '<i class="' + (j < left ? 'open' : 'sold') + '"></i>'; lab = '<b>' + lab + '</b>'; }
+      return '<div class="st ' + s[0] + '"><span class="pr">' + lab + '</span><span class="bar" style="height:' + (30 + i * 9) + 'px">' + inner + '</span></div>';
+    }).join('');
+    $('.steps', box).setAttribute('aria-label', 'Price steps: ' + left + ' of ' + slots + ' plans left at ' + money(p.price_paise) + ', then ' + money(p.price_paise + step) + '.');
+    $('[data-ladder-cap]', box).innerHTML = '<b>' + left + ' of ' + slots + ' left at ' + money(p.price_paise) + '.</b> Price rises ' + money(step) + ' after every ' + slots + ' sales.';
   }
   function landing() {
     var u = new URL(location.href);
@@ -111,24 +117,23 @@
     loadPrice().then(function (p) {
       if (!p) return;
       calcCost = p.total_paise || calcCost;
-      $$('[data-price-text]').forEach(function (el) { el.textContent = money(p.price_paise) + ' + GST a year'; });
-      $$('[data-price-amt]').forEach(function (el) { el.textContent = money(p.price_paise); });
-      $$('[data-price-sticky]').forEach(function (el) { el.textContent = money(p.price_paise) + ' + GST'; });
-      if (p.left_at_price != null) {
-        $$('[data-left-text]').forEach(function (el) { el.textContent = ' · ' + p.left_at_price + ' left at this price'; });
-        $$('[data-ladder-line]').forEach(function (el) {
-          el.textContent = 'The price goes up by ₹5,000 after every ' + (p.slots_per_step || 3) + ' sales. ' + p.left_at_price + ' left at ' + money(p.price_paise) + '.';
-        });
-      }
+      var amt = money(p.price_paise), left = p.left_at_price != null ? p.left_at_price + ' left at this price' : '';
+      $$('[data-price-text]').forEach(function (el) { el.textContent = amt + ' + GST a year.'; });
+      $$('[data-price-amt]').forEach(function (el) { el.textContent = amt; });
+      $$('[data-price-sticky]').forEach(function (el) { el.textContent = amt + ' + GST'; });
+      $$('[data-left-text]').forEach(function (el) { el.textContent = left ? left + '.' : ''; });
+      $$('[data-left-sticky]').forEach(function (el) { el.textContent = left || 'Annual plan'; });
+      $$('[data-final-left]').forEach(function (el) { el.textContent = amt + ' + GST a year.' + (left ? ' ' + left + '.' : ''); });
+      drawLadder(p);
       calc();
     });
     sectionViews();
-    phoneFeed();
+    heroFeed();
     // the phone bar at the bottom shows only after the hero button has left the screen
     var bar = $('[data-sticky]'), heroCta = $('.hero .cta');
     if (bar && heroCta && 'IntersectionObserver' in window) {
       new IntersectionObserver(function (es) { bar.classList.toggle('away', es[0].isIntersecting); }).observe(heroCta);
-    }
+    } else if (bar) bar.classList.remove('away');
     // payback line: one deal at one month's rent
     var box = $('[data-calc]'), used = false;
     function calc() {
@@ -136,7 +141,6 @@
       var rent = +$('[data-in=rent]', box).value, cost = calcCost / 100;
       var n = Math.max(1, Math.ceil(cost / rent));
       $('[data-out=rent]', box).textContent = inr(rent);
-      $('[data-out=earn]', box).textContent = inr(rent);
       $('[data-out=cost]', box).textContent = inr(Math.round(cost));
       $('[data-out=deals]', box).textContent = n + (n === 1 ? ' deal' : ' deals');
     }
