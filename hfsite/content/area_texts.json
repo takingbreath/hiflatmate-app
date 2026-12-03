@@ -564,6 +564,454 @@
    ],
    "reviewed": "2026-11-20",
    "review_note": "Local orientation checked against the listed sources. No fixed commute times, neighbourhood-wide service or safety claims, availability guarantees, or static rent/count figures. Listing and building details must be checked individually."
+  },
+  "Bannerghatta Road": {
+   "guide": "Bannerghatta Road is a long main road in south Bangalore. It branches off Hosur Road near Adugodi and runs south past Jayanagar, Bilekahalli, Arekere, Hulimavu and Gottigere. Further south it passes Bannerghatta National Park. IIM Bangalore and several large hospitals are on the road. JP Nagar and BTM Layout lie beside its northern part. Apartment blocks, PGs and shared flats fill the side roads.\n\nThe open section of the Pink Line runs along the northern part of the road. Its stations include Kalena Agrahara, Hulimavu, Bilekahalli (IIM-B) and Jayadeva Hospital. This section opened in November 2026 and ends at Suddaguntepalya. At Jayadeva Hospital you can change to the Yellow Line. The underground part of the Pink Line is still under construction. Further south, the road has no metro station.\n\nThe road is long, so the part you live on matters. Traffic on Bannerghatta Road is slow at peak hours. Check how far the flat is from the main road and from a station. Test the trip to your office at the time you will travel. Ask about the deposit, the agreement and what maintenance covers.",
+   "commute": "Nearby offices include HSBC at RMZ Futura. For Electronic City, take the Pink Line to Jayadeva Hospital and change to the Yellow Line. Trips to the Outer Ring Road tech parks go by road.",
+   "faqs": [
+    {
+     "q": "Is there a metro on Bannerghatta Road?",
+     "a": "Yes. The Pink Line runs along the northern part of the road, with stations from Kalena Agrahara to Jayadeva Hospital. It opened in November 2026."
+    },
+    {
+     "q": "Is the whole Pink Line open?",
+     "a": "No. Only the elevated section from Kalena Agrahara to Suddaguntepalya is open. The underground section is still under construction."
+    },
+    {
+     "q": "Which areas are near Bannerghatta Road?",
+     "a": "JP Nagar and BTM Layout are the closest areas on this site. Electronic City and HSR Layout are further to the east."
+    },
+    {
+     "q": "Which part of the road should I choose?",
+     "a": "Choose a part close to your office or to a Pink Line station. South of Kalena Agrahara there is no station, so check the trip by road."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Bannerghatta_Road",
+    "https://en.wikipedia.org/wiki/Pink_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the road's route, landmarks and the open Pink Line stations against Wikipedia; the text avoids commute times, rent figures, safety claims and unconfirmed station dates."
+  },
+  "Hennur": {
+   "guide": "Hennur is a residential area in north-east Bangalore. Hennur Main Road runs through it and continues south through Kalyan Nagar. The Outer Ring Road crosses Hennur Main Road here. Thanisandra and Kalyan Nagar are its close neighbours. Many tenants work at Manyata Tech Park, which is a short ride away. New apartment blocks, independent houses and PGs are all common.\n\nHennur has no open metro station. The nearest open stations are Baiyappanahalli and Benniganahalli on the Purple Line, more than 5 km away. The Purple Line runs west to MG Road and east to Whitefield. The Blue Line to the airport is under construction, with a station planned at Kalyan Nagar. We give no date. For now, most people travel by road.\n\nHennur Main Road and the Outer Ring Road slow down at peak hours. Test the trip to your office at the time you will travel. Ask how far the flat is from Hennur Main Road and from the nearest bus stop. Check who shares the bathroom. Ask about the deposit and what maintenance covers before you pay.",
+   "commute": "Nearby offices include Cognizant, Target and LTIMindtree at Manyata Embassy Business Park. Bagmane Tech Park and the Whitefield side are further, and the trip goes by road.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Hennur?",
+     "a": "No. The nearest open stations are Baiyappanahalli and Benniganahalli on the Purple Line, more than 5 km away."
+    },
+    {
+     "q": "Which offices are close to Hennur?",
+     "a": "Manyata Embassy Business Park is the closest large work area. Offices there include Cognizant, ANZ and Fidelity Investments."
+    },
+    {
+     "q": "Which areas are next to Hennur?",
+     "a": "Kalyan Nagar and Thanisandra are the closest areas on this site. CV Raman Nagar and KR Puram are further south."
+    },
+    {
+     "q": "What should I check before I rent in Hennur?",
+     "a": "Test the trip to your office at peak hours. Ask how far the flat is from Hennur Main Road, and confirm the deposit and the agreement."
+    }
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/12468364695",
+    "https://en.wikipedia.org/wiki/Kalyan_Nagar"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the location on OpenStreetMap and Hennur Road through Kalyan Nagar on Wikipedia; the text avoids commute times, rent figures, safety claims and any Blue Line date."
+  },
+  "Horamavu": {
+   "guide": "Horamavu is a residential area in east Bangalore. Its neighbours include Kalyan Nagar, Banaswadi, Ramamurthy Nagar and Kalkere. The area has two lakes, Horamavu Lake and Horamavu Agara Lake. Many tenants work at Manyata Tech Park, on Old Madras Road or in the Bagmane parks. Apartment blocks, independent houses and PGs are common on the side roads.\n\nHoramavu has no metro station. The nearest stations are Benniganahalli and Krishnarajapura on the Purple Line, a few kilometres away. The line runs west through Indiranagar and MG Road. It runs east to Whitefield. Plan how you will reach the station each day, by bus, bike or cab. A flat on the south side of the area is closer to these stations.\n\nThe Outer Ring Road passes close to Horamavu and slows down at peak hours. Test the trip to your office at the time you will travel. Ask how far the flat is from the main road and the bus stop. Check who shares the bathroom and how bills are split. Confirm the deposit and what maintenance covers before you pay.",
+   "commute": "Nearby offices include LSEG at RMZ Infinity on Old Madras Road and Zscaler at Bagmane Constellation Business Park. Manyata Embassy Business Park is also within reach by road.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Horamavu?",
+     "a": "No. The nearest stations are Benniganahalli and Krishnarajapura on the Purple Line. You need a bus, bike or cab to reach them."
+    },
+    {
+     "q": "Which offices are close to Horamavu?",
+     "a": "Offices on Old Madras Road, such as LSEG at RMZ Infinity, are close. Manyata Embassy Business Park and the Bagmane parks are also within reach by road."
+    },
+    {
+     "q": "Which areas are next to Horamavu?",
+     "a": "Kalyan Nagar is the closest area on this site. Thanisandra, KR Puram and CV Raman Nagar are a short ride away."
+    },
+    {
+     "q": "Can I reach Whitefield by metro from Horamavu?",
+     "a": "Yes. Take the Purple Line east from Benniganahalli or Krishnarajapura. You still need a road trip to the station first."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Horamavu",
+    "https://en.wikipedia.org/wiki/Purple_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the neighbours, lakes and nearest Purple Line stations against Wikipedia; the text avoids commute times, rent figures, safety claims and planned stations."
+  },
+  "Singasandra": {
+   "guide": "Singasandra is a residential area in south-east Bangalore, on Hosur Road. It lies between Kudlu Gate and Hosa Road, north of Electronic City. HSR Layout is a short ride to the north. Many tenants work in Electronic City or in HSR Layout. Apartment blocks, PGs and shared flats stand on the roads off Hosur Road.\n\nSingasandra has its own station on the Yellow Line. Kudlu Gate and Hosa Road stations are also close. The line runs south to Electronic City and Bommasandra. It runs north through Central Silk Board to RV Road, where you can change to the Green Line. At Jayadeva Hospital you can change to the Pink Line. The Yellow Line opened in 2025.\n\nHosur Road is busy at peak hours, and an elevated expressway runs above it. A flat close to the station makes the metro easy to use every day. Check the walk from the flat to the station, including the road crossing. For offices on the Outer Ring Road, test the road trip at office time. Ask about the deposit, the agreement and who shares the bathroom.",
+   "commute": "Nearby offices include Wipro, Infosys and TCS in Electronic City, and Vedantu in HSR Layout. Electronic City is a short ride south on the Yellow Line.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Singasandra?",
+     "a": "Yes. Singasandra station is on the Yellow Line, which opened in 2025. Kudlu Gate and Hosa Road stations are also close."
+    },
+    {
+     "q": "Can I reach Electronic City by metro from Singasandra?",
+     "a": "Yes. The Yellow Line runs south from Singasandra to Electronic City and on to Bommasandra."
+    },
+    {
+     "q": "Which areas are next to Singasandra?",
+     "a": "Electronic City and HSR Layout are the closest areas on this site. Kasavanahalli and Harlur lie to the east."
+    },
+    {
+     "q": "What should I check before I rent in Singasandra?",
+     "a": "Check the walk from the flat to the station and the crossing on Hosur Road. Confirm the deposit, the agreement and what maintenance covers."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Singasandra",
+    "https://en.wikipedia.org/wiki/Yellow_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the location and the Yellow Line station order and opening year against Wikipedia; the text avoids commute times, rent figures, safety claims and landmarks it could not confirm."
+  },
+  "Ejipura": {
+   "guide": "Ejipura, also known as EG Puram, is an older residential area in south-east central Bangalore. It lies next to Koramangala and Viveknagar. Embassy GolfLinks Business Park and the National Games Village are close. Domlur and Old Airport Road are a short ride to the north. Many tenants work in the nearby office parks or in Koramangala. Small apartment buildings, independent houses and PGs are common.\n\nEjipura has no metro station. The nearest stations are Trinity on the Purple Line and Central Silk Board on the Yellow Line. Suddaguntepalya on the Pink Line is also near. Each one is a few kilometres away, so most people travel by road. Only the elevated part of the Pink Line is open today. Plan your trip with the open stations.\n\nThe roads around Koramangala and Domlur slow down at peak hours. Test the trip to your office at the time you will travel. Ask about parking if you own a bike or a car. Check who shares the bathroom and how bills are split. Confirm the deposit, the agreement and what maintenance covers before you pay.",
+   "commute": "Nearby offices include Dell at Salarpuria Tech Point in Domlur, and Salesforce, IBM and JPMorgan Chase at Embassy Golf Links. These trips are short, but they go by road.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Ejipura?",
+     "a": "No. The nearest stations are Trinity, Central Silk Board and Suddaguntepalya, each a few kilometres away. Most people travel by road."
+    },
+    {
+     "q": "Which offices are close to Ejipura?",
+     "a": "Embassy Golf Links Business Park is close, with offices such as IBM, Salesforce and KPMG. Dell at Salarpuria Tech Point in Domlur is also near."
+    },
+    {
+     "q": "Is Ejipura the same as EG Puram?",
+     "a": "Yes. Posts may use either name. Ask for the street name to be sure of the location."
+    },
+    {
+     "q": "Which areas are next to Ejipura?",
+     "a": "Koramangala is the closest area on this site. Domlur, HAL / Old Airport Road and Sarjapur Road are a short ride away."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Ejipura",
+    "https://en.wikipedia.org/wiki/Pink_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the area's other name, neighbours and nearby landmarks against Wikipedia, and the open Pink Line section; the text avoids commute times, rent figures and safety claims."
+  },
+  "Kaggadasapura": {
+   "guide": "Kaggadasapura is a residential area in east Bangalore, also called Upper Indiranagar. It lies next to CV Raman Nagar and the DRDO township. KR Puram railway station is close, and Mahadevapura is a short ride away. Bagmane Tech Park is very near. Many tenants work in the Bagmane parks or in other east Bangalore offices. Independent houses, small apartment blocks and PGs are common.\n\nKaggadasapura has no metro station. The nearest stations are Benniganahalli, Krishnarajapura and Singayyanapalya on the Purple Line. The line runs west through Indiranagar and MG Road. It runs east to Whitefield. Check how you will reach the station from the flat, on foot, by bus or by bike.\n\nThe roads towards Old Madras Road and the Outer Ring Road get busy at peak hours. A flat near Bagmane Tech Park suits people who want a short trip to work. Ask how far the flat is from your office gate. Check who shares the bathroom and how bills are split. Confirm the deposit, the agreement and what maintenance covers before you pay.",
+   "commute": "Nearby offices include HCLTech, Infineon, Texas Instruments and Lam Research in the Bagmane parks. LSEG at RMZ Infinity on Old Madras Road is also close.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Kaggadasapura?",
+     "a": "No. The nearest stations are Benniganahalli, Krishnarajapura and Singayyanapalya on the Purple Line. Check the route from each flat."
+    },
+    {
+     "q": "Which offices are close to Kaggadasapura?",
+     "a": "The Bagmane parks are the closest, with offices such as HCLTech, Infineon and Texas Instruments. Offices on Old Madras Road are also near."
+    },
+    {
+     "q": "Which areas are next to Kaggadasapura?",
+     "a": "CV Raman Nagar and Mahadevapura are the closest areas on this site. KR Puram and Indiranagar are a short ride away."
+    },
+    {
+     "q": "Can I reach Whitefield by metro?",
+     "a": "Yes. Take the Purple Line east from Benniganahalli or Krishnarajapura. You still need a way to reach the station."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Kaggadasapura",
+    "https://en.wikipedia.org/wiki/Purple_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the other name, nearby landmarks and Purple Line stations against Wikipedia; the text avoids commute times, rent figures, safety claims and office locations it could not confirm."
+  },
+  "Murugeshpalya": {
+   "guide": "Murugeshpalya is a residential area in east Bangalore, just south of Old Airport Road. The HAL airport lies to its east, and the old runway forms its southern edge. NAL Road, also called Wind Tunnel Road, runs along its west side. Kemp Fort Mall is a well-known landmark. Domlur, Indiranagar and CV Raman Nagar are close. Many tenants work in the office parks of east Bangalore.\n\nMurugeshpalya has no metro station. The nearest stations are Indiranagar and Swami Vivekananda Road on the Purple Line. Both are a few kilometres away, so you need a bus, bike or cab to reach them. The line runs west to MG Road and Majestic, and east to Whitefield.\n\nOld Airport Road is busy at peak hours. Test the trip to your office at the time you will travel. Ask how far the flat is from the main road and the bus stop. Check who shares the bathroom and how bills are split. Confirm the deposit, the agreement and what maintenance covers before you pay.",
+   "commute": "Nearby offices include Oracle at Embassy Business Park, and Microsoft and IBM at Embassy Golf Links. These trips are short, but they go by road.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Murugeshpalya?",
+     "a": "No. The nearest stations are Indiranagar and Swami Vivekananda Road on the Purple Line, a few kilometres away."
+    },
+    {
+     "q": "Which offices are close to Murugeshpalya?",
+     "a": "Embassy Golf Links is close, with offices such as Microsoft, IBM and JPMorgan Chase. Oracle at Embassy Business Park is also near."
+    },
+    {
+     "q": "Which areas are next to Murugeshpalya?",
+     "a": "Domlur, Indiranagar, HAL / Old Airport Road and CV Raman Nagar are the closest areas on this site."
+    },
+    {
+     "q": "What should I check before I rent here?",
+     "a": "Test the trip on Old Airport Road at office hours. Confirm the deposit, the notice period and what maintenance covers."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Murugeshpalya",
+    "https://en.wikipedia.org/wiki/Purple_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the boundaries, roads and landmark against Wikipedia and the nearest Purple Line stations; the text avoids commute times, rent figures, safety claims and noise claims."
+  },
+  "Kudlu Gate": {
+   "guide": "Kudlu Gate is a junction area on Hosur Road in south-east Bangalore. It lies between Hongasandra and Singasandra, just south of HSR Layout. Many tenants work in HSR Layout, Koramangala or Electronic City. Apartment blocks, PGs and shared flats stand on the roads off Hosur Road. Shops and places to eat are spread along the main road.\n\nKudlu Gate has its own station on the Yellow Line, on Hosur Road. Hongasandra and Singasandra stations are next to it. The line runs south to Electronic City and Bommasandra. It runs north through Central Silk Board to RV Road, where you can change to the Green Line. At Jayadeva Hospital you can change to the Pink Line. The Yellow Line opened in 2025.\n\nHosur Road is busy at peak hours, and an elevated expressway runs above it. Check the walk from the flat to the station, including the road crossing. For offices on the Outer Ring Road, the trip goes by road through HSR Layout. Test it at office time. Ask about the deposit, the agreement and who shares the bathroom.",
+   "commute": "Nearby offices include Vedantu in HSR Layout, and Paytm and Cloudera at Vaishnavi Summit in Koramangala. Electronic City is a short ride south on the Yellow Line.",
+   "faqs": [
+    {
+     "q": "Is there a metro station at Kudlu Gate?",
+     "a": "Yes. Kudlu Gate station is on the Yellow Line, on Hosur Road. The line opened in 2025."
+    },
+    {
+     "q": "Can I reach Electronic City by metro from Kudlu Gate?",
+     "a": "Yes. The Yellow Line runs south from Kudlu Gate to Electronic City and on to Bommasandra."
+    },
+    {
+     "q": "Which areas are next to Kudlu Gate?",
+     "a": "HSR Layout is the closest area on this site. Sarjapur Road, Kasavanahalli and BTM Layout are a short ride away."
+    },
+    {
+     "q": "What should I check before I rent here?",
+     "a": "Check the walk from the flat to the station and the crossing on Hosur Road. Confirm the deposit and what maintenance covers."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Kudlu_Gate_metro_station",
+    "https://en.wikipedia.org/wiki/Yellow_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the station location, neighbouring stations and opening year against Wikipedia; the text avoids commute times, rent figures, safety claims and local landmarks it could not confirm."
+  },
+  "Kanakapura Road": {
+   "guide": "Kanakapura Road is a main road in south Bangalore. It runs south-west from the Banashankari and JP Nagar side and leaves the city towards Kanakapura. Konanakunte, Doddakallasandra, Vajarahalli and Thalaghattapura are along it. Many apartment blocks stand on the road and its side roads. Families, students and working professionals rent here.\n\nThe Green Line runs along Kanakapura Road south of Banashankari. Its stations include Jayaprakash Nagar, Yelachenahalli, Konanakunte Cross, Doddakallasandra, Vajarahalli and Thalaghattapura. The line ends at Silk Institute. It runs north to Majestic, where you can change to the Purple Line. At RV Road you can change to the Yellow Line, which goes to Electronic City.\n\nBig tech parks are far from Kanakapura Road. An office on the Outer Ring Road means a long trip by road. A flat close to a Green Line station makes the metro easy to use every day. Ask how far the flat is from the station. Test the trip to your office at the time you will travel. Confirm the deposit, the agreement and what maintenance covers.",
+   "commute": "Nearby offices include Zerodha and Broadcom / VMware at Kalyani Vista in JP Nagar. For Electronic City, take the Green Line to RV Road and change to the Yellow Line.",
+   "faqs": [
+    {
+     "q": "Is there a metro on Kanakapura Road?",
+     "a": "Yes. The Green Line runs along the road south of Banashankari, with stations such as Yelachenahalli, Konanakunte Cross and Thalaghattapura."
+    },
+    {
+     "q": "Can I reach Electronic City by metro?",
+     "a": "Yes. Take the Green Line to RV Road and change to the Yellow Line. It runs south to Electronic City."
+    },
+    {
+     "q": "Which areas are near Kanakapura Road?",
+     "a": "JP Nagar is the closest area on this site. BTM Layout and Koramangala are further to the east."
+    },
+    {
+     "q": "Which part of the road should I choose?",
+     "a": "Choose a flat close to a Green Line station if you will use the metro. Ask the poster how far the flat is from the station."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Green_Line_(Namma_Metro)",
+    "https://en.wikipedia.org/wiki/Kanakapura_Road"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the Green Line stations along the road and the RV Road interchange against Wikipedia; the text avoids commute times, rent figures, safety claims and landmarks it could not confirm."
+  },
+  "Hosa Road": {
+   "guide": "Hosa Road is a road and residential area in south-east Bangalore. It runs east from Hosur Road, between Singasandra and Electronic City. Kasavanahalli and Harlur lie to the north-east. Many apartment blocks stand along the road and its side roads. Many tenants work in Electronic City or in HSR Layout.\n\nHosa Road station on the Yellow Line is close to the junction with Hosur Road. Beratena Agrahara and Singasandra stations are also near. The line runs south to Electronic City and Bommasandra. It runs north through Central Silk Board to RV Road, where you can change to the Green Line. The Yellow Line opened in 2025. A flat further east along Hosa Road is a longer trip from the station.\n\nHosa Road and its junction with Hosur Road are busy at peak hours. Check the route from the flat to the station, not only the area name. Test the trip to your office at the time you will travel. Ask about the deposit, the agreement and who shares the bathroom. Check what maintenance covers.",
+   "commute": "Nearby offices include Wipro, Infosys, TCS and Happiest Minds in Electronic City. Electronic City is two stops south of Hosa Road on the Yellow Line.",
+   "faqs": [
+    {
+     "q": "Is there a metro station on Hosa Road?",
+     "a": "Yes. Hosa Road station is on the Yellow Line, near Hosur Road. Beratena Agrahara and Singasandra stations are also close."
+    },
+    {
+     "q": "Is Hosa Road close to Electronic City?",
+     "a": "Yes. Electronic City is two stops south on the Yellow Line, and offices such as Wipro and Infosys are there."
+    },
+    {
+     "q": "Which areas are next to Hosa Road?",
+     "a": "Electronic City is the closest area on this site. Kasavanahalli, Harlur and HSR Layout are a short ride away."
+    },
+    {
+     "q": "Which part of Hosa Road should I choose?",
+     "a": "A flat near the Hosur Road end is closer to the metro. Ask the poster how far the flat is from the station."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Hosa_Road_metro_station",
+    "https://en.wikipedia.org/wiki/Yellow_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the station position, neighbouring stations and opening year against Wikipedia and the road on OpenStreetMap; the text avoids commute times, rent figures, safety claims and where the road ends."
+  },
+  "Jakkur": {
+   "guide": "Jakkur is a residential area in north Bangalore. It lies east of National Highway 44, between Yelahanka and Hebbal. Sahakara Nagar and Thanisandra are close. Jakkur Aerodrome, a small airfield with a flying school, is here, and so is Jakkur Lake. Many apartment blocks stand in and around the area. Many tenants work at Manyata Tech Park or in offices near Hebbal.\n\nJakkur has no metro station nearby. The nearest open stations are Yeshwantpur and Sandal Soap Factory on the Green Line. Both are a long way off. Most people travel by road, by bike, cab or BMTC bus. National Highway 44 leads north towards the airport and south towards Hebbal.\n\nHebbal junction slows traffic at peak hours. Trips to Manyata Tech Park are short by road. Trips to the south and east of the city are long. Test the commute at office time before you decide. Ask how the flat connects to the highway and the bus stop. Confirm the deposit, the agreement and what maintenance covers.",
+   "commute": "Nearby offices include L&T Technology Services in Jakkur and Hitachi at Brigade Opus. Cognizant and NXP at Manyata Embassy Business Park are also close by road.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Jakkur?",
+     "a": "No. No open station is within 8 km. The nearest are Yeshwantpur and Sandal Soap Factory on the Green Line."
+    },
+    {
+     "q": "Which offices are close to Jakkur?",
+     "a": "L&T Technology Services has an office in Jakkur. Manyata Embassy Business Park, with offices such as Cognizant and ANZ, is a short ride away."
+    },
+    {
+     "q": "Which areas are next to Jakkur?",
+     "a": "Yelahanka and Thanisandra are the closest areas on this site. Hebbal and Sahakara Nagar are also close."
+    },
+    {
+     "q": "How do I reach the airport from Jakkur?",
+     "a": "National Highway 44 leads north from Jakkur towards Kempegowda International Airport. Check the traffic at the hour you plan to travel."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Jakkur",
+    "https://en.wikipedia.org/wiki/Green_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the location, the aerodrome, the lake and the nearest open Green Line stations against Wikipedia; the text avoids commute times, rent figures, safety claims and any planned metro line or date."
+  },
+  "Choodasandra": {
+   "guide": "Choodasandra is a residential area on the south-east edge of Bangalore. It lies between Hosur Road and Sarjapur Road, next to Kasavanahalli and Harlur. Bellandur and HSR Layout are a short ride to the north. New apartment blocks stand beside older houses and PGs. Many tenants work on Sarjapur Road, on the Outer Ring Road or in Electronic City.\n\nChoodasandra has no metro station. The nearest stations are Hosa Road, Beratena Agrahara and Singasandra on the Yellow Line, a few kilometres to the west. The line runs south to Electronic City. It runs north through Central Silk Board to RV Road, where you can change to the Green Line. Most people travel by road.\n\nThe roads towards Sarjapur Road and the Outer Ring Road get busy at peak hours. Test the trip to your office at the time you will travel. Ask how the flat connects to the main roads and the bus stop. Check who shares the bathroom and how bills are split. Confirm the deposit, the agreement and what maintenance covers before you pay.",
+   "commute": "Nearby offices include Wipro at Doddakannelli and PayPal at RGA Tech Park on Sarjapur Road. Accenture and Genpact at Pritech Park in Bellandur are a little further.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Choodasandra?",
+     "a": "No. The nearest stations are Hosa Road and Beratena Agrahara on the Yellow Line, a few kilometres away. You need a bus, bike or cab to reach them."
+    },
+    {
+     "q": "Which offices are close to Choodasandra?",
+     "a": "Wipro at Doddakannelli and PayPal at RGA Tech Park are the closest. The offices at Pritech Park in Bellandur are a little further."
+    },
+    {
+     "q": "Which areas are next to Choodasandra?",
+     "a": "Kasavanahalli and Harlur are the closest areas on this site. Bellandur and HSR Layout are a short ride away."
+    },
+    {
+     "q": "What should I check before I rent here?",
+     "a": "Test the trip to your office at peak hours. Ask how the flat reaches Sarjapur Road or Hosur Road."
+    }
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/relation/17455751",
+    "https://en.wikipedia.org/wiki/Yellow_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the area's position on OpenStreetMap and the nearest Yellow Line stations on Wikipedia; the text avoids commute times, rent figures, safety claims and local landmarks it could not confirm."
+  },
+  "Cooke Town": {
+   "guide": "Cooke Town is an old residential area in north-east central Bangalore, in the old Cantonment. It lies next to Fraser Town, Cox Town and Richards Town. Bangalore East railway station is close. Hutchins Road is one of its known streets. Older bungalows, independent houses and small apartment buildings are common. Kalyan Nagar and Indiranagar are a short ride away.\n\nCooke Town has no metro station. The nearest stations are Swami Vivekananda Road, Halasuru and Indiranagar on the Purple Line. Each one is a few kilometres away. The line runs west to MG Road and Majestic, and east to Whitefield. Plan how you will reach the station each day, by bus, bike or cab.\n\nTrips to the Outer Ring Road tech parks are long and go by road. Test the commute at office time before you decide. Many homes here are older buildings, so ask about water supply, power backup and repairs. Ask about parking if you own a bike or a car. Confirm the deposit, the agreement and what maintenance covers.",
+   "commute": "Nearby offices include PwC at The Millenia on Murphy Road and Postman in Indiranagar. Trips to the big tech parks go by road and take longer.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Cooke Town?",
+     "a": "No. The nearest stations are Swami Vivekananda Road, Halasuru and Indiranagar on the Purple Line, a few kilometres away."
+    },
+    {
+     "q": "Which offices are close to Cooke Town?",
+     "a": "PwC at The Millenia on Murphy Road and Postman in Indiranagar are near. The big tech parks are further, and the trip goes by road."
+    },
+    {
+     "q": "Which areas are next to Cooke Town?",
+     "a": "Fraser Town, Cox Town and Richards Town border it. Kalyan Nagar and Indiranagar are the closest areas on this site."
+    },
+    {
+     "q": "What should I check in an older building?",
+     "a": "Ask about water supply, power backup and who pays for repairs. Confirm what maintenance covers before you pay a deposit."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Cooke_Town",
+    "https://en.wikipedia.org/wiki/Purple_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the neighbours, the railway station and Hutchins Road against Wikipedia and the nearest Purple Line stations; the text avoids commute times, rent figures, safety claims and an office location that the map data placed wrongly."
+  },
+  "Ulsoor": {
+   "guide": "Ulsoor, also called Halasuru, is an old central area of Bangalore, at the eastern end of MG Road. Halasuru Lake is in the area. Old temples, a gurudwara and a busy market are part of daily life here. Indiranagar lies to the east, and Domlur and Old Airport Road are close. Many tenants work in central offices or in Indiranagar.\n\nUlsoor is on the Purple Line. Halasuru station is on Old Madras Road, and Trinity station is at Trinity Circle. Indiranagar station is also close. The line runs west through MG Road to Majestic, where you can change to the Green Line. It runs east to Baiyappanahalli and Whitefield. You can reach most central areas without a change.\n\nThe roads around MG Road and Old Madras Road are busy at peak hours. For the Outer Ring Road tech parks, the trip is long and goes by road. Test it at office time. Ask about parking if you own a bike or a car. Confirm the deposit, the agreement and what maintenance covers before you pay.",
+   "commute": "Nearby offices include PwC at The Millenia on Murphy Road and EY at Marksquare on St. Mark's Road. Whitefield is on the same Purple Line, without a change.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Ulsoor?",
+     "a": "Yes. Halasuru and Trinity stations on the Purple Line serve the area. Check the walk from each flat."
+    },
+    {
+     "q": "Is Ulsoor the same as Halasuru?",
+     "a": "Yes. Halasuru is the Kannada name, and the metro station uses it. Posts may use either name."
+    },
+    {
+     "q": "Which areas are next to Ulsoor?",
+     "a": "Indiranagar, Domlur and HAL / Old Airport Road are the closest areas on this site. Koramangala is further to the south."
+    },
+    {
+     "q": "Can I reach Whitefield by metro from Ulsoor?",
+     "a": "Yes. The Purple Line runs from Halasuru to Whitefield without a change."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Ulsoor",
+    "https://en.wikipedia.org/wiki/Purple_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the other name, the lake, landmarks and both metro stations against Wikipedia; the text avoids commute times, rent figures, safety claims and an office location that the map data placed wrongly."
+  },
+  "Richmond Town": {
+   "guide": "Richmond Town is an old central area of Bangalore, south of MG Road. It was laid out in 1883 as part of the Cantonment. Its official name is Sir Mirza Ismail Nagara. Richmond Road runs through it. Johnson Market, Sacred Heart Church and the hockey stadium are known landmarks. Older houses stand beside newer apartment buildings, and many tenants work in central offices.\n\nRichmond Town has no metro station of its own. The nearest stations are MG Road, Trinity and Cubbon Park on the Purple Line. MG Road is the closest. The line runs east to Indiranagar and Whitefield, and west to Majestic. At Majestic you can change to the Green Line.\n\nCentral roads are busy at peak hours. For tech parks on the Outer Ring Road or in Electronic City, the trip is long. Test it at office time before you decide. Ask about parking if you own a bike or a car. Check who shares the bathroom and how bills are split. Confirm the deposit, the agreement and what maintenance covers.",
+   "commute": "Nearby offices include Wells Fargo on Vittal Mallya Road, BCG at UB City, EY on St. Mark's Road and Hitachi on Lavelle Road. Bosch in Adugodi is a short ride south.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Richmond Town?",
+     "a": "No. The nearest stations are MG Road, Trinity and Cubbon Park on the Purple Line. MG Road is the closest."
+    },
+    {
+     "q": "Which offices are close to Richmond Town?",
+     "a": "Offices on Vittal Mallya Road, Lavelle Road and St. Mark's Road are close, such as Wells Fargo, Hitachi and EY."
+    },
+    {
+     "q": "Which areas are near Richmond Town?",
+     "a": "HAL / Old Airport Road, Koramangala, Domlur and Indiranagar are a short ride away on this site."
+    },
+    {
+     "q": "Is Richmond Town the same as Sir Mirza Ismail Nagara?",
+     "a": "Yes. Sir Mirza Ismail Nagara is the official name, and most people say Richmond Town."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Richmond_Town",
+    "https://en.wikipedia.org/wiki/Purple_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the history, official name, landmarks and nearest Purple Line stations against Wikipedia; the text avoids commute times, rent figures, safety claims and an office location that the map data placed wrongly."
+  },
+  "Bommanahalli": {
+   "guide": "Bommanahalli is a busy area in south-east Bangalore, on Hosur Road. It lies between Central Silk Board and Hongasandra. HSR Layout and BTM Layout are next to it. Many tenants work in HSR Layout, Koramangala or Electronic City. PGs, shared flats and small apartment buildings are common. The name is also used for a larger city zone, so ask for the exact street.\n\nBommanahalli has its own station on the Yellow Line. Central Silk Board and Hongasandra stations are next to it. The line runs south to Electronic City and Bommasandra. It runs north to RV Road, where you can change to the Green Line. At Jayadeva Hospital you can change to the Pink Line. The Yellow Line opened in 2025.\n\nSilk Board junction is close and is known for heavy traffic at peak hours. An elevated expressway runs above Hosur Road towards Electronic City. For the Outer Ring Road tech parks, the trip goes by road, so test it at office time. Check the walk from the flat to the station. Confirm the deposit and what maintenance covers.",
+   "commute": "Electronic City is direct on the Yellow Line from Bommanahalli. Offices on the Outer Ring Road are reached by road, through Silk Board or HSR Layout.",
+   "faqs": [
+    {
+     "q": "Is there a metro station in Bommanahalli?",
+     "a": "Yes. Bommanahalli station is on the Yellow Line, which opened in 2025. Central Silk Board and Hongasandra stations are also close."
+    },
+    {
+     "q": "Can I reach Electronic City by metro?",
+     "a": "Yes. The Yellow Line runs south from Bommanahalli to Electronic City and on to Bommasandra."
+    },
+    {
+     "q": "Which areas are next to Bommanahalli?",
+     "a": "HSR Layout and BTM Layout are next to it. Koramangala and Kudlu Gate are a short ride away."
+    },
+    {
+     "q": "Why does the exact street matter?",
+     "a": "Bommanahalli is also the name of a larger city zone. Ask for the street and check the walk to the station."
+    }
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Bommanahalli",
+    "https://en.wikipedia.org/wiki/Yellow_Line_(Namma_Metro)"
+   ],
+   "reviewed": "2026-12-03",
+   "review_note": "Checked the Hosur Road location, the city zone name and the Yellow Line station order and opening year against Wikipedia; the text avoids office names, commute times, rent figures and safety claims."
   }
  },
  "hubs": {
