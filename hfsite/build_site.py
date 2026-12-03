@@ -362,11 +362,11 @@ def pager(base, n, cur):
     nums = ' '.join(f'<a href="{u(i)}">{i}</a>' if i != cur else f'<b aria-current="page">{i}</b>' for i in range(1, n + 1))
     return f'<nav class="pager" aria-label="More pages">{prev}{nxt}<div class="nums">Pages: {nums}</div></nav>'
 
-PAGED = {}   # base -> its /page/N/ paths (3 Dec 2026: the paged lists of sitemap pages go into the sitemap)
+PAGER_PATHS = {}   # base -> its /page/N/ paths (3 Dec 2026: the paged lists of sitemap pages go into the sitemap)
 def extra_pages(base, title, desc, h1, items, per, card_fn, crumb_items):
     n = max(1, math.ceil(len(items) / per))
     for i in range(2, n + 1):
-        path = f'{base}page/{i}/'; PAGED.setdefault(base, []).append(path)
+        path = f'{base}page/{i}/'; PAGER_PATHS.setdefault(base, []).append(path)
         cr, ld = crumbs(crumb_items + [(f'Page {i}', path)])
         write(path, f'''{head(f'{title} (page {i}) | HiFlatmate', desc, path, 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
@@ -1132,7 +1132,7 @@ for tp in ('/about/', '/contact/', '/pricing/'):
 # 3 Dec 2026 (SEO findings item 5): the /page/N/ lists of every sitemap page (most links to new places are on them, and
 # Google knew none of them); not the lists of earlier posts, which link closed places only
 _in_map = {p_ for p_, _ in SITEMAP_PAGES}
-SITEMAP_PAGES += [(pp, TODAY.isoformat()) for b_, pps in PAGED.items() if b_ in _in_map and not b_.endswith('/earlier/') for pp in pps]
+SITEMAP_PAGES += [(pp, TODAY.isoformat()) for b_, pps in PAGER_PATHS.items() if b_ in _in_map and not b_.endswith('/earlier/') for pp in pps]
 open(f'{HERE}/sitemap-pages.xml', 'w').write(urlset([(p_, PS.lastmod(p_, m_)) for p_, m_ in SITEMAP_PAGES]))
 PS.save()
 # 30 Nov 2026 (owner: every new listing found by Google fast): new places (last 7 days) in their own small sitemap and an
