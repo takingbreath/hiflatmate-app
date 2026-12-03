@@ -1079,8 +1079,10 @@ def place_held(sid):
     except Exception: return False
 
 def review_page():
-    response = _page(503, 'This listing is under review', '<p>We are checking the details of this listing. Explore other available places while we review it.</p><p><a class="btn pri" href="/app/">Explore places</a></p>')
-    response.headers.update({'Retry-After':'3600','Cache-Control':'no-store','X-Robots-Tag':'noindex'})
+    # 3 Dec 2026 (owner: "make all these changes", SEO findings item 4): a review hold can last days, and a 503 for days
+    # tells Google the site is failing (it slows the crawl). 200 + noindex takes the page out of the index until the hold ends.
+    response = _page(200, 'This listing is under review', '<p>We are checking the details of this listing. Explore other available places while we review it.</p><p><a class="btn pri" href="/app/">Explore places</a></p>')
+    response.headers.update({'Cache-Control':'no-store','X-Robots-Tag':'noindex'})
     return response
 
 def closed_ids():

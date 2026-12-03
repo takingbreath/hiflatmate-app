@@ -7,6 +7,14 @@
   const login = () => { location.href = '/login/?next=' + encodeURIComponent(here()); };
   let ME = null;
 
+  // 3 Dec 2026: browse cards link to the place page (Google follows it); a plain click still opens the place in the app
+  // (browse-first rule of 21 Nov 2026). New tab, middle click and modifier clicks keep the place page.
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[data-app-open]');
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); location.href = '/app/?open=' + encodeURIComponent(a.dataset.appOpen);
+  });
+
   // ---------- photo gallery arrows and counter ----------
   document.querySelectorAll('.galw').forEach(w => {
     const g = w.querySelector('.gal'), imgs = g.children.length, pc = w.querySelector('.pc-i');

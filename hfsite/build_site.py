@@ -254,7 +254,9 @@ def card(r, dist_from=None, eager=False, sizes=None, browse=False, neutral=False
     if heat: ex.append(f'👀 {heat} interested')
     by = r.get('by') or 'Anonymous'
     rent = f'{money(r["rent"])}<small>/month</small>' if r.get('rent') else '<small>Rent not given</small>'
-    return f'''<a class="card" href="{('/app/?open='+r['id']) if browse else r['_url']}" data-id="{r['id']}" data-listing-card="{r['id']}">
+    # 3 Dec 2026 (SEO findings item 5): the href is always the place page, so Google follows it; browse cards keep the
+    # 21 Nov browse-first rule (a visitor's click opens the place in the app) through data-app-open in hf.js
+    return f'''<a class="card" href="{r['_url']}" data-id="{r['id']}" data-listing-card="{r['id']}"{f' data-app-open="{esc(r["id"])}"' if browse else ''}>
 <div class="ph">{img}{badge}{stk}</div>
 <div class="bd"><div class="rent">{rent}</div><div class="t">{esc(title)}</div>{('<div class="soc">🏢 ' + esc(r['soc']) + '</div>') if r.get('soc') else ''}<div class="st">{st_}</div><div class="ex">{' · '.join(ex)}</div>
 {f'<div class="by">Posted on {posted(r).strftime("%-d %b %Y")}</div>' if neutral else f'<div class="by"><span class="ini"{av_attr(r)}>{esc(by[0])}</span>{esc(by)} · {ago(r)}</div>'}</div></a>'''
@@ -360,10 +362,11 @@ def pager(base, n, cur):
     nums = ' '.join(f'<a href="{u(i)}">{i}</a>' if i != cur else f'<b aria-current="page">{i}</b>' for i in range(1, n + 1))
     return f'<nav class="pager" aria-label="More pages">{prev}{nxt}<div class="nums">Pages: {nums}</div></nav>'
 
+PAGED = {}   # base -> its /page/N/ paths (3 Dec 2026: the paged lists of sitemap pages go into the sitemap)
 def extra_pages(base, title, desc, h1, items, per, card_fn, crumb_items):
     n = max(1, math.ceil(len(items) / per))
     for i in range(2, n + 1):
-        path = f'{base}page/{i}/'
+        path = f'{base}page/{i}/'; PAGED.setdefault(base, []).append(path)
         cr, ld = crumbs(crumb_items + [(f'Page {i}', path)])
         write(path, f'''{head(f'{title} (page {i}) | HiFlatmate', desc, path, 'index,follow', '/assets/og/bangalore.png', [ld])}
 {header()}<div class="gut">{cr}</div>
@@ -1114,6 +1117,8 @@ open(f'{HERE}/robots.txt', 'w').write(f'''User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /account/
+Disallow: /app/
+Disallow: /login/
 Disallow: /*?sort=
 Disallow: /*?q=
 
@@ -1124,6 +1129,10 @@ def urlset(items):
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + ''.join(f'<url><loc>{SITE}{p}</loc><lastmod>{m}</lastmod></url>\n' for p, m in items) + '</urlset>\n'
 for tp in ('/about/', '/contact/', '/pricing/'):
     if os.path.exists(f'{HERE}{tp}index.html'): SITEMAP_PAGES.append((tp, dt.date.fromtimestamp(os.path.getmtime(f'{HERE}{tp}index.html')).isoformat()))
+# 3 Dec 2026 (SEO findings item 5): the /page/N/ lists of every sitemap page (most links to new places are on them, and
+# Google knew none of them); not the lists of earlier posts, which link closed places only
+_in_map = {p_ for p_, _ in SITEMAP_PAGES}
+SITEMAP_PAGES += [(pp, TODAY.isoformat()) for b_, pps in PAGED.items() if b_ in _in_map and not b_.endswith('/earlier/') for pp in pps]
 open(f'{HERE}/sitemap-pages.xml', 'w').write(urlset([(p_, PS.lastmod(p_, m_)) for p_, m_ in SITEMAP_PAGES]))
 PS.save()
 # 30 Nov 2026 (owner: every new listing found by Google fast): new places (last 7 days) in their own small sitemap and an
@@ -1134,8 +1143,11 @@ sm_new = [x for x in SITEMAP_PLACES if x[0] in LIVE_URLS and x[1] >= NEW_CUT]
 sm_live = [x for x in SITEMAP_PLACES if x[0] in LIVE_URLS and x[1] < NEW_CUT]
 sm_old = sorted((x for x in SITEMAP_PLACES if x[0] not in LIVE_URLS), key=lambda x: (x[1], x[0]), reverse=True)
 files = [('sitemap-listings-new.xml', sm_new), ('sitemap-listings-bangalore.xml', sm_live)]
-files += [(f'sitemap-listings-earlier-{i + 1}.xml', sm_old[i * 40000:(i + 1) * 40000]) for i in range(max(1, math.ceil(len(sm_old) / 40000)))]
+# 3 Dec 2026 (owner: "make all these changes", SEO findings item 3): closed places keep their page and their links from
+# /bangalore/<area>/earlier/, but leave the sitemaps. Google crawls about 15 place pages a day; the sitemap now asks it
+# only for places that people can still contact. sm_old stays computed for the count in the build log.
 for f in glob.glob(f'{HERE}/sitemap-listings-earlier-*.xml'): os.remove(f)
+print(f'sitemaps: {len(sm_new)} new, {len(sm_live)} older live places; {len(sm_old)} closed places not listed')
 for f, items in files: open(f'{HERE}/{f}', 'w').write(urlset(items))
 open(f'{HERE}/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     + ''.join(f'<sitemap><loc>{SITE}/{f}</loc><lastmod>{max([m for _, m in items] or [TODAY.isoformat()])}</lastmod></sitemap>\n' for f, items in [('sitemap-pages.xml', SITEMAP_PAGES)] + files)
