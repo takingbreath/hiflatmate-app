@@ -9,8 +9,8 @@ function harness({ua=ANDROID,user=null,free=true,verify=false,auto=false,decline
   const next='/app/?area=Whitefield&open=fixture'+(free?'&free=1':'')+'&restore=1';
   const dom=new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g,''),{url:'https://fixture.invalid/login/?next='+encodeURIComponent(next)+(verify?'&verify=1':''),runScripts:'outside-only'});
   const w=dom.window,calls=[],events=[],timers=[];
-  Object.defineProperty(w.navigator,'userAgent',{value:ua});Object.defineProperty(w.document,'visibilityState',{value:'visible'});
-  if(!auto)w.sessionStorage.setItem('hf_tc_auto','1');if(declinedAt)w.localStorage.setItem('hf_tc_declined',String(declinedAt));
+  Object.defineProperty(w.navigator,'userAgent',{value:ua});Object.defineProperty(w.document,'visibilityState',{value:auto?'visible':'hidden'});
+  if(declinedAt)w.localStorage.setItem('hf_tc_declined',String(declinedAt));
   w.fetch=async(p,o)=>{const body=o?.body?JSON.parse(o.body):null;calls.push({path:p,body});
     if(p==='/api/me')return {ok:true,json:async()=>({user})};
     if(p==='/api/auth/truecaller/start')return start?{ok:true,json:async()=>start}:{ok:false,json:async()=>({detail:'not ready'})};
@@ -57,7 +57,7 @@ test('automatic sheet: a guest on an Android browser gets the sheet without a ta
     assert(h.events.some(e=>e.n==='truecaller_auto_open'));assert(!h.events.some(e=>e.n==='login_started'&&!e.p.auto));
     assert.equal(h.calls.filter(c=>c.path==='/api/auth/truecaller/poll').length,1);
     const login=h.events.find(e=>e.n==='login');assert.equal(login.p.method,'truecaller');assert.equal(login.p.auto,true);
-    assert(h.events.some(e=>e.n==='free_phone_verified'));assert.equal(h.w.sessionStorage.getItem('hf_tc_auto'),'1');}finally{h.close();}});
+    assert(h.events.some(e=>e.n==='free_phone_verified'));}finally{h.close();}});
 test('automatic sheet: opened sheet counts as a started login',async()=>{
   const h=harness({auto:true,poll:[{status:'opened'}]});try{await flush();
     assert(h.events.some(e=>e.n==='truecaller_opened'&&e.p.auto===true));assert(h.events.some(e=>e.n==='login_started'&&e.p.auto===true));}finally{h.close();}});
@@ -67,10 +67,10 @@ test('automatic sheet: blocked or no app keeps the button and shows no message',
     assert(h.events.some(e=>e.n==='truecaller_auto_blocked'));assert.equal(h.$('tc').hidden,false);assert.equal(h.$('tc').disabled,false);assert.equal(h.$('msg').textContent,'');
     const starts=h.calls.filter(c=>c.path==='/api/auth/truecaller/start').length;assert.equal(starts,2);
     h.$('tc').click();await flush();assert(h.events.some(e=>e.n==='login_started'&&!e.p.auto));}finally{h.close();}});
-test('automatic sheet: never for logged-in users, in-app browsers, a second time, or within 7 days of a cancel',async()=>{
-  const cases=[{user:{id:3,phone_verified:true},free:false},{ua:ANDROID.replace('Mobile Safari','Mobile Safari; wv)')},{ua:ANDROID+' Instagram 300.0'},{declinedAt:Date.now()-86400000}];
+test('automatic sheet: never for logged-in users or in-app browsers, but again after an earlier cancel (owner)',async()=>{
+  const cases=[{user:{id:3,phone_verified:true},free:false},{ua:ANDROID.replace('Mobile Safari','Mobile Safari; wv)')},{ua:ANDROID+' Instagram 300.0'}];
   for(const c of cases){const h=harness({auto:true,poll:[{status:'waiting'}],...c});try{await flush();assert(!h.events.some(e=>e.n==='truecaller_auto_open'),JSON.stringify(c));}finally{h.close();}}
-  const old=harness({auto:true,declinedAt:Date.now()-8*86400000,poll:[{status:'waiting'}]});try{await flush();assert(old.events.some(e=>e.n==='truecaller_auto_open'));}finally{old.close();}});
+  const again=harness({auto:true,declinedAt:Date.now()-60000,poll:[{status:'waiting'}]});try{await flush();assert(again.events.some(e=>e.n==='truecaller_auto_open'));}finally{again.close();}});
 test('automatic sheet: a cancel is remembered',async()=>{
   const h=harness({auto:true,poll:[{status:'rejected'}]});try{await flush();
     assert(+h.w.localStorage.getItem('hf_tc_declined')>0);assert.equal(h.$('tc').hidden,true);assert.equal(h.$('pf').hidden,false);}finally{h.close();}});

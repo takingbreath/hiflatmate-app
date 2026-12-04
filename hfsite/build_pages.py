@@ -33,6 +33,8 @@ OV = hashlib.sha1(open('assets/offers.js', 'rb').read()).hexdigest()[:8]   # ups
 head = head + f'<script src="/assets/offers.js?v={OV}" defer></script>'
 JV = hashlib.sha1(open('assets/journey.js', 'rb').read() + open('assets/journey.css', 'rb').read()).hexdigest()[:8]
 head += f'<link rel="stylesheet" href="/assets/journey.css?v={JV}"><script src="/assets/journey.js?v={JV}" defer></script>'
+TV = hashlib.sha1(open('assets/tc-nudge.js', 'rb').read()).hexdigest()[:8]   # Truecaller sheet at high-intent taps (owner, 4 Dec 2026); after an.js
+head += f'<script src="/assets/tc-nudge.js?v={TV}" defer></script>'
 
 if AN.get('clarity'):
     # Clarity loads after the page has loaded (fast app start, 26 Nov 2026): calls made before that wait in its queue

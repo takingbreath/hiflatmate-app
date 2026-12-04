@@ -135,7 +135,7 @@ const android=/Android/i.test(navigator.userAgent)&&!/iPhone|iPad|iPod/i.test(na
 const tc={req:null,at:0,timer:null,until:0,active:false,inflight:false,opened:false,done:false,quiet:false,auto:false,step:null};
 // In-app browsers (Instagram, Facebook, Android WebView) do not open other apps reliably: button only, no automatic sheet.
 const inApp=/; wv\)|FBAN|FBAV|Instagram|Snapchat|Line\//i.test(navigator.userAgent);
-const DECLINED='hf_tc_declined', AUTO='hf_tc_auto';
+const DECLINED='hf_tc_declined';   // read by /assets/tc-nudge.js: no in-app sheet for 24 h after a cancel
 function tcDeclined(){ try{ localStorage.setItem(DECLINED,String(Date.now())); }catch(err){} }
 function syncOr(){ document.querySelector('.or').hidden=$('google').hidden&&$('tc').hidden; }
 async function tcPrepare(){ try{ tc.req=await post('/api/auth/truecaller/start',{verify:freeJourney||linking}); tc.at=Date.now(); if($('tc').hidden){ $('tc').hidden=false; syncOr(); T('truecaller_shown'); } return true; }catch(err){ return false; } }
@@ -179,13 +179,10 @@ $('tc').addEventListener('click',async()=>{
   tcLaunch(false);
 });
 // Owner, 4 Dec 2026: open the Truecaller sheet without the extra tap. Only for visitors who are not logged in (or a
-// signed-in account that must add a phone), on Android browsers, once per tab, and not for 7 days after a cancel.
+// signed-in account that must add a phone), on Android browsers. The user came here by an action of their own, so the
+// sheet opens on every visit to this page, also after an earlier cancel (owner). It opens once per page load.
 // A browser may refuse to open an app without a tap; then nothing changes and the button stays.
-function tcAutoOk(){
-  if(!android||inApp||e||document.visibilityState!=='visible') return false;
-  try{ if(sessionStorage.getItem(AUTO)||Date.now()-(+localStorage.getItem(DECLINED)||0)<7*86400000) return false; sessionStorage.setItem(AUTO,'1'); }catch(err){ return false; }
-  return true;
-}
+function tcAutoOk(){ return android&&!inApp&&!e&&document.visibilityState==='visible'; }
 if(android){ const ready=tcPrepare(); Promise.all([meReady,ready]).then(([who,ok])=>{ if(ok&&(who==='guest'||who==='linking'||who==='unknown')&&tc.req&&!tc.active&&!tc.done&&tcAutoOk()) tcLaunch(true); }); }
 </script>
 <a class="help" href="/api/support/whatsapp" target="_blank" rel="noopener" data-wa><svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 2a8 8 0 1 1-4.5 14.6l-.4-.2-2.3.6.6-2.2-.3-.5A8 8 0 0 1 12 4m-3 3c-.4 0-.8.2-1 .5-.7 1-.6 2.4.2 3.9 1.2 2.3 3.4 4.2 5.8 4.9 1.4.4 2.4.1 3-.8.3-.4.5-1 .4-1.3-.1-.2-1.9-1.1-2.2-1.2-.3-.1-.5 0-.7.3l-.8.9c-.2.2-.4.2-.7.1-1.4-.6-2.6-1.6-3.3-2.9-.2-.3-.1-.5.1-.7l.6-.8c.2-.2.2-.4.1-.7L9.5 7.3c-.1-.2-.2-.3-.5-.3"/></svg><span>Need help?</span></a><script>document.querySelectorAll('[data-wa]').forEach(function(a){a.href='/api/support/whatsapp?page='+encodeURIComponent(location.pathname);});</script>
