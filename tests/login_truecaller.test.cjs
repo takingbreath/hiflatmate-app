@@ -5,11 +5,12 @@ const html=fs.readFileSync(__dirname+'/../hfsite/login/index.html','utf8'),scrip
 const flush=async()=>{for(let i=0;i<10;i++)await new Promise(r=>setImmediate(r));};
 const ANDROID='Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36';
 const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-function harness({ua=ANDROID,user=null,free=true,verify=false,poll=[{status:'verified',uid:7,new_user:true}],start={nonce:'n'.repeat(32),url:'truecallersdk://truesdk/web_verify?requestNonce='+'n'.repeat(32)}}={}){
+function harness({ua=ANDROID,user=null,free=true,verify=false,auto=false,declinedAt=null,poll=[{status:'verified',uid:7,new_user:true}],start={nonce:'n'.repeat(32),url:'truecallersdk://truesdk/web_verify?requestNonce='+'n'.repeat(32)}}={}){
   const next='/app/?area=Whitefield&open=fixture'+(free?'&free=1':'')+'&restore=1';
   const dom=new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g,''),{url:'https://fixture.invalid/login/?next='+encodeURIComponent(next)+(verify?'&verify=1':''),runScripts:'outside-only'});
   const w=dom.window,calls=[],events=[],timers=[];
-  Object.defineProperty(w.navigator,'userAgent',{value:ua});
+  Object.defineProperty(w.navigator,'userAgent',{value:ua});Object.defineProperty(w.document,'visibilityState',{value:'visible'});
+  if(!auto)w.sessionStorage.setItem('hf_tc_auto','1');if(declinedAt)w.localStorage.setItem('hf_tc_declined',String(declinedAt));
   w.fetch=async(p,o)=>{const body=o?.body?JSON.parse(o.body):null;calls.push({path:p,body});
     if(p==='/api/me')return {ok:true,json:async()=>({user})};
     if(p==='/api/auth/truecaller/start')return start?{ok:true,json:async()=>start}:{ok:false,json:async()=>({detail:'not ready'})};
@@ -51,3 +52,25 @@ test('signed-in social account links the Truecaller number',async()=>{
     h.$('tc').click();await flush();
     assert.equal(h.calls.find(c=>c.path==='/api/auth/truecaller/poll').body.link,true);
     assert(h.events.some(e=>e.n==='identity_linked'&&e.p.method==='truecaller'));}finally{h.close();}});
+test('automatic sheet: a guest on an Android browser gets the sheet without a tap and logs in',async()=>{
+  const h=harness({auto:true,free:true});try{await flush();
+    assert(h.events.some(e=>e.n==='truecaller_auto_open'));assert(!h.events.some(e=>e.n==='login_started'&&!e.p.auto));
+    assert.equal(h.calls.filter(c=>c.path==='/api/auth/truecaller/poll').length,1);
+    const login=h.events.find(e=>e.n==='login');assert.equal(login.p.method,'truecaller');assert.equal(login.p.auto,true);
+    assert(h.events.some(e=>e.n==='free_phone_verified'));assert.equal(h.w.sessionStorage.getItem('hf_tc_auto'),'1');}finally{h.close();}});
+test('automatic sheet: opened sheet counts as a started login',async()=>{
+  const h=harness({auto:true,poll:[{status:'opened'}]});try{await flush();
+    assert(h.events.some(e=>e.n==='truecaller_opened'&&e.p.auto===true));assert(h.events.some(e=>e.n==='login_started'&&e.p.auto===true));}finally{h.close();}});
+test('automatic sheet: blocked or no app keeps the button and shows no message',async()=>{
+  const h=harness({auto:true,poll:[{status:'waiting'}]});try{await flush();h.w.document.hasFocus=()=>true;
+    h.timers.find(t=>t.ms===600).f();await flush();
+    assert(h.events.some(e=>e.n==='truecaller_auto_blocked'));assert.equal(h.$('tc').hidden,false);assert.equal(h.$('tc').disabled,false);assert.equal(h.$('msg').textContent,'');
+    const starts=h.calls.filter(c=>c.path==='/api/auth/truecaller/start').length;assert.equal(starts,2);
+    h.$('tc').click();await flush();assert(h.events.some(e=>e.n==='login_started'&&!e.p.auto));}finally{h.close();}});
+test('automatic sheet: never for logged-in users, in-app browsers, a second time, or within 7 days of a cancel',async()=>{
+  const cases=[{user:{id:3,phone_verified:true},free:false},{ua:ANDROID.replace('Mobile Safari','Mobile Safari; wv)')},{ua:ANDROID+' Instagram 300.0'},{declinedAt:Date.now()-86400000}];
+  for(const c of cases){const h=harness({auto:true,poll:[{status:'waiting'}],...c});try{await flush();assert(!h.events.some(e=>e.n==='truecaller_auto_open'),JSON.stringify(c));}finally{h.close();}}
+  const old=harness({auto:true,declinedAt:Date.now()-8*86400000,poll:[{status:'waiting'}]});try{await flush();assert(old.events.some(e=>e.n==='truecaller_auto_open'));}finally{old.close();}});
+test('automatic sheet: a cancel is remembered',async()=>{
+  const h=harness({auto:true,poll:[{status:'rejected'}]});try{await flush();
+    assert(+h.w.localStorage.getItem('hf_tc_declined')>0);assert.equal(h.$('tc').hidden,true);assert.equal(h.$('pf').hidden,false);}finally{h.close();}});

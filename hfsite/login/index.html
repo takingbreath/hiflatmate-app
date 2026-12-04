@@ -108,18 +108,18 @@ let linking=false;
 $('google').href='/api/auth/google/start?next='+encodeURIComponent(next);
 if(freeJourney){$('google').hidden=true;document.querySelector('.or').hidden=true;$('verb').textContent='Unlock details';}
 const e=params.get('error'); if(e) T('login_error',{method:'google',reason:e}); if(e==='google_not_ready') msg('Google login opens very soon. Please use your phone for now.',true); else if(e==='identity_conflict') msg('That identity belongs to another account. Use your original account or ask support to help.',true); else if(e==='link_session') msg('Your session changed. Please sign in again to finish verification.',true); else if(e) msg('Google verification did not finish. Please try again.',true);
-fetch('/api/me').then(r=>r.json()).then(j=>{
-  if(!j.user)return;
-  if(params.get('verify')!=='1'){if(!e)location.replace(next);return;}
+const meReady=fetch('/api/me').then(r=>r.json()).then(j=>{
+  if(!j.user)return 'guest';
+  if(params.get('verify')!=='1'){if(!e)location.replace(next);return 'leaving';}
   linking=true;
   document.querySelector('h1').textContent='Unlock these details';
   document.querySelector('.sub').textContent='Verify your mobile number to continue.';
   $('verb').textContent='Verify number';
   $('google').hidden=true;document.querySelector('.or').hidden=true;
-  if(j.user.phone_verified){location.replace(next);return;}
-  if(android)tcPrepare();
+  if(j.user.phone_verified){location.replace(next);return 'leaving';}
   if(!e)msg('Add your mobile number. We will send a verification code.');
-}).catch(()=>{});
+  return android?tcPrepare().then(()=>'linking'):'linking';
+}).catch(()=>'unknown');
 let phone='', timer=null;
 async function post(url,body){ const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}); let j={}; try{ j=await r.json(); }catch(err){} if(!r.ok) throw new Error(j.detail||'Something went wrong. Please try again.'); return j; }
 function cooldown(){ let s=45; $('resend').disabled=true; clearInterval(timer); timer=setInterval(()=>{ s--; $('resend').textContent=s>0?`Send a new code (${s}s)`:'Send a new code'; if(s<=0){ clearInterval(timer); $('resend').disabled=false; } },1000); }
@@ -132,7 +132,11 @@ $('change').addEventListener('click',()=>{ $('cf').hidden=true; $('pf').hidden=f
 // Truecaller one-tap login, Android browsers only (owner, 4 Dec 2026). The server gets the verified number from
 // Truecaller (hfapi/truecaller.py); the page only polls for the result. Phone OTP below stays the fallback.
 const android=/Android/i.test(navigator.userAgent)&&!/iPhone|iPad|iPod/i.test(navigator.userAgent);
-const tc={req:null,at:0,timer:null,until:0,active:false,inflight:false,opened:false,done:false,quiet:false,step:null};
+const tc={req:null,at:0,timer:null,until:0,active:false,inflight:false,opened:false,done:false,quiet:false,auto:false,step:null};
+// In-app browsers (Instagram, Facebook, Android WebView) do not open other apps reliably: button only, no automatic sheet.
+const inApp=/; wv\)|FBAN|FBAV|Instagram|Snapchat|Line\//i.test(navigator.userAgent);
+const DECLINED='hf_tc_declined', AUTO='hf_tc_auto';
+function tcDeclined(){ try{ localStorage.setItem(DECLINED,String(Date.now())); }catch(err){} }
 function syncOr(){ document.querySelector('.or').hidden=$('google').hidden&&$('tc').hidden; }
 async function tcPrepare(){ try{ tc.req=await post('/api/auth/truecaller/start',{verify:freeJourney||linking}); tc.at=Date.now(); if($('tc').hidden){ $('tc').hidden=false; syncOr(); T('truecaller_shown'); } return true; }catch(err){ return false; } }
 function tcOff(text){ $('tc').hidden=true; syncOr(); if(text) msg(text); try{ $('phone').focus(); }catch(e){} }
@@ -148,26 +152,41 @@ function tcWatch(nonce){
     catch(err){ tc.inflight=false; tcEnd(); T('login_error',{method:'truecaller',step:'poll',reason:String(err.message).slice(0,80)}); say(err.message,true); return; }
     tc.inflight=false;
     if(tc.done) return;
-    if(j.status==='verified'){ tc.done=true; tcEnd(); if(j.new_user) T('sign_up',{method:'truecaller'}); T(linking?'identity_linked':'login',{method:'truecaller',new_user:!!j.new_user}); if(freeJourney)T('free_phone_verified'); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); return; }
-    if(j.status==='opened'||j.status==='checking'){ if(!tc.opened){ tc.opened=true; T('truecaller_opened'); } if(j.status==='checking') say('Checking your number…'); }
-    else if(j.status==='rejected'){ tcEnd(); T('truecaller_rejected'); if(!tc.quiet) tcOff('Truecaller login was cancelled. You can use your mobile number below.'); return; }
+    if(j.status==='verified'){ tc.done=true; tcEnd(); if(j.new_user) T('sign_up',{method:'truecaller',auto:tc.auto}); T(linking?'identity_linked':'login',{method:'truecaller',new_user:!!j.new_user,auto:tc.auto}); if(freeJourney)T('free_phone_verified'); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); return; }
+    if(j.status==='opened'||j.status==='checking'){ if(!tc.opened){ tc.opened=true; T('truecaller_opened',{auto:tc.auto}); if(tc.auto) T('login_started',{method:'truecaller',auto:true}); } if(j.status==='checking') say('Checking your number…'); }
+    else if(j.status==='rejected'){ tcEnd(); tcDeclined(); T('truecaller_rejected',{auto:tc.auto}); if(!tc.quiet) tcOff('Truecaller login was cancelled. You can use your mobile number below.'); return; }
     else if(j.status!=='waiting'){ tcEnd(); T('login_error',{method:'truecaller',step:'verify',reason:String(j.status).slice(0,20)}); if(!tc.quiet) tcOff('Truecaller could not confirm your number. Use your mobile number below.'); return; }
     if(tc.active) tc.timer=setTimeout(tc.step,document.hidden?3000:1200);
   };
   tc.step();
 }
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&tc.active&&tc.step){ clearTimeout(tc.timer); tc.step(); } });
-$('tc').addEventListener('click',async()=>{
-  if(tc.active) return;
-  if(!tc.req||Date.now()-tc.at>8*60000){ $('tc').disabled=true; const ok=await tcPrepare(); $('tc').disabled=false; if(!ok){ tcOff('Truecaller is not available now. Use your mobile number below.'); return; } }
-  const r=tc.req; tc.req=null; T('login_started',{method:'truecaller'}); msg('Opening Truecaller…'); $('tc').disabled=true;
+function tcLaunch(auto){
+  const r=tc.req; tc.req=null; tc.auto=auto; $('tc').disabled=true;
+  if(auto) T('truecaller_auto_open'); else { T('login_started',{method:'truecaller'}); msg('Opening Truecaller…'); }
   location.href=r.url;
   // Truecaller's documented check: if this page still has focus after 600 ms, the app did not open.
   // Keep a short, quiet check in case the app opened late; a result still logs the user in.
-  setTimeout(()=>{ if(document.hasFocus()&&!tc.opened&&!tc.done){ T('truecaller_unavailable'); tcOff('Truecaller did not open on this phone. Use your mobile number below.'); tc.quiet=true; tc.until=Math.min(tc.until,Date.now()+60000); } },600);
+  setTimeout(()=>{ if(!document.hasFocus()||tc.opened||tc.done) return; tc.quiet=true; tc.until=Math.min(tc.until,Date.now()+60000);
+    if(auto){ T('truecaller_auto_blocked'); $('tc').disabled=false; tcPrepare(); }   // no app, or the browser wants a tap: keep the button
+    else { T('truecaller_unavailable'); tcOff('Truecaller did not open on this phone. Use your mobile number below.'); } },600);
   tcWatch(r.nonce);
+}
+$('tc').addEventListener('click',async()=>{
+  if(tc.active&&!tc.quiet) return;
+  if(tc.active) tcEnd();
+  if(!tc.req||Date.now()-tc.at>8*60000){ $('tc').disabled=true; const ok=await tcPrepare(); $('tc').disabled=false; if(!ok){ tcOff('Truecaller is not available now. Use your mobile number below.'); return; } }
+  tcLaunch(false);
 });
-if(android) tcPrepare();
+// Owner, 4 Dec 2026: open the Truecaller sheet without the extra tap. Only for visitors who are not logged in (or a
+// signed-in account that must add a phone), on Android browsers, once per tab, and not for 7 days after a cancel.
+// A browser may refuse to open an app without a tap; then nothing changes and the button stays.
+function tcAutoOk(){
+  if(!android||inApp||e||document.visibilityState!=='visible') return false;
+  try{ if(sessionStorage.getItem(AUTO)||Date.now()-(+localStorage.getItem(DECLINED)||0)<7*86400000) return false; sessionStorage.setItem(AUTO,'1'); }catch(err){ return false; }
+  return true;
+}
+if(android){ const ready=tcPrepare(); Promise.all([meReady,ready]).then(([who,ok])=>{ if(ok&&(who==='guest'||who==='linking'||who==='unknown')&&tc.req&&!tc.active&&!tc.done&&tcAutoOk()) tcLaunch(true); }); }
 </script>
 <a class="help" href="/api/support/whatsapp" target="_blank" rel="noopener" data-wa><svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 2a8 8 0 1 1-4.5 14.6l-.4-.2-2.3.6.6-2.2-.3-.5A8 8 0 0 1 12 4m-3 3c-.4 0-.8.2-1 .5-.7 1-.6 2.4.2 3.9 1.2 2.3 3.4 4.2 5.8 4.9 1.4.4 2.4.1 3-.8.3-.4.5-1 .4-1.3-.1-.2-1.9-1.1-2.2-1.2-.3-.1-.5 0-.7.3l-.8.9c-.2.2-.4.2-.7.1-1.4-.6-2.6-1.6-3.3-2.9-.2-.3-.1-.5.1-.7l.6-.8c.2-.2.2-.4.1-.7L9.5 7.3c-.1-.2-.2-.3-.5-.3"/></svg><span>Need help?</span></a><script>document.querySelectorAll('[data-wa]').forEach(function(a){a.href='/api/support/whatsapp?page='+encodeURIComponent(location.pathname);});</script>
 </body>
