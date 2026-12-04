@@ -20,6 +20,9 @@
 .gbtn:hover{--e:var(--edge-w2)}
 .gbtn:active{translate:0 4px;box-shadow:0 0 0 0 var(--e);transition-duration:0s}
 .gbtn svg{width:20px;height:20px}
+.gbtn.tcbtn{--e:#0062c4;background:#0087ff;color:#fff;margin-bottom:12px}
+.gbtn.tcbtn:hover{--e:#004f9e;background:#0a7ef0}
+.gbtn.tcbtn:disabled{opacity:.65;cursor:wait}
 .or{display:flex;align-items:center;gap:12px;color:var(--muted);margin:22px 0;font-size:14px}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
@@ -46,7 +49,7 @@ label{display:block;font-weight:600;font-size:14px;margin:0 0 8px}
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>.help{font-family:Figtree,system-ui,sans-serif}</style>
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","");</script>
-<script src="/assets/an.js?v=55cf398a" defer></script>
+<script src="/assets/an.js?v=bd37e51b" defer></script>
 <script id="broker-login-theme">
 if ((new URLSearchParams(location.search).get('next') || '').startsWith('/brokers/')) {
   const skin = document.createElement('link');
@@ -65,6 +68,7 @@ if ((new URLSearchParams(location.search).get('next') || '').startsWith('/broker
   <div class="lcard">
     <h1>Log in to HiFlatmate</h1>
     <p class="sub">Free. See every place, save favourites and get alerts for new ones.</p>
+    <button class="gbtn tcbtn" id="tc" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>Continue with Truecaller</button>
     <a class="gbtn" id="google" href="/api/auth/google/start"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.6 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google</a>
     <div class="or">or use your phone</div>
     <form id="pf">
@@ -113,6 +117,7 @@ fetch('/api/me').then(r=>r.json()).then(j=>{
   $('verb').textContent='Verify number';
   $('google').hidden=true;document.querySelector('.or').hidden=true;
   if(j.user.phone_verified){location.replace(next);return;}
+  if(android)tcPrepare();
   if(!e)msg('Add your mobile number. We will send a verification code.');
 }).catch(()=>{});
 let phone='', timer=null;
@@ -124,6 +129,45 @@ $('pf').addEventListener('submit',ev=>{ ev.preventDefault(); send(); });
 $('cf').addEventListener('submit',async ev=>{ ev.preventDefault(); const code=$('code').value.replace(/\D/g,''); if(code.length<4){ msg('Enter the code from the SMS.',true); return; } $('verb').disabled=true; msg('Checking…'); try{ const j=await post('/api/auth/otp/verify',{phone,code,link:linking}); if(j.new_user) T('sign_up',{method:'phone'}); T(linking?'identity_linked':'login',{method:'phone',new_user:!!j.new_user});if(freeJourney)T('free_phone_verified'); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); }catch(err){ T('login_error',{method:'phone',step:'verify',reason:String(err.message).slice(0,80)}); msg(err.message,true); $('verb').disabled=false; } });
 $('resend').addEventListener('click',async()=>{ T('otp_resend'); try{ await post('/api/auth/otp/start',{phone}); msg('New code sent.'); cooldown(); }catch(err){ msg(err.message,true); } });
 $('change').addEventListener('click',()=>{ $('cf').hidden=true; $('pf').hidden=false; $('phone').focus(); msg(''); });
+// Truecaller one-tap login, Android browsers only (owner, 4 Dec 2026). The server gets the verified number from
+// Truecaller (hfapi/truecaller.py); the page only polls for the result. Phone OTP below stays the fallback.
+const android=/Android/i.test(navigator.userAgent)&&!/iPhone|iPad|iPod/i.test(navigator.userAgent);
+const tc={req:null,at:0,timer:null,until:0,active:false,inflight:false,opened:false,done:false,quiet:false,step:null};
+function syncOr(){ document.querySelector('.or').hidden=$('google').hidden&&$('tc').hidden; }
+async function tcPrepare(){ try{ tc.req=await post('/api/auth/truecaller/start',{verify:freeJourney||linking}); tc.at=Date.now(); if($('tc').hidden){ $('tc').hidden=false; syncOr(); T('truecaller_shown'); } return true; }catch(err){ return false; } }
+function tcOff(text){ $('tc').hidden=true; syncOr(); if(text) msg(text); try{ $('phone').focus(); }catch(e){} }
+function tcEnd(){ tc.active=false; clearTimeout(tc.timer); $('tc').disabled=false; }
+function tcWatch(nonce){
+  tc.active=true; tc.opened=false; tc.quiet=false; tc.until=Date.now()+180000;
+  const say=(text,err)=>{ if(!tc.quiet) msg(text,err); };
+  tc.step=async()=>{
+    if(!tc.active||tc.inflight||tc.done) return;
+    if(Date.now()>tc.until){ tcEnd(); say('Truecaller did not answer. Use your mobile number below.'); return; }
+    tc.inflight=true; let j;
+    try{ j=await post('/api/auth/truecaller/poll',{nonce,link:linking}); }
+    catch(err){ tc.inflight=false; tcEnd(); T('login_error',{method:'truecaller',step:'poll',reason:String(err.message).slice(0,80)}); say(err.message,true); return; }
+    tc.inflight=false;
+    if(tc.done) return;
+    if(j.status==='verified'){ tc.done=true; tcEnd(); if(j.new_user) T('sign_up',{method:'truecaller'}); T(linking?'identity_linked':'login',{method:'truecaller',new_user:!!j.new_user}); if(freeJourney)T('free_phone_verified'); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); return; }
+    if(j.status==='opened'||j.status==='checking'){ if(!tc.opened){ tc.opened=true; T('truecaller_opened'); } if(j.status==='checking') say('Checking your number…'); }
+    else if(j.status==='rejected'){ tcEnd(); T('truecaller_rejected'); if(!tc.quiet) tcOff('Truecaller login was cancelled. You can use your mobile number below.'); return; }
+    else if(j.status!=='waiting'){ tcEnd(); T('login_error',{method:'truecaller',step:'verify',reason:String(j.status).slice(0,20)}); if(!tc.quiet) tcOff('Truecaller could not confirm your number. Use your mobile number below.'); return; }
+    if(tc.active) tc.timer=setTimeout(tc.step,document.hidden?3000:1200);
+  };
+  tc.step();
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&tc.active&&tc.step){ clearTimeout(tc.timer); tc.step(); } });
+$('tc').addEventListener('click',async()=>{
+  if(tc.active) return;
+  if(!tc.req||Date.now()-tc.at>8*60000){ $('tc').disabled=true; const ok=await tcPrepare(); $('tc').disabled=false; if(!ok){ tcOff('Truecaller is not available now. Use your mobile number below.'); return; } }
+  const r=tc.req; tc.req=null; T('login_started',{method:'truecaller'}); msg('Opening Truecaller…'); $('tc').disabled=true;
+  location.href=r.url;
+  // Truecaller's documented check: if this page still has focus after 600 ms, the app did not open.
+  // Keep a short, quiet check in case the app opened late; a result still logs the user in.
+  setTimeout(()=>{ if(document.hasFocus()&&!tc.opened&&!tc.done){ T('truecaller_unavailable'); tcOff('Truecaller did not open on this phone. Use your mobile number below.'); tc.quiet=true; tc.until=Math.min(tc.until,Date.now()+60000); } },600);
+  tcWatch(r.nonce);
+});
+if(android) tcPrepare();
 </script>
 <a class="help" href="/api/support/whatsapp" target="_blank" rel="noopener" data-wa><svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 2a8 8 0 1 1-4.5 14.6l-.4-.2-2.3.6.6-2.2-.3-.5A8 8 0 0 1 12 4m-3 3c-.4 0-.8.2-1 .5-.7 1-.6 2.4.2 3.9 1.2 2.3 3.4 4.2 5.8 4.9 1.4.4 2.4.1 3-.8.3-.4.5-1 .4-1.3-.1-.2-1.9-1.1-2.2-1.2-.3-.1-.5 0-.7.3l-.8.9c-.2.2-.4.2-.7.1-1.4-.6-2.6-1.6-3.3-2.9-.2-.3-.1-.5.1-.7l.6-.8c.2-.2.2-.4.1-.7L9.5 7.3c-.1-.2-.2-.3-.5-.3"/></svg><span>Need help?</span></a><script>document.querySelectorAll('[data-wa]').forEach(function(a){a.href='/api/support/whatsapp?page='+encodeURIComponent(location.pathname);});</script>
 </body>

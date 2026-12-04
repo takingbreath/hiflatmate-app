@@ -8,7 +8,8 @@ import retention
 import founders
 import analytics_identity
 import lead_payments
-from fastapi import FastAPI, Request, Response, HTTPException
+import truecaller
+from fastapi import FastAPI, Request, Response, HTTPException, BackgroundTasks
 from fastapi.responses import JSONResponse, RedirectResponse
 
 BASE = os.environ.get('HF_BASE', './local-data')
@@ -67,6 +68,7 @@ with closing(db()) as c:
     # Owner, 1 Dec 2026: All Access and Concierge passes paid from now open up to 25 places (NULL = older pass, no limit).
     if 'place_limit' not in {r[1] for r in c.execute('PRAGMA table_info(entitlements)')}: c.execute('ALTER TABLE entitlements ADD COLUMN place_limit INTEGER')
     c.execute('CREATE TABLE IF NOT EXISTS pass_opens(entitlement_id INTEGER NOT NULL, place_key TEXT NOT NULL, listing_id TEXT, at INTEGER NOT NULL, PRIMARY KEY(entitlement_id, place_key))')
+    c.execute(truecaller.SCHEMA)   # owner, 4 Dec 2026: Truecaller one-tap login requests (rows live one day)
     c.commit()
 
 def src_of(req: Request):
@@ -217,7 +219,7 @@ def payment_prefill(u):
     return {'contact': contact, 'email': u.get('email') or '', 'name': u.get('name') or ''}
 
 @app.get('/api/health')
-def health(): return {'ok': True, 'listings_locked': len(locked()), 'pricing_version':retention.VERSION, 'places': placedb.status(BASE)}
+def health(): return {'ok': True, 'listings_locked': len(locked()), 'pricing_version':retention.VERSION, 'places': placedb.status(BASE), 'truecaller_ready': bool(E('TRUECALLER_APP_KEY'))}
 
 @app.get('/api/support/whatsapp')
 def support_whatsapp(req:Request,intent:str='help',order_id:str='',page:str='/app/'):
@@ -299,22 +301,126 @@ async def otp_verify(req: Request):
             c.execute('UPDATE otps SET attempts=attempts+1 WHERE phone=?', (phone,)); c.commit()
             raise HTTPException(400, 'That code is not right. Check the SMS and try again.')
         c.execute('DELETE FROM otps WHERE phone=?', (phone,))
-        u = c.execute('SELECT id FROM users WHERE phone=?', (phone,)).fetchone()
-        if link_user:
-            uid = link_user['id']
-            if link_user.get('phone') and link_user['phone'] != phone: raise HTTPException(409, 'Your account already has a verified phone. Please use that number.')
-            try:
-                if u and u['id'] != uid: merge_users(c, uid, u['id'])
-                c.execute('UPDATE users SET phone=?,phone_verified=1 WHERE id=?', (phone,uid))
-            except ValueError as e: raise HTTPException(409,str(e))
-        else:
-            uid = u['id'] if u else c.execute('INSERT INTO users(phone,phone_verified,created_at,src) VALUES(?,1,?,?)', (phone,now,src_of(req))).lastrowid
-            c.execute('UPDATE users SET phone_verified=1 WHERE id=?', (uid,))
+        uid, u = bind_phone(c, phone, link_user, req, now)
         c.commit()
-    if link_user: ph('identity_linked', uid, {'method': 'phone'})
-    if not u and not link_user: ph('user_signed_up', uid, {'method': 'phone', **src_props(src_of(req))}, set_once={'signup_method': 'phone', 'signed_up_at': now, 'src_first': src_props(src_of(req))['src_first']})
-    ph('user_logged_in', uid, {'method': 'phone', 'new_user': not bool(u or link_user)}, set_={'last_login_method': 'phone'})
+    phone_login_events(uid, u, link_user, 'phone', req, now)
     resp = JSONResponse({'ok': True, 'new_user': not bool(u or link_user), 'uid': uid}); start_session(resp, uid); return resp
+
+def bind_phone(c, phone, link_user, req, now, name=None):
+    """Inside an open transaction: the account for a verified 10-digit phone (found, new, or linked to the
+    signed-in account). Shared by phone OTP and Truecaller so both follow the same identity rules.
+    Returns (uid, the existing phone account row or None)."""
+    u = c.execute('SELECT id FROM users WHERE phone=?', (phone,)).fetchone()
+    if link_user:
+        uid = link_user['id']
+        if link_user.get('phone') and link_user['phone'] != phone: raise HTTPException(409, 'Your account already has a verified phone. Please use that number.')
+        try:
+            if u and u['id'] != uid: merge_users(c, uid, u['id'])
+            c.execute('UPDATE users SET phone=?,phone_verified=1 WHERE id=?', (phone,uid))
+        except ValueError as e: raise HTTPException(409,str(e))
+    else:
+        uid = u['id'] if u else c.execute('INSERT INTO users(phone,phone_verified,created_at,src) VALUES(?,1,?,?)', (phone,now,src_of(req))).lastrowid
+        c.execute('UPDATE users SET phone_verified=1 WHERE id=?', (uid,))
+    if name: c.execute('UPDATE users SET name=COALESCE(name,?) WHERE id=?', (name, uid))
+    return uid, u
+
+def phone_login_events(uid, u, link_user, method, req, now):
+    if link_user: ph('identity_linked', uid, {'method': method})
+    if not u and not link_user: ph('user_signed_up', uid, {'method': method, **src_props(src_of(req))}, set_once={'signup_method': method, 'signed_up_at': now, 'src_first': src_props(src_of(req))['src_first']})
+    ph('user_logged_in', uid, {'method': method, 'new_user': not bool(u or link_user)}, set_={'last_login_method': method})
+
+# ---------- Truecaller one-tap login (Android browsers only; owner, 4 Dec 2026; see truecaller.py) ----------
+def same_origin(req: Request):
+    o = req.headers.get('origin')
+    if o and o.rstrip('/') != SITE.rstrip('/'): raise HTTPException(403, 'Please log in from HiFlatmate.')
+
+@app.post('/api/auth/truecaller/start')
+async def truecaller_start(req: Request):
+    same_origin(req)
+    key = E('TRUECALLER_APP_KEY')
+    if not key: raise HTTPException(503, 'Truecaller login is not ready. Please use your mobile number.')
+    limit('tc-start:' + ip(req), 40, 3600)
+    try: body = await req.json()
+    except ValueError: body = {}
+    body = body if isinstance(body, dict) else {}
+    secret = req.cookies.get(truecaller.COOKIE) or ''
+    if not truecaller.valid_nonce(secret): secret = truecaller.new_browser_secret()
+    nonce, now = truecaller.new_nonce(), int(time.time())
+    with closing(db()) as c:
+        c.execute('DELETE FROM truecaller_requests WHERE created_at<?', (now - 86400,))
+        c.execute('INSERT INTO truecaller_requests(nonce,browser_hash,status,created_at,updated_at) VALUES(?,?,?,?,?)', (nonce, truecaller.browser_hash(secret), 'new', now, now)); c.commit()
+    resp = JSONResponse({'nonce': nonce, 'url': truecaller.deep_link(key, nonce, SITE, verify=bool(body.get('verify'))), 'expires_in': truecaller.REQUEST_LIFE}, headers={'Cache-Control': 'no-store'})
+    resp.set_cookie(truecaller.COOKIE, secret, max_age=86400, httponly=True, secure=True, samesite='lax', path=truecaller.COOKIE_PATH)
+    return resp
+
+async def truecaller_fetch(nonce, token, endpoint):
+    """Read the user's verified number with the access token (background task; the callback must answer in 3 s)."""
+    phone = name = detail = None
+    try:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False) as h:
+            r = await h.get(endpoint, headers={'Authorization': 'Bearer ' + token, 'Cache-Control': 'no-cache'})
+        if r.status_code == 200: phone, name, detail = truecaller.read_profile(r.json())
+        else: detail = f'profile_http_{r.status_code}'
+    except Exception as e: detail = 'profile_' + type(e).__name__[:40]
+    with closing(db()) as c:
+        c.execute("UPDATE truecaller_requests SET status=?,phone=?,name=?,detail=?,updated_at=? WHERE nonce=? AND status='token'", ('verified' if phone else 'failed', phone, name, detail, int(time.time()), nonce)); c.commit()
+
+@app.post('/api/auth/truecaller/callback')
+async def truecaller_callback(req: Request, bg: BackgroundTasks):
+    """Truecaller's server posts here (no browser). Always 2xx; unknown or late requests are ignored."""
+    limit('tc-callback:' + ip(req), 600, 60)
+    raw = (await req.body())[:8192]
+    try: b = json.loads(raw or b'{}')
+    except ValueError: b = {k: v[0] for k, v in urllib.parse.parse_qs(raw.decode('utf-8', 'ignore')).items()}
+    b = b if isinstance(b, dict) else {}
+    nonce, status, token = str(b.get('requestId') or ''), str(b.get('status') or '')[:40], b.get('accessToken')
+    ok = JSONResponse({'ok': True})
+    if not truecaller.valid_nonce(nonce): return ok
+    now = int(time.time())
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        r = c.execute('SELECT status, created_at FROM truecaller_requests WHERE nonce=?', (nonce,)).fetchone()
+        if not r or r['status'] not in truecaller.OPEN or now - r['created_at'] > truecaller.REQUEST_LIFE: return ok
+        if isinstance(token, str) and 8 <= len(token) <= 4096:
+            ep = truecaller.safe_endpoint(b.get('endpoint'))
+            if not ep:
+                c.execute("UPDATE truecaller_requests SET status='failed',detail='bad_endpoint',updated_at=? WHERE nonce=?", (now, nonce)); c.commit(); return ok
+            c.execute("UPDATE truecaller_requests SET status='token',updated_at=? WHERE nonce=?", (now, nonce)); c.commit()
+            bg.add_task(truecaller_fetch, nonce, token, ep)
+        elif status == 'flow_invoked':
+            c.execute("UPDATE truecaller_requests SET status='invoked',updated_at=? WHERE nonce=? AND status='new'", (now, nonce)); c.commit()
+        elif status:
+            c.execute('UPDATE truecaller_requests SET status=?,detail=?,updated_at=? WHERE nonce=?', ('rejected' if status == 'user_rejected' else 'failed', status, now, nonce)); c.commit()
+    return ok
+
+@app.post('/api/auth/truecaller/poll')
+async def truecaller_poll(req: Request):
+    """The login page asks for the result of its own request. On `verified` this logs the browser in, once."""
+    same_origin(req)
+    limit('tc-poll:' + ip(req), 1500, 3600)
+    try: body = await req.json()
+    except ValueError: body = {}
+    body = body if isinstance(body, dict) else {}
+    nonce = str(body.get('nonce') or '')
+    if not truecaller.valid_nonce(nonce): raise HTTPException(400, 'Unknown Truecaller request.')
+    link_user = user(req, need=True) if body.get('link') else None
+    secret, now = req.cookies.get(truecaller.COOKIE) or '', int(time.time())
+    no_store = {'Cache-Control': 'no-store'}
+    with closing(db()) as c:
+        c.execute('BEGIN IMMEDIATE')
+        r = c.execute('SELECT * FROM truecaller_requests WHERE nonce=?', (nonce,)).fetchone()
+        if not r or not hmac.compare_digest(r['browser_hash'], truecaller.browser_hash(secret)): raise HTTPException(404, 'This Truecaller request has ended. Please try again.')
+        st, age = r['status'], now - r['created_at']
+        if (st in truecaller.OPEN + ('token',) and age > truecaller.REQUEST_LIFE) or (st == 'verified' and age > 2 * truecaller.REQUEST_LIFE): st = 'expired'
+        if st != 'verified':
+            return JSONResponse({'status': {'new': 'waiting', 'invoked': 'opened', 'token': 'checking'}.get(st, st)}, headers=no_store)
+        if link_user: link_user = dict(c.execute('SELECT * FROM users WHERE id=?', (link_user['id'],)).fetchone())
+        uid, u = bind_phone(c, r['phone'], link_user, req, now, name=r['name'])
+        c.execute("UPDATE truecaller_requests SET status='used',phone=NULL,name=NULL,updated_at=? WHERE nonce=?", (now, nonce))
+        c.commit()
+    phone_login_events(uid, u, link_user, 'truecaller', req, now)
+    resp = JSONResponse({'status': 'verified', 'ok': True, 'new_user': not bool(u or link_user), 'uid': uid}, headers=no_store)
+    start_session(resp, uid); return resp
 
 # ---------- Google login ----------
 def google_redirect(destination):
