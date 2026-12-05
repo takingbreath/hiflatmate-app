@@ -147,6 +147,11 @@
 .ba-row.off{background:#faf8fa}
 .ba-row.off h3,.ba-row.off .rent{color:var(--muted)}
 .ba-row .sel{width:18px;height:18px;accent-color:#633c78}
+/* Select all above the place rows (5 Dec 2026): its box lines up with the row ticks (row padding 16px + 1px border) */
+.ba-selbar{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:0 17px;margin:0 0 10px}
+.ba-selbar[hidden]{display:none}
+.ba-selbar .ba-check-field{font-size:.92rem}
+.ba-selbar .ba-muted a{color:#533266;font-weight:650}
 .ba-row .ph{width:64px;height:64px;border-radius:10px;object-fit:cover;background:#eee8f0;display:grid;place-items:center}
 .ba-row .ph.none .ba-ico{background:none}
 .ba-row .main{min-width:0}
@@ -201,7 +206,7 @@
   .ba-head{align-items:flex-start;flex-direction:column}
   .ba-note{flex-direction:column;align-items:flex-start}
   .ba-row{grid-template-columns:52px 1fr;padding:12px;gap:10px 12px}
-  .ba-row .sel{display:none}
+  .ba-row .sel,.ba-selbar{display:none}
   .ba-row h3 span{display:block}
   .ba-row .ph{width:52px;height:52px}
   .ba-row .side{grid-column:1/-1;justify-content:space-between}

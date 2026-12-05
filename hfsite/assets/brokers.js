@@ -372,7 +372,7 @@
     if (hasCredit(a)) out.push('<span><b>' + money(a.credit_paise) + '</b> credit</span>');
     return out.join('');
   }
-  function refreshMeter() { var m = $('#bmeter'); if (m) m.innerHTML = meterHTML(); notes(); }
+  function refreshMeter() { var m = $('#bmeter'); if (m) m.innerHTML = meterHTML(); notes(); selSync(); }
   function shell(first) {
     var a = S.account, who = (a && a.company) || (S.me.user && (S.me.user.name || S.me.user.phone)) || '';
     root.innerHTML = '<div class="ba-head"><div><p class="ba-eyebrow">' + esc(who) + '</p><h1>Your <em>leads</em></h1></div><div class="ba-meter" id="bmeter">' + meterHTML() + '</div></div>' +
@@ -442,6 +442,7 @@
       '<div class="ba-factions"><button class="ba-btn ink" type="submit">Show places</button><button class="ba-link" type="button" id="bsave">Save this search</button></div>' +
       '</form>' +
       '<div class="ba-toolbar"><p><b id="bcount">Loading…</b> <span id="fsum">' + esc(filterSummary(f)) + '</span></p><div><span class="ba-muted ba-cost">Opening a contact uses 1 lead (½ without a phone). Reopening is free.</span><button class="ba-btn" type="button" id="bexport">' + ico('sheet') + 'Excel</button></div></div>' +
+      '<div class="ba-selbar" id="bselbar" hidden><label class="ba-check-field"><input type="checkbox" id="bselall" aria-label="Select all places for Excel"> Select all</label><span class="ba-muted" id="bselnote" aria-live="polite"></span></div>' +
       '<div class="ba-list" id="plist"></div><div class="ba-moreplaces"><button class="ba-btn" type="button" id="bmore" hidden>Show more places</button></div>';
     var form = $('#ffilters');
     form.addEventListener('submit', function (e) { e.preventDefault(); S.filters = readFilters(form); fetchPlaces(false); $('#fsum').textContent = filterSummary(S.filters); });
@@ -455,6 +456,7 @@
     $('#bsave').addEventListener('click', function () { S.filters = readFilters(form); saveSearchDialog(); });
     $('#bexport').addEventListener('click', function () { S.filters = readFilters(form); exportDialog(); });
     $('#bmore').addEventListener('click', function () { fetchPlaces(true); });
+    $('#bselall').addEventListener('change', function (e) { selectAll(e.target.checked); });
     fetchPlaces(false);
   }
   function readFilters(form) {
@@ -480,18 +482,67 @@
     btn.disabled = true;
     api('/api/broker/places?' + query(S.filters, more ? S.cursor : null)).then(function (x) {
       btn.disabled = false;
-      if (!x.r.ok) { $('#bcount').textContent = ''; list.innerHTML = '<p class="ba-empty">' + esc(errText(x.j, 'We could not load places. Please try again.')) + '</p>'; return; }
+      if (!x.r.ok) { $('#bcount').textContent = ''; list.innerHTML = '<p class="ba-empty">' + esc(errText(x.j, 'We could not load places. Please try again.')) + '</p>'; selSync(); return; }
       var ps = x.j.places || [];
       S.cursor = x.j.next_cursor || null; S.total = x.j.total != null ? x.j.total : S.total;
       if (!more) list.innerHTML = '';
       S.places = S.places.concat(ps);
       if (!S.places.length) list.innerHTML = '<p class="ba-empty">No places match these filters. Try fewer filters.</p>';
-      ps.forEach(function (pl) { list.insertAdjacentHTML('beforeend', placeHTML(pl)); bindPlace(list.lastElementChild, pl); });
-      btn.hidden = !S.cursor;
+      ps.forEach(function (pl) { if (S.selected[pl.place_id]) S.selected[pl.place_id] = pl; list.insertAdjacentHTML('beforeend', placeHTML(pl)); bindPlace(list.lastElementChild, pl); });
+      btn.hidden = !S.cursor; selSync();
       $('#bcount').textContent = (S.total != null ? n(S.total) : S.places.length) + ' places';
       var fk = Object.keys(S.filters).filter(function (k) { var v = S.filters[k]; return v != null && v !== '' && !(Array.isArray(v) && !v.length); });
       track('broker_places_search', { more: !!more, filters: fk.sort().join(','), areas: (S.filters.area || []).length, results: S.total != null ? S.total : S.places.length, paid: hasPlan(S.account) || hasCredit(S.account) });
-    }).catch(function () { btn.disabled = false; list.innerHTML = '<p class="ba-empty">We could not reach the server.</p>'; });
+    }).catch(function () { btn.disabled = false; list.innerHTML = '<p class="ba-empty">We could not reach the server.</p>'; selSync(); });
+  }
+  // ---------- ticks: Select all, up to what the account can open (owner, 5 Dec 2026: "Add a Select All checkbox on the
+  // top ... Limit the maximum selection to the number of credits they have"). A ticked place counts what its number
+  // costs in the Excel: 1 lead with a phone, half a lead without, from the plan leads first, then credit (Rs 200 /
+  // Rs 100), in the same order as the server (hfapi/broker_plan.py export_plan). Places opened before and places that
+  // are not live cost nothing, so they can always be ticked. Select all ticks the places on screen from the top.
+  var LEAD_PAISE = { 2: 20000, 1: 10000 };   // units (half a lead each) -> credit price, as LEAD_PAISE in broker_plan.py
+  function tickCost(p) { return p.opened || S.leads[p.place_id] || p.status !== 'live' ? 0 : (p.has_phone ? 2 : 1); }
+  function purse() { var a = S.account || {}; return { units: hasPlan(a) ? (a.units_left != null ? +a.units_left || 0 : Math.round(leadsLeft(a) * 2)) : 0, paise: +a.credit_paise || 0 }; }
+  function payTick(b, u) { if (!u) return true; if (b.units >= u) { b.units -= u; return true; } if (b.paise >= LEAD_PAISE[u]) { b.paise -= LEAD_PAISE[u]; return true; } return false; }
+  function purseAfterTicks() { var b = purse(); Object.keys(S.selected).forEach(function (id) { payTick(b, tickCost(S.selected[id])); }); return b; }
+  function fullText(left) {
+    var paid = hasPlan(S.account) || hasCredit(S.account);
+    return ' ' + (left ? n(left) + ' place' + (left === 1 ? ' is' : 's are') + ' not ticked. ' : '') +
+      (paid ? '<b>Your leads and credit cover no more places.</b> <a href="/brokers/app/?buy=credits" data-nav="credits">Add credit</a>'
+        : '<b>Opening contacts needs the annual plan.</b> <a href="/brokers/app/?buy=annual" data-nav="annual">Get annual plan</a>');
+  }
+  function selSync(extra) {
+    var bar = $('#bselbar'), all = $('#bselall'), note = $('#bselnote'); if (!bar) return;
+    var boxes = $$('#plist .ba-row .sel'), on = boxes.filter(function (x) { return x.checked; }).length;
+    bar.hidden = !boxes.length;
+    all.checked = !!boxes.length && on === boxes.length; all.indeterminate = on > 0 && on < boxes.length;
+    var a = S.account || {}, k = Object.keys(S.selected).length, b0 = purse(), b = purseAfterTicks(), u = (b0.units - b.units) / 2, c = b0.paise - b.paise, cap = [];
+    if (hasPlan(a)) cap.push(n(leadsLeft(a)) + ' lead' + (leadsLeft(a) === 1 ? '' : 's') + ' left');
+    if (hasCredit(a)) cap.push(money(a.credit_paise) + ' credit');
+    var t = k ? n(k) + ' selected · ' + (u || c ? 'uses ' + (u ? n(u) + ' lead' + (u === 1 ? '' : 's') : '') + (u && c ? ' and ' : '') + (c ? money(c) + ' credit' : '') : 'no new leads') + '.'
+      : cap.length ? 'Ticks stop at your ' + cap.join(' and ') + '.' : 'Places you opened and taken places can be ticked.';
+    note.innerHTML = esc(t) + (extra || '');
+    navLinks(note);
+  }
+  function tickPlace(p, box) {
+    if (!box.checked) { untick(p.place_id); selSync(); return; }
+    if (!payTick(purseAfterTicks(), tickCost(p))) { box.checked = false; track('broker_select_capped', { from: 'tick' }); selSync(fullText(0)); return; }
+    S.selected[p.place_id] = p; selSync();
+  }
+  function untick(id) { var keep = {}; Object.keys(S.selected).forEach(function (k) { if (k !== id) keep[k] = S.selected[k]; }); S.selected = keep; }
+  function selectAll(on) {
+    var rows = $$('#plist .ba-row'), byId = {};
+    S.places.forEach(function (p) { byId[p.place_id] = p; });
+    if (!on) { S.selected = {}; rows.forEach(function (r) { var x = $('.sel', r); if (x) x.checked = false; }); track('broker_select_all', { on: false }); selSync(); return; }
+    var b = purseAfterTicks(), added = 0, left = 0;
+    rows.forEach(function (r) {
+      var x = $('.sel', r), p = byId[r.getAttribute('data-id')];
+      if (!x || !p || S.selected[p.place_id]) return;
+      if (payTick(b, tickCost(p))) { S.selected[p.place_id] = p; x.checked = true; added++; } else left++;
+    });
+    if (!added && left) return selectAll(false);   // nothing more fits: a second click clears the ticks
+    track('broker_select_all', { on: true, added: added, left_out: left, shown: rows.length });
+    selSync(left ? fullText(left) : '');
   }
   function chipsHTML(p) {
     var c = [];
@@ -522,7 +573,7 @@
   }
   function bindPlace(el, p) {
     var tick = $('.sel', el);
-    if (tick) tick.addEventListener('change', function (e) { if (e.target.checked) S.selected[p.place_id] = 1; else delete S.selected[p.place_id]; });
+    if (tick) tick.addEventListener('change', function (e) { tickPlace(p, e.target); });
     var o = $('[data-open]', el), s = $('[data-show]', el);
     if (o) o.addEventListener('click', function () { openLead(el, p, o); });
     if (s) s.addEventListener('click', function () { showLead(el, p, s); });
