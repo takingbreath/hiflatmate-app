@@ -233,8 +233,3 @@
   .ba-acgrid{grid-template-columns:1fr}
   .ba-row.mine{grid-template-columns:52px 1fr}
 }
-/* Long price ladder up to Rs 1 lakh (5 Dec 2026): smaller labels; in a narrow card only the current and the last price keep a label */
-#bapp .ladder{container-type:inline-size}
-#bapp .ladder .steps.long{gap:4px}#bapp .ladder .steps.long .st{opacity:1}#bapp .ladder .steps.long .st{font-size:.72rem}
-#bapp .ladder .st .pr{display:flex;justify-content:center}#bapp .ladder .st.top .pr{justify-content:flex-end}
-@container (max-width:440px){#bapp .ladder .steps.long .st.past .pr,#bapp .ladder .steps.long .st.mid .pr{visibility:hidden}}

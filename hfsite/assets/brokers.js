@@ -64,10 +64,9 @@
     document.addEventListener('visibilitychange', upd); upd();
   }
   // price staircase, drawn from the live price (landing pricing card and the dashboard annual card)
-  // Owner, 5 Dec 2026: "Add more steps to that stepper. Show it till 1 lakh": the next steps go up to Rs 1,00,000
-  // (Rs 99,999 while the price rises Rs 5,000 from Rs 49,999), at least 2 of them, 14 bars at most. The price has no
-  // top on the server (hfapi/broker_plan.py ladder), so no text says the price stops there.
-  var BASE = 4999900, TOP = 10000000;
+  // Owner, 5 Dec 2026: same design, one more step ("add only one more step from now ... around 80k"): 6 bars in place
+  // of 5, e.g. 2 sold steps, the current Rs 64,999 and 3 next steps up to Rs 79,999.
+  var BASE = 4999900;
   function drawLadder(p) {
     var box = $('[data-ladder]'); if (!box || !p || p.left_at_price == null) return;
     var step = (p.next_price_paise || p.price_paise + 500000) - p.price_paise, slots = p.slots_per_step || 3, left = p.left_at_price;
@@ -75,19 +74,20 @@
     var past = Math.max(0, Math.round((p.price_paise - BASE) / step)), steps = [];
     for (var k = Math.min(past, 2); k > 0; k--) steps.push(['past', p.price_paise - k * step]);
     steps.push(['now', p.price_paise]);
-    for (k = 1; (p.price_paise + k * step <= TOP || steps.length < 5) && steps.length < 14; k++) steps.push(['next', p.price_paise + k * step]);
-    var last = steps.length - 1;
-    $('.steps', box).classList.toggle('long', steps.length > 6);   // smaller labels; a narrow card keeps only the current and the last label
+    for (k = 1; steps.length < 6; k++) steps.push(['next', p.price_paise + k * step]);
     var tick = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     $('.steps', box).innerHTML = steps.map(function (s, i) {
       var inner = '', lab = money(s[1]);
       if (s[0] === 'past') { inner = tick; lab = '<s>' + lab + '</s>'; }
       else if (s[0] === 'now') { for (var j = 0; j < slots; j++) inner += '<i class="' + (j < left ? 'open' : 'sold') + '"></i>'; lab = '<b>' + lab + '</b>'; }
-      return '<div class="st ' + s[0] + (s[0] === 'next' && i < last ? ' mid' : '') + (i === last ? ' top' : '') + '"><span class="pr">' + lab + '</span><span class="bar" style="height:' + (30 + i * 9) + 'px">' + inner + '</span></div>';
+      return '<div class="st ' + s[0] + '"><span class="pr">' + lab + '</span><span class="bar" style="height:' + (30 + i * 9) + 'px">' + inner + '</span></div>';
     }).join('');
-    $('.steps', box).setAttribute('aria-label', 'Price steps: ' + left + ' of ' + slots + ' plans left at ' + money(p.price_paise) + ', then ' + money(p.price_paise + step) + (last > 3 ? ', and so on to ' + money(steps[last][1]) : '') + '.');
+    $('.steps', box).setAttribute('aria-label', 'Price steps: ' + left + ' of ' + slots + ' plans left at ' + money(p.price_paise) + ', then ' + money(p.price_paise + step) + '.');
     $('[data-ladder-cap]', box).innerHTML = '<b>' + left + ' of ' + slots + ' left at ' + money(p.price_paise) + '.</b> Price rises ' + money(step) + ' after every ' + slots + ' sales.';
   }
+  // Owner, 5 Dec 2026: "show prices without gst. Just mention with a small muted line below price are exclusive of
+  // gst and 18% will be charged" (landing pricing card and dashboard annual card; buttons keep "+ GST").
+  function gstLine(p) { return 'Prices are exclusive of GST. ' + ((p && p.gst_rate) || 18) + '% GST will be charged.'; }
   function landing() {
     var u = new URL(location.href);
     track('broker_landing_view', { src: u.searchParams.get('src') || u.searchParams.get('utm_source') || '', referrer_host: document.referrer ? (function () { try { return new URL(document.referrer).hostname; } catch (e) { return ''; } })() : '' });
@@ -99,7 +99,7 @@
       $('[data-price-sticky]').textContent = amount + ' + GST';
       $('[data-left-sticky]').textContent = left || 'Annual plan';
       $('[data-quote-only]').hidden = false;
-      if (p.total_paise) $('[data-total]').textContent = money(p.total_paise) + ' including GST';
+      $('[data-total]').textContent = gstLine(p);   // owner, 5 Dec 2026: no GST-inclusive total on the card
       $$('[data-final-left]').forEach(function (el) {
         el.textContent = amount + ' + GST a year' + (left ? ' · ' + left : '');
       });
@@ -280,9 +280,8 @@
   function annualCard(renew) {
     var a = S.account, pp = renew && a && a.price_paise ? { price_paise: a.price_paise } : price;
     if (!pp) return '<div class="price-card"><p>The price could not load. Please refresh the page.</p></div>';
-    var gst = pp.gst_paise != null ? pp.gst_paise : Math.round(pp.price_paise * 0.18), total = pp.total_paise || pp.price_paise + gst;
     return '<div class="price-card ba-pay"><p class="plan-label">' + (renew ? 'Renew the annual plan' : 'Annual plan') + '</p>' +
-      '<p class="amount">' + money(pp.price_paise) + ' <small>+ GST a year</small></p><p class="total">' + money(total) + ' including GST</p>' +
+      '<p class="amount">' + money(pp.price_paise) + ' <small>a year</small></p><p class="total">' + esc(gstLine(price)) + '</p>' +
       '<ul>' + ['250 leads for 365 days', 'All of Bangalore, new places every day', 'GST invoice. No auto renewal.'].map(function (t) { return '<li>' + TICK + esc(t) + '</li>'; }).join('') + '</ul>' +
       (renew ? '<p class="tier-note">Your price stays ' + money(pp.price_paise) + ' + GST. The new year starts when the current one ends.</p>' : ladderBox()) +
       '<button class="cta" type="button" id="bpayannual">Pay ' + money(pp.price_paise) + ' + GST</button>' +   // owner: the GST total shows in Razorpay

@@ -1,37 +1,40 @@
-// Broker landing price ladder (owner, 5 Dec 2026: "Add more steps to that stepper. Show it till 1 lakh").
-// The next steps go up to Rs 1,00,000; at least 2 next steps; 2 past steps at most; no text claims a top price.
+// Broker landing price card (owner, 5 Dec 2026): the price ladder keeps its design with one more step (6 bars:
+// "add only one more step from now ... around 80k"), and prices show without GST with one small muted line
+// ("show prices without gst. Just mention with a small muted line below price are exclusive of gst and 18% will be charged").
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {JSDOM}=require('jsdom');
 const src=fs.readFileSync(__dirname+'/../hfsite/assets/brokers.js','utf8');
+const tpl=fs.readFileSync(__dirname+'/../hfsite/brokers.tpl.html','utf8');
 const flush=async()=>{for(let i=0;i<20;i++)await new Promise(r=>setImmediate(r));};
-const PAGE='<!doctype html><body data-bpage="landing"><b data-price-amt></b><b data-price-sticky></b><b data-left-sticky></b><p data-quote-only hidden></p><p data-total></p><p data-final-left></p>'+
+const PAGE='<!doctype html><body data-bpage="landing"><p class="amount"><b data-price-amt></b> <small hidden data-quote-only>a year</small></p><p class="total" data-total></p>'+
+  '<b data-price-sticky></b><b data-left-sticky></b><p data-final-left></p>'+
   '<div class="ladder" data-ladder hidden><div class="steps"></div><p class="tier-note" data-ladder-cap></p></div></body>';
-async function ladder(price,left=2){
+async function card(price,left=2){
   const dom=new JSDOM(PAGE,{url:'https://fixture.invalid/brokers/',runScripts:'outside-only'});
   const w=dom.window;
-  w.fetch=async p=>({ok:true,status:200,text:async()=>JSON.stringify(p==='/api/broker/price'?{price_paise:price,next_price_paise:price+500000,slots_per_step:3,left_at_price:left,total_paise:Math.round(price*1.18)}:{})});
+  w.fetch=async p=>({ok:true,status:200,text:async()=>JSON.stringify(p==='/api/broker/price'?{price_paise:price,next_price_paise:price+500000,slots_per_step:3,left_at_price:left,gst_rate:18,total_paise:Math.round(price*1.18)}:{})});
   w.hfTrack=()=>{};w.eval(src);await flush();
   const d=w.document,sts=[...d.querySelectorAll('[data-ladder] .st')];
-  const out={hidden:d.querySelector('[data-ladder]').hidden,long:d.querySelector('[data-ladder] .steps').classList.contains('long'),
-    kinds:sts.map(s=>s.className.replace(/^st /,'')),prices:sts.map(s=>s.querySelector('.pr').textContent),
-    cap:d.querySelector('[data-ladder-cap]').textContent,aria:d.querySelector('[data-ladder] .steps').getAttribute('aria-label')};
+  const out={hidden:d.querySelector('[data-ladder]').hidden,kinds:sts.map(s=>s.className.replace(/^st /,'')),prices:sts.map(s=>s.querySelector('.pr').textContent),
+    cap:d.querySelector('[data-ladder-cap]').textContent,amount:d.querySelector('.amount').textContent.trim().replace(/\s+/g,' '),total:d.querySelector('[data-total]').textContent,
+    sticky:d.querySelector('[data-price-sticky]').textContent};
   dom.window.close();return out;
 }
-test('at Rs 64,999 the ladder runs from 2 sold steps to Rs 99,999',async()=>{
-  const l=await ladder(6499900);
-  assert.equal(l.hidden,false);assert.equal(l.long,true);
-  assert.deepEqual(l.prices,['₹54,999','₹59,999','₹64,999','₹69,999','₹74,999','₹79,999','₹84,999','₹89,999','₹94,999','₹99,999']);
-  assert.deepEqual(l.kinds,['past','past','now','next mid','next mid','next mid','next mid','next mid','next mid','next top']);
-  assert.equal(l.cap,'2 of 3 left at ₹64,999. Price rises ₹5,000 after every 3 sales.');   // no top price is claimed
-  assert.match(l.aria,/then ₹69,999, and so on to ₹99,999\./);
+test('at Rs 64,999 the ladder shows 2 sold steps, the current price and 3 next steps to Rs 79,999',async()=>{
+  const c=await card(6499900);
+  assert.equal(c.hidden,false);
+  assert.deepEqual(c.prices,['₹54,999','₹59,999','₹64,999','₹69,999','₹74,999','₹79,999']);
+  assert.deepEqual(c.kinds,['past','past','now','next','next','next']);
+  assert.equal(c.cap,'2 of 3 left at ₹64,999. Price rises ₹5,000 after every 3 sales.');   // no top price is claimed
 });
-test('at the start price there are no sold steps and 10 steps to Rs 99,999',async()=>{
-  const l=await ladder(4999900,3);
-  assert.equal(l.prices[0],'₹49,999');assert.equal(l.prices.at(-1),'₹99,999');assert.equal(l.prices.length,11);assert.equal(l.kinds[0],'now');
+test('the price card shows the price without GST and one muted GST line',async()=>{
+  const c=await card(6499900);
+  assert.equal(c.amount,'₹64,999 a year');assert.equal(c.total,'Prices are exclusive of GST. 18% GST will be charged.');
+  assert(!/including GST|76,698/.test(c.amount+c.total));
+  assert.equal(c.sticky,'₹64,999 + GST');   // the compact sticky line keeps its + GST
+  assert.match(tpl,/<small hidden data-quote-only>a year<\/small>/);
 });
-test('near or past Rs 1 lakh the ladder keeps 2 next steps and the short layout',async()=>{
-  const near=await ladder(9499900);
-  assert.deepEqual(near.prices,['₹84,999','₹89,999','₹94,999','₹99,999','₹1,04,999']);assert.equal(near.long,false);
-  const past=await ladder(10999900);
-  assert.deepEqual(past.prices,['₹99,999','₹1,04,999','₹1,09,999','₹1,14,999','₹1,19,999']);assert.equal(past.kinds[2],'now');
+test('at the start price the 6 bars are the current price and 5 next steps',async()=>{
+  const c=await card(4999900,3);
+  assert.deepEqual(c.prices,['₹49,999','₹54,999','₹59,999','₹64,999','₹69,999','₹74,999']);assert.equal(c.kinds[0],'now');
 });
