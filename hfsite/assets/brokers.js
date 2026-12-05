@@ -63,23 +63,29 @@
     if (!vis) new IntersectionObserver(function (es) { vis = es[0].isIntersecting; upd(); }, { threshold: 0.2 }).observe(el);
     document.addEventListener('visibilitychange', upd); upd();
   }
-  // price staircase: same markup as build_brokers.ladder(), drawn from the live price
-  var BASE = 4999900;
+  // price staircase, drawn from the live price (landing pricing card and the dashboard annual card)
+  // Owner, 5 Dec 2026: "Add more steps to that stepper. Show it till 1 lakh": the next steps go up to Rs 1,00,000
+  // (Rs 99,999 while the price rises Rs 5,000 from Rs 49,999), at least 2 of them, 14 bars at most. The price has no
+  // top on the server (hfapi/broker_plan.py ladder), so no text says the price stops there.
+  var BASE = 4999900, TOP = 10000000;
   function drawLadder(p) {
     var box = $('[data-ladder]'); if (!box || !p || p.left_at_price == null) return;
     var step = (p.next_price_paise || p.price_paise + 500000) - p.price_paise, slots = p.slots_per_step || 3, left = p.left_at_price;
+    if (!(step > 0)) step = 500000;
     var past = Math.max(0, Math.round((p.price_paise - BASE) / step)), steps = [];
     for (var k = Math.min(past, 2); k > 0; k--) steps.push(['past', p.price_paise - k * step]);
     steps.push(['now', p.price_paise]);
-    for (k = 1; steps.length < 5; k++) steps.push(['next', p.price_paise + k * step]);
+    for (k = 1; (p.price_paise + k * step <= TOP || steps.length < 5) && steps.length < 14; k++) steps.push(['next', p.price_paise + k * step]);
+    var last = steps.length - 1;
+    $('.steps', box).classList.toggle('long', steps.length > 6);   // smaller labels; a narrow card keeps only the current and the last label
     var tick = '<svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     $('.steps', box).innerHTML = steps.map(function (s, i) {
       var inner = '', lab = money(s[1]);
       if (s[0] === 'past') { inner = tick; lab = '<s>' + lab + '</s>'; }
       else if (s[0] === 'now') { for (var j = 0; j < slots; j++) inner += '<i class="' + (j < left ? 'open' : 'sold') + '"></i>'; lab = '<b>' + lab + '</b>'; }
-      return '<div class="st ' + s[0] + '"><span class="pr">' + lab + '</span><span class="bar" style="height:' + (30 + i * 9) + 'px">' + inner + '</span></div>';
+      return '<div class="st ' + s[0] + (s[0] === 'next' && i < last ? ' mid' : '') + (i === last ? ' top' : '') + '"><span class="pr">' + lab + '</span><span class="bar" style="height:' + (30 + i * 9) + 'px">' + inner + '</span></div>';
     }).join('');
-    $('.steps', box).setAttribute('aria-label', 'Price steps: ' + left + ' of ' + slots + ' plans left at ' + money(p.price_paise) + ', then ' + money(p.price_paise + step) + '.');
+    $('.steps', box).setAttribute('aria-label', 'Price steps: ' + left + ' of ' + slots + ' plans left at ' + money(p.price_paise) + ', then ' + money(p.price_paise + step) + (last > 3 ? ', and so on to ' + money(steps[last][1]) : '') + '.');
     $('[data-ladder-cap]', box).innerHTML = '<b>' + left + ' of ' + slots + ' left at ' + money(p.price_paise) + '.</b> Price rises ' + money(step) + ' after every ' + slots + ' sales.';
   }
   function landing() {
