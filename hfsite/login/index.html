@@ -110,13 +110,13 @@ if(freeJourney){$('google').hidden=true;document.querySelector('.or').hidden=tru
 const e=params.get('error'); if(e) T('login_error',{method:'google',reason:e}); if(e==='google_not_ready') msg('Google login opens very soon. Please use your phone for now.',true); else if(e==='identity_conflict') msg('That identity belongs to another account. Use your original account or ask support to help.',true); else if(e==='link_session') msg('Your session changed. Please sign in again to finish verification.',true); else if(e) msg('Google verification did not finish. Please try again.',true);
 const meReady=fetch('/api/me').then(r=>r.json()).then(j=>{
   if(!j.user)return 'guest';
-  if(params.get('verify')!=='1'){if(!e)location.replace(next);return 'leaving';}
+  if(params.get('verify')!=='1'){tcForget();if(!e)location.replace(next);return 'leaving';}
   linking=true;
   document.querySelector('h1').textContent='Unlock these details';
   document.querySelector('.sub').textContent='Verify your mobile number to continue.';
   $('verb').textContent='Verify number';
   $('google').hidden=true;document.querySelector('.or').hidden=true;
-  if(j.user.phone_verified){location.replace(next);return 'leaving';}
+  if(j.user.phone_verified){tcForget();location.replace(next);return 'leaving';}
   if(!e)msg('Add your mobile number. We will send a verification code.');
   return android?tcPrepare().then(()=>'linking'):'linking';
 }).catch(()=>'unknown');
@@ -126,23 +126,32 @@ function cooldown(){ let s=45; $('resend').disabled=true; clearInterval(timer); 
 async function send(){ phone=$('phone').value.replace(/\D/g,'').slice(-10); if(!/^[6-9]\d{9}$/.test(phone)){ msg('Enter a 10-digit Indian mobile number.',true); return; }
   $('sendb').disabled=true; msg('Sending the code…'); T('login_started',{method:'phone'}); try{ await post('/api/auth/otp/start',{phone}); T('otp_sent'); $('pf').hidden=true; $('cf').hidden=false; $('ph').textContent='+91 '+phone; $('code').focus(); msg('Code sent. It can take up to a minute.'); cooldown(); }catch(err){ T('login_error',{method:'phone',step:'send',reason:String(err.message).slice(0,80)}); msg(err.message,true); } finally{ $('sendb').disabled=false; } }
 $('pf').addEventListener('submit',ev=>{ ev.preventDefault(); send(); });
-$('cf').addEventListener('submit',async ev=>{ ev.preventDefault(); const code=$('code').value.replace(/\D/g,''); if(code.length<4){ msg('Enter the code from the SMS.',true); return; } $('verb').disabled=true; msg('Checking…'); try{ const j=await post('/api/auth/otp/verify',{phone,code,link:linking}); if(j.new_user) T('sign_up',{method:'phone'}); T(linking?'identity_linked':'login',{method:'phone',new_user:!!j.new_user});if(freeJourney)T('free_phone_verified'); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); }catch(err){ T('login_error',{method:'phone',step:'verify',reason:String(err.message).slice(0,80)}); msg(err.message,true); $('verb').disabled=false; } });
+$('cf').addEventListener('submit',async ev=>{ ev.preventDefault(); const code=$('code').value.replace(/\D/g,''); if(code.length<4){ msg('Enter the code from the SMS.',true); return; } $('verb').disabled=true; msg('Checking…'); try{ const j=await post('/api/auth/otp/verify',{phone,code,link:linking}); if(j.new_user) T('sign_up',{method:'phone'}); T(linking?'identity_linked':'login',{method:'phone',new_user:!!j.new_user});if(freeJourney)T('free_phone_verified'); if(j.uid&&window.hfIdentify) hfIdentify({id:j.uid}); tcForget(); msg('Done. Opening HiFlatmate…'); setTimeout(()=>location.replace(next),150); }catch(err){ T('login_error',{method:'phone',step:'verify',reason:String(err.message).slice(0,80)}); msg(err.message,true); $('verb').disabled=false; } });
 $('resend').addEventListener('click',async()=>{ T('otp_resend'); try{ await post('/api/auth/otp/start',{phone}); msg('New code sent.'); cooldown(); }catch(err){ msg(err.message,true); } });
 $('change').addEventListener('click',()=>{ $('cf').hidden=true; $('pf').hidden=false; $('phone').focus(); msg(''); });
 // Truecaller one-tap login, Android browsers only (owner, 4 Dec 2026). The server gets the verified number from
 // Truecaller (hfapi/truecaller.py); the page only polls for the result. Phone OTP below stays the fallback.
 const android=/Android/i.test(navigator.userAgent)&&!/iPhone|iPad|iPod/i.test(navigator.userAgent);
-const tc={req:null,at:0,timer:null,until:0,active:false,inflight:false,opened:false,done:false,quiet:false,auto:false,step:null};
+const tc={req:null,at:0,timer:null,until:0,active:false,inflight:false,opened:false,done:false,quiet:false,auto:false,resume:false,step:null};
 // In-app browsers (Instagram, Facebook, Android WebView) do not open other apps reliably: button only, no automatic sheet.
 const inApp=/; wv\)|FBAN|FBAV|Instagram|Snapchat|Line\//i.test(navigator.userAgent);
 const DECLINED='hf_tc_declined';   // read by /assets/tc-nudge.js: no in-app sheet for 24 h after a cancel
 function tcDeclined(){ try{ localStorage.setItem(DECLINED,String(Date.now())); }catch(err){} }
+// Owner, 5 Dec 2026 (broker login loop): when this page opens the sheet without a tap, Chrome shows the PAGE BEFORE this
+// one when the user comes back from Truecaller. /brokers/app/ then sent the user here again, and a new sheet opened:
+// a loop with no login and no other login options. So this page notes the request before it opens the sheet
+// (sessionStorage, this tab only). A visit with a note finishes that request (logged in, or the other login options)
+// and opens no new sheet; an.js on the other pages brings the user back here once.
+const PENDING='hf_tc_pending';
+function tcNote(r){ try{ sessionStorage.setItem(PENDING,JSON.stringify({nonce:r.nonce,at:Date.now(),login:location.pathname+location.search})); }catch(err){} }
+function tcForget(){ try{ sessionStorage.removeItem(PENDING); }catch(err){} }
+let tcPending=null; try{ const p=JSON.parse(sessionStorage.getItem(PENDING)||'null'); if(p&&typeof p.nonce==='string'&&Date.now()-p.at<600000) tcPending=p; else if(p) tcForget(); }catch(err){}
 function syncOr(){ document.querySelector('.or').hidden=$('google').hidden&&$('tc').hidden; }
 async function tcPrepare(){ try{ tc.req=await post('/api/auth/truecaller/start',{verify:freeJourney||linking}); tc.at=Date.now(); if($('tc').hidden){ $('tc').hidden=false; syncOr(); T('truecaller_shown'); } return true; }catch(err){ return false; } }
 function tcOff(text){ $('tc').hidden=true; syncOr(); if(text) msg(text); try{ $('phone').focus(); }catch(e){} }
-function tcEnd(){ tc.active=false; clearTimeout(tc.timer); $('tc').disabled=false; }
+function tcEnd(){ tc.active=false; clearTimeout(tc.timer); $('tc').disabled=false; tcForget(); }
 function tcWatch(nonce){
-  tc.active=true; tc.opened=false; tc.quiet=false; tc.until=Date.now()+180000;
+  tc.active=true; tc.opened=false; tc.quiet=false; tc.resume=false; tc.until=Date.now()+180000;
   const say=(text,err)=>{ if(!tc.quiet) msg(text,err); };
   tc.step=async()=>{
     if(!tc.active||tc.inflight||tc.done) return;
@@ -164,16 +173,17 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&tc.activ
 function tcLaunch(auto){
   const r=tc.req; tc.req=null; tc.auto=auto; $('tc').disabled=true;
   if(auto) T('truecaller_auto_open'); else { T('login_started',{method:'truecaller'}); msg('Opening Truecaller…'); }
+  if(auto) tcNote(r);
   location.href=r.url;
   // Truecaller's documented check: if this page still has focus after 600 ms, the app did not open.
   // Keep a short, quiet check in case the app opened late; a result still logs the user in.
   setTimeout(()=>{ if(!document.hasFocus()||tc.opened||tc.done) return; tc.quiet=true; tc.until=Math.min(tc.until,Date.now()+60000);
-    if(auto){ T('truecaller_auto_blocked'); $('tc').disabled=false; tcPrepare(); }   // no app, or the browser wants a tap: keep the button
+    if(auto){ T('truecaller_auto_blocked'); tcForget(); $('tc').disabled=false; tcPrepare(); }   // no app, or the browser wants a tap: keep the button
     else { T('truecaller_unavailable'); tcOff('Truecaller did not open on this phone. Use your mobile number below.'); } },600);
   tcWatch(r.nonce);
 }
 $('tc').addEventListener('click',async()=>{
-  if(tc.active&&!tc.quiet) return;
+  if(tc.active&&!tc.quiet&&!tc.resume) return;
   if(tc.active) tcEnd();
   if(!tc.req||Date.now()-tc.at>8*60000){ $('tc').disabled=true; const ok=await tcPrepare(); $('tc').disabled=false; if(!ok){ tcOff('Truecaller is not available now. Use your mobile number below.'); return; } }
   tcLaunch(false);
@@ -183,7 +193,10 @@ $('tc').addEventListener('click',async()=>{
 // sheet opens on every visit to this page, also after an earlier cancel (owner). It opens once per page load.
 // A browser may refuse to open an app without a tap; then nothing changes and the button stays.
 function tcAutoOk(){ return android&&!inApp&&!e&&document.visibilityState==='visible'; }
-if(android){ const ready=tcPrepare(); Promise.all([meReady,ready]).then(([who,ok])=>{ if(ok&&(who==='guest'||who==='linking'||who==='unknown')&&tc.req&&!tc.active&&!tc.done&&tcAutoOk()) tcLaunch(true); }); }
+// A noted request (see PENDING) is finished first (30 s at most); the button and the phone form stay usable meanwhile.
+if(android){ const ready=tcPrepare();
+  if(tcPending) meReady.then(who=>{ if(who==='leaving'||tc.active||tc.done) return; T('truecaller_resumed'); tc.auto=true; tcWatch(tcPending.nonce); tc.resume=true; tc.until=Date.now()+30000; });
+  Promise.all([meReady,ready]).then(([who,ok])=>{ if(!tcPending&&ok&&(who==='guest'||who==='linking'||who==='unknown')&&tc.req&&!tc.active&&!tc.done&&tcAutoOk()) tcLaunch(true); }); }
 </script>
 <a class="help" href="/api/support/whatsapp" target="_blank" rel="noopener" data-wa><svg class="wa" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2m0 2a8 8 0 1 1-4.5 14.6l-.4-.2-2.3.6.6-2.2-.3-.5A8 8 0 0 1 12 4m-3 3c-.4 0-.8.2-1 .5-.7 1-.6 2.4.2 3.9 1.2 2.3 3.4 4.2 5.8 4.9 1.4.4 2.4.1 3-.8.3-.4.5-1 .4-1.3-.1-.2-1.9-1.1-2.2-1.2-.3-.1-.5 0-.7.3l-.8.9c-.2.2-.4.2-.7.1-1.4-.6-2.6-1.6-3.3-2.9-.2-.3-.1-.5.1-.7l.6-.8c.2-.2.2-.4.1-.7L9.5 7.3c-.1-.2-.2-.3-.5-.3"/></svg><span>Need help?</span></a><script>document.querySelectorAll('[data-wa]').forEach(function(a){a.href='/api/support/whatsapp?page='+encodeURIComponent(location.pathname);});</script>
 </body>

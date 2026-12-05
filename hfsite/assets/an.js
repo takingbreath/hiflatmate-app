@@ -294,3 +294,20 @@
     if (l && /^\/login\//.test(l.getAttribute('href') || '')) window.hfTrack('login_click', { from: location.pathname });
   }, true);
 })();
+/* Truecaller return (owner, 5 Dec 2026, broker login loop). When /login/ opens the Truecaller sheet without a tap,
+   Chrome shows the page BEFORE /login/ when the user comes back from Truecaller. /login/ noted its request in this
+   tab (sessionStorage hf_tc_pending); this takes the user back to /login/ once, where the request finishes: logged in,
+   or the other login options. Never on /login/ itself, never twice, only within 3 minutes of the sheet. */
+(function () {
+  function back() {
+    try {
+      if (window.hfLandingRedirecting || /^\/login\//.test(location.pathname)) return;
+      var p = JSON.parse(sessionStorage.getItem('hf_tc_pending') || 'null');
+      if (!p || p.back || typeof p.login !== 'string' || !/^\/login\/(\?|$)/.test(p.login) || !(Date.now() - p.at < 180000)) return;
+      p.back = 1; sessionStorage.setItem('hf_tc_pending', JSON.stringify(p));
+      location.assign(p.login);
+    } catch (e) {}
+  }
+  back();
+  window.addEventListener('pageshow', function (ev) { if (ev.persisted) back(); });
+})();

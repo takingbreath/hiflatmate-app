@@ -5,12 +5,13 @@ const html=fs.readFileSync(__dirname+'/../hfsite/login/index.html','utf8'),scrip
 const flush=async()=>{for(let i=0;i<10;i++)await new Promise(r=>setImmediate(r));};
 const ANDROID='Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36';
 const IPHONE='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-function harness({ua=ANDROID,user=null,free=true,verify=false,auto=false,declinedAt=null,poll=[{status:'verified',uid:7,new_user:true}],start={nonce:'n'.repeat(32),url:'truecallersdk://truesdk/web_verify?requestNonce='+'n'.repeat(32)}}={}){
+function harness({ua=ANDROID,user=null,free=true,verify=false,auto=false,declinedAt=null,pending=null,poll=[{status:'verified',uid:7,new_user:true}],start={nonce:'n'.repeat(32),url:'truecallersdk://truesdk/web_verify?requestNonce='+'n'.repeat(32)}}={}){
   const next='/app/?area=Whitefield&open=fixture'+(free?'&free=1':'')+'&restore=1';
   const dom=new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g,''),{url:'https://fixture.invalid/login/?next='+encodeURIComponent(next)+(verify?'&verify=1':''),runScripts:'outside-only'});
   const w=dom.window,calls=[],events=[],timers=[];
   Object.defineProperty(w.navigator,'userAgent',{value:ua});Object.defineProperty(w.document,'visibilityState',{value:auto?'visible':'hidden'});
   if(declinedAt)w.localStorage.setItem('hf_tc_declined',String(declinedAt));
+  if(pending)w.sessionStorage.setItem('hf_tc_pending',JSON.stringify(pending));
   w.fetch=async(p,o)=>{const body=o?.body?JSON.parse(o.body):null;calls.push({path:p,body});
     if(p==='/api/me')return {ok:true,json:async()=>({user})};
     if(p==='/api/auth/truecaller/start')return start?{ok:true,json:async()=>start}:{ok:false,json:async()=>({detail:'not ready'})};
@@ -63,8 +64,8 @@ test('automatic sheet: opened sheet counts as a started login',async()=>{
     assert(h.events.some(e=>e.n==='truecaller_opened'&&e.p.auto===true));assert(h.events.some(e=>e.n==='login_started'&&e.p.auto===true));}finally{h.close();}});
 test('automatic sheet: blocked or no app keeps the button and shows no message',async()=>{
   const h=harness({auto:true,poll:[{status:'waiting'}]});try{await flush();h.w.document.hasFocus=()=>true;
-    h.timers.find(t=>t.ms===600).f();await flush();
-    assert(h.events.some(e=>e.n==='truecaller_auto_blocked'));assert.equal(h.$('tc').hidden,false);assert.equal(h.$('tc').disabled,false);assert.equal(h.$('msg').textContent,'');
+    assert(h.w.sessionStorage.getItem('hf_tc_pending'));h.timers.find(t=>t.ms===600).f();await flush();
+    assert(h.events.some(e=>e.n==='truecaller_auto_blocked'));assert.equal(h.w.sessionStorage.getItem('hf_tc_pending'),null);assert.equal(h.$('tc').hidden,false);assert.equal(h.$('tc').disabled,false);assert.equal(h.$('msg').textContent,'');
     const starts=h.calls.filter(c=>c.path==='/api/auth/truecaller/start').length;assert.equal(starts,2);
     h.$('tc').click();await flush();assert(h.events.some(e=>e.n==='login_started'&&!e.p.auto));}finally{h.close();}});
 test('automatic sheet: never for logged-in users or in-app browsers, but again after an earlier cancel (owner)',async()=>{
@@ -74,3 +75,33 @@ test('automatic sheet: never for logged-in users or in-app browsers, but again a
 test('automatic sheet: a cancel is remembered',async()=>{
   const h=harness({auto:true,poll:[{status:'rejected'}]});try{await flush();
     assert(+h.w.localStorage.getItem('hf_tc_declined')>0);assert.equal(h.$('tc').hidden,true);assert.equal(h.$('pf').hidden,false);}finally{h.close();}});
+// Owner, 5 Dec 2026: after a sheet opened without a tap, Chrome shows the page before /login/; /brokers/app/ sent the
+// user back here and a new sheet opened (loop). The page notes its request and the next visit finishes it.
+const note=(ago=5000)=>({nonce:'p'.repeat(32),at:Date.now()-ago,login:'/login/?next=%2Fbrokers%2Fapp%2F'});
+const pendingOf=h=>JSON.parse(h.w.sessionStorage.getItem('hf_tc_pending')||'null');
+test('automatic sheet notes its request in this tab before it opens',async()=>{
+  const h=harness({auto:true,poll:[{status:'waiting'}]});try{await flush();
+    assert(h.events.some(e=>e.n==='truecaller_auto_open'));const p=pendingOf(h);
+    assert.equal(p.nonce,'n'.repeat(32));assert.match(p.login,/^\/login\/\?next=/);assert(Date.now()-p.at<5000);}finally{h.close();}});
+test('a noted request finishes on the next visit: logged in, no new sheet (broker loop)',async()=>{
+  const h=harness({auto:true,free:false,pending:note(),poll:[{status:'verified',uid:7,new_user:false}]});try{await flush();
+    assert(!h.events.some(e=>e.n==='truecaller_auto_open'));assert(h.events.some(e=>e.n==='truecaller_resumed'));
+    const polls=h.calls.filter(c=>c.path==='/api/auth/truecaller/poll');assert.equal(polls.length,1);assert.equal(polls[0].body.nonce,'p'.repeat(32));
+    assert(h.events.some(e=>e.n==='login'&&e.p.method==='truecaller'));assert.equal(h.$('msg').textContent,'Done. Opening HiFlatmate…');
+    assert.equal(pendingOf(h),null);}finally{h.close();}});
+test('a noted request that was cancelled shows the other login options and no new sheet',async()=>{
+  const h=harness({auto:true,free:false,pending:note(),poll:[{status:'rejected'}]});try{await flush();
+    assert(!h.events.some(e=>e.n==='truecaller_auto_open'));assert.equal(h.$('pf').hidden,false);assert.equal(h.$('google').hidden,false);
+    assert.match(h.$('msg').textContent,/mobile number/);assert.equal(pendingOf(h),null);}finally{h.close();}});
+test('a noted request still waiting keeps the button usable: a tap opens a new sheet',async()=>{
+  const h=harness({auto:true,pending:note(),poll:[{status:'waiting'}]});try{await flush();
+    assert(!h.events.some(e=>e.n==='truecaller_auto_open'));assert.equal(h.$('tc').hidden,false);
+    h.$('tc').click();await flush();
+    assert(h.events.some(e=>e.n==='login_started'&&!e.p.auto));
+    assert.equal(h.calls.filter(c=>c.path==='/api/auth/truecaller/poll').pop().body.nonce,'n'.repeat(32));
+    assert.equal(pendingOf(h),null);}finally{h.close();}});
+test('an old note is ignored and the sheet opens again; a logged-in visit drops the note',async()=>{
+  const old=harness({auto:true,pending:note(11*60000),poll:[{status:'waiting'}]});try{await flush();
+    assert(old.events.some(e=>e.n==='truecaller_auto_open'));assert.equal(pendingOf(old).nonce,'n'.repeat(32));}finally{old.close();}
+  const inn=harness({auto:true,free:false,user:{id:3,phone_verified:true},pending:note(),poll:[{status:'verified',uid:3}]});try{await flush();
+    assert.equal(pendingOf(inn),null);assert(!inn.calls.some(c=>c.path==='/api/auth/truecaller/poll'));}finally{inn.close();}});
