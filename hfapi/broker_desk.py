@@ -22,7 +22,7 @@ SCHEMA = '''
 CREATE TABLE IF NOT EXISTS broker_sends(id TEXT PRIMARY KEY, account_id INTEGER NOT NULL, channel TEXT NOT NULL,
  recipient TEXT NOT NULL, place_ids TEXT NOT NULL, filters TEXT, rows INTEGER NOT NULL, new_leads INTEGER NOT NULL,
  units INTEGER NOT NULL, paise INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
- emailed_at INTEGER, downloads INTEGER NOT NULL DEFAULT 0, last_download_at INTEGER);
+ emailed_at INTEGER);
 CREATE INDEX IF NOT EXISTS broker_sends_account ON broker_sends(account_id, created_at);
 '''
 
@@ -33,6 +33,12 @@ class Desk:
 
     def init(self, c):
         c.executescript(SCHEMA)
+        # Owner, 8 Dec 2026: no record of whether a sheet was downloaded. Drop the old counters and their values.
+        cols = {r[1] for r in c.execute('PRAGMA table_info(broker_sends)')}
+        for col in ('downloads', 'last_download_at'):
+            if col not in cols: continue
+            try: c.execute(f'ALTER TABLE broker_sends DROP COLUMN {col}')
+            except sqlite3.OperationalError: pass   # another process that imports the API dropped it first
         c.commit()
 
     def mac(self, scope, value):
@@ -91,10 +97,8 @@ class Desk:
         row = self.by_token(token)
         if not row or row['expires_at'] <= time.time():
             raise HTTPException(404 if not row else 410, 'This link has expired or was not found.')
-        data = self.sheet(row)
-        with closing(self.db()) as c:
-            c.execute('UPDATE broker_sends SET downloads=downloads+1,last_download_at=? WHERE id=?', (int(time.time()), row['id'])); c.commit()
-        return Response(data, media_type=XLSX, headers={**HEADERS, 'Content-Disposition': f'attachment; filename="{self.filename(row)}"'})
+        # Nothing is recorded here: the send already charged the account (owner, 8 Dec 2026).
+        return Response(self.sheet(row), media_type=XLSX, headers={**HEADERS, 'Content-Disposition': f'attachment; filename="{self.filename(row)}"'})
 
 
 def sheet_page(title, note, action='', status=200):
