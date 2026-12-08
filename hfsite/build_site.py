@@ -648,8 +648,8 @@ def lock_box(r, h1, closed):
                 f'<a class="btn pri" data-app-link="check_availability" href="{esc(lock_href(r))}">Check availability</a>'
                 f'<p class="note">Never pay a deposit or token money before you see the place.</p>{foot}</aside>')
     # owner, 8 Dec 2026: say before the unlock if the post has a phone number or can only be messaged
-    tag = ('' if r.get('ph') is None else '<p class="phtag y">📞 Phone number</p>' if r.get('ph') else
-           '<p class="phtag n">💬 Message only: this post has no phone number</p>')
+    tag = ('' if r.get('ph') is None else '<p class="phtag y">📞 Call or WhatsApp directly</p>' if r.get('ph') else
+           '<p class="phtag n">💬 No phone number shared</p>')
     return (f'<aside class="lock" id="lock" data-n="{len(LIVE)}"><h2>Interested in this place?</h2>{tag}<p>Check the latest status of this place, then contact the poster.</p>'
             f'<div data-journey-id="{r["id"]}" data-journey-area="{esc(r.get("loc") or "")}" data-journey-kind="{ {"Room in shared flat": "room", "Whole flat for rent": "flat", "PG / co-living": "pg"}.get(r.get("kind"), "") }" data-journey-rent="{r.get("rent") or 0}" data-journey-title="{esc(h1)}" data-journey-photos="{esc(json.dumps(["/p/"+p for p in (r.get("photos") or [])[:3]]))}" data-journey-label="{esc(contact_label(r))}">'
             f'<a class="btn pri" href="/app/?open={r["id"]}&amp;src=seo-listing">Check availability</a></div>'

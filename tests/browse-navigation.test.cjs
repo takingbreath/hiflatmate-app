@@ -233,3 +233,19 @@ test('a login return restores the same effective AI search from its saved sessio
  const rows=[f('lake',{summary:'lake view',tags:['Gym']})];const h=harness('/app/',{rows,parsed:{filters:{areas:['Whitefield'],must:['Gym'],words:['lake']}}});
  try{await tick();await submitPrompt(h.w,'lake view in Whitefield with gym');h.w.hfSearch.persist();const snapshot=h.w.sessionStorage.getItem('hf:search');h.w.sessionStorage.setItem('hf:search',snapshot);h.w.history.replaceState(null,'','/app/?restore=1');await h.w.boot();await tick();assert.deepEqual(ids(h.w),['lake']);assert.deepEqual(chips(h.w),['Whitefield','Gym','lake']);assert.equal(h.calls.filter(p=>p==='/api/parse').length,1);assert.equal(new URLSearchParams(h.w.location.search).get('restore'),null);}finally{h.close();}
 });
+
+// owner, 8 Dec 2026 (later): the list shows places you can call; "All places" shows the rest, callable places first
+test('the default list shows places you can call; All places adds the rest after them and is removable',async()=>{
+ const now=new Date(),iso=d=>new Date(now-d*864e5).toISOString().slice(0,16);
+ const rows=[f('call',{ph:1,posted:iso(1)}),f('nophone',{ph:0,posted:iso(0.5)}),f('old',{ph:0,posted:iso(10)}),f('nodata',{posted:iso(2)})];
+ const h=harness('/app/?kind=room&phone=first',{rows});try{await tick();const w=h.w;
+ assert.deepEqual(ids(w),['call','nodata']);assert.equal(new URLSearchParams(w.location.search).get('phone'),null);
+ assert.match(w.document.querySelector('[data-listing-card="call"] .phtag').textContent,/Call or WhatsApp directly/);
+ click(w,'[data-act="filters"],[data-act="more"]');await tick();assert.match(w.document.querySelector('#sheet').textContent,/How you contact them/);
+ click(w,'[data-act="phonef"][data-v="all"]');await tick();
+ assert.deepEqual([...w.document.querySelectorAll('[data-result-group="exact"] [data-listing-card]')].map(e=>e.dataset.listingCard),['call','nophone','nodata','old']);
+ assert.equal(new URLSearchParams(w.location.search).get('phone'),'all');
+ const chip=[...w.document.querySelectorAll('.active-filters button')].find(b=>/no phone number/.test(b.textContent));assert(chip);chip.click();await tick();
+ assert.deepEqual(ids(w),['call','nodata']);
+ }finally{h.close();}
+});
