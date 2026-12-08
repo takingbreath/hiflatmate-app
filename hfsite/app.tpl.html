@@ -119,6 +119,9 @@ a{color:inherit}
 .rent{font-family:var(--display);font-weight:400;font-size:25px;line-height:1.05;font-variant-numeric:tabular-nums}
 .rent small{font-family:var(--body);font-size:13px;font-weight:600;color:var(--muted);margin-left:2px}
 .ttl{font-weight:700;font-size:15px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phtag{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;line-height:1.2;padding:3px 8px;border-radius:999px;margin:6px 0 0}
+.phtag.y{background:#e3f5e9;color:#16603a}.phtag.n{background:#f0f0f3;color:#55555f}
+.row .phtag{margin:4px 0 0;font-size:11px;padding:2px 7px}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13px;color:var(--muted);margin-top:2px}
 .meta > span+span::before{content:"";display:inline-block;width:3px;height:3px;border-radius:50%;background:var(--muted);vertical-align:middle;margin-right:10px}
 .st{display:inline-flex;align-items:center;gap:5px;font-weight:800;color:var(--ink);padding:1px 8px;border:1.5px solid var(--edge)}
@@ -561,7 +564,7 @@ function loadTexts(){}
 let lastSig='';
 const moreIO=('IntersectionObserver' in window)?new IntersectionObserver(es=>{ if(es.some(e=>e.isIntersecting)){ S.limit+=PAGE; update(); } },{rootMargin:'600px'}):null;
 function watchMore(){ if(!moreIO) return; moreIO.disconnect(); const s=document.getElementById('sentinel'); if(s) moreIO.observe(s); }
-const S={near:null,radius:5,dep:0,ai:'',limit:PAGE,city:'Bangalore',tab:'places',q:'',by:'any',noDate:true,max:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),sort:'best',view:'cards',saved:new Set(),hidden:new Set(),savedOnly:false,panel:null,open:null,sheet:null,phone:false};
+const S={near:null,radius:5,dep:0,ai:'',limit:PAGE,city:'Bangalore',tab:'places',q:'',by:'any',noDate:true,max:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),sort:'best',view:'cards',saved:new Set(),hidden:new Set(),savedOnly:false,panel:null,open:null,sheet:null,phone:false,ph:''};
 try{ const v=localStorage.getItem('hf5-view'); if(v==='list'||v==='cards') S.view=v; }catch(e){}
 
 const RAD=Math.PI/180; function km(a,b,c,d){ const x=Math.sin((c-a)*RAD/2)**2+Math.cos(a*RAD)*Math.cos(c*RAD)*Math.sin((d-b)*RAD/2)**2; return 12742*Math.asin(Math.sqrt(x)); }
@@ -588,6 +591,7 @@ function match(r,skip){
   if(S.savedOnly&&!S.saved.has(r.id)) return false;
   if(S.tab!=='places') return true;
   if(S.hidden.has(r.id)) return false;
+  if(skip!=='phone'&&S.ph==='only'&&!r.ph) return false;   // owner, 8 Dec 2026: ?phone=only lists places with a phone number
   if(skip!=='by'&&(r.avail?r.avail>byDate():!S.noDate)) return false;
   if(skip!=='max'&&S.max&&!(r.rent&&r.rent<=S.max)) return false;
   if(skip!=='dep'&&S.dep&&!(r.depositAmt&&r.depositAmt<=S.dep)) return false;
@@ -612,13 +616,13 @@ function filterChips(){
  if(S.forG!=='any'&&sharedSearch())add('for',preferenceLabel(S.forG));
  S.areas.forEach(v=>add('areas',v,v));if(S.max)add('max','Rent up to '+inr(S.max));if(S.dep)add('dep','Deposit up to '+inr(S.dep));
  if(S.near)add('near',S.radius+' km of '+S.near.name);if(S.by!=='any')add('by',S.by==='now'?'Move in now':'Move by '+dShort(S.by));if(!S.noDate)add('noDate','Move-in date stated');
- for(const k of ['kinds','bhk','homes','vibes','must'])S[k].forEach(v=>add(k,KIND_S[v]||v,v));if(S.q)add('q',S.q);if(S.savedOnly)add('savedOnly','Shortlist only');
+ for(const k of ['kinds','bhk','homes','vibes','must'])S[k].forEach(v=>add(k,KIND_S[v]||v,v));if(S.q)add('q',S.q);if(S.savedOnly)add('savedOnly','Shortlist only');if(S.ph==='only')add('ph','📞 Phone number');
  return chips.length?`<div class="active-filters" aria-label="Applied filters">${chips.join('')}</div>`:'';
 }
 function removeFilter(key,value){
  if(['areas','kinds','bhk','homes','vibes','must'].includes(key))S[key].delete(value);
  else if(key==='for'){S.forG='any';rememberPreference();}else if(key==='near'){S.near=null;if(S.sort==='near')S.sort='best';}
- else if(key==='by')S.by='any';else if(key==='noDate')S.noDate=true;else if(key==='savedOnly')S.savedOnly=false;
+ else if(key==='by')S.by='any';else if(key==='noDate')S.noDate=true;else if(key==='savedOnly')S.savedOnly=false;else if(key==='ph')S.ph='';
  else if(key==='q'){S.q='';S.ai='';document.getElementById('q').value='';}else if(['max','dep'].includes(key))S[key]=0;
  clearPrompt();
 }
@@ -626,7 +630,7 @@ function rememberPreference(){try{localStorage.setItem('hf:room-preference',S.fo
 function resetOptional(){
  ++parseVersion;
  resetUndo={};searchKeys.forEach(k=>resetUndo[k]=S[k]);setKeys.forEach(k=>resetUndo[k]=[...S[k]]);
- Object.assign(S,{ai:'',q:'',near:null,radius:5,dep:0,by:'any',noDate:true,sort:'best',max:0,areas:new Set(),kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),savedOnly:false,tab:'places',panel:null,limit:PAGE});
+ Object.assign(S,{ai:'',q:'',near:null,radius:5,dep:0,by:'any',noDate:true,sort:'best',max:0,areas:new Set(),kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),savedOnly:false,tab:'places',panel:null,limit:PAGE,ph:S.ph==='only'?'':S.ph});
  document.getElementById('q').value='';closeSheet();const u=new URL(location.href);u.searchParams.delete('open');try{history.replaceState({...history.state,open:null},'',u.pathname+u.search+u.hash);}catch(e){}
 }
 function alternatives(exact){
@@ -641,9 +645,12 @@ function alternatives(exact){
 }
 function resultMarkup(rows){return S.view==='list'?`<div class="list">${rows.map(row).join('')}</div>`:`<div class="grid">${rows.map(card).join('')}</div>`;}
 const cnt=(skip,pred)=>DATA.reduce((n,r)=>n+(match(r,skip)&&pred(r)?1:0),0);
-function list(){ const l=DATA.filter(r=>match(r)); const sc=r=>(r.photos.length?2:0)+(r.avail?1:0)+(r.rent?1:0)+(r.quote?1:0); l.sort((a,b)=>S.sort==='near'?((distTo(a)??1e9)-(distTo(b)??1e9)):S.sort==='hot'?(heat(b)-heat(a)||b.posted.localeCompare(a.posted)):S.sort==='best'?(sc(b)-sc(a)||b.posted.localeCompare(a.posted)):S.sort==='rent'?(a.rent||1e9)-(b.rent||1e9):S.sort==='soon'?(a.avail||'9').localeCompare(b.avail||'9'):b.posted.localeCompare(a.posted)); return l; }
+// owner, 8 Dec 2026: ?phone=first (ad landing pages) puts places with a phone number first inside the same freshness band
+const band=r=>{const d=(Date.now()-Date.parse(r.posted))/864e5;return d<=3?0:d<=7?1:2;};
+const phFirst=()=>S.ph&&!['near','rent','soon'].includes(S.sort);
+function list(){ const l=DATA.filter(r=>match(r)); const sc=r=>(r.photos.length?2:0)+(r.avail?1:0)+(r.rent?1:0)+(r.quote?1:0); l.sort((a,b)=>(phFirst()&&(band(a)-band(b)||(b.ph?1:0)-(a.ph?1:0)))||(S.sort==='near'?((distTo(a)??1e9)-(distTo(b)??1e9)):S.sort==='hot'?(heat(b)-heat(a)||b.posted.localeCompare(a.posted)):S.sort==='best'?(sc(b)-sc(a)||b.posted.localeCompare(a.posted)):S.sort==='rent'?(a.rent||1e9)-(b.rent||1e9):S.sort==='soon'?(a.avail||'9').localeCompare(b.avail||'9'):b.posted.localeCompare(a.posted))); return l; }
 const moreCount=()=>S.kinds.size+S.bhk.size+S.homes.size+S.vibes.size+S.must.size+(S.dep?1:0);
-const activeCount=()=>(S.by!=='any'?1:0)+(S.areas.size?1:0)+(S.max?1:0)+(S.forG!=='any'&&sharedSearch()?1:0)+(S.near?1:0)+moreCount()+(S.q?1:0)+(!S.noDate?1:0)+(S.savedOnly?1:0);
+const activeCount=()=>(S.by!=='any'?1:0)+(S.areas.size?1:0)+(S.max?1:0)+(S.forG!=='any'&&sharedSearch()?1:0)+(S.near?1:0)+moreCount()+(S.q?1:0)+(!S.noDate?1:0)+(S.savedOnly?1:0)+(S.ph==='only'?1:0);
 const tog=(set,v)=>set.has(v)?set.delete(v):set.add(v);
 
 function media(r,big,lead){
@@ -683,18 +690,20 @@ const metaLine=r=>{ const st=status(r); return `<div class="meta"><span class="s
 function extraLine(r){ const parts=[]; const d=distTo(r); if(d!=null) parts.push(`<span class="dist">${ic('briefcase','s')}${d.toFixed(1)} km from ${esc(S.near.name)}</span>`); if(r.metro) parts.push(`<span>🚇 ${mtxt(r)}</span>`); const n=interested(r); if(n) parts.push(`<span class="intr">👀 ${n} ${n===1?'person':'people'} interested</span>`); return parts.length?`<div class="extra">${parts.join('')}</div>`:''; }
 const rentHTML=r=>r.rent?inr(r.rent)+'<small>/mo</small>':'<small style="font-size:15px">Rent not given</small>';
 const contactLabel=r=>r.kind==='Room in shared flat'?'Contact the flatmate':(r.kind==='PG / co-living'?'Contact the PG':'Contact the poster');
+// owner, 8 Dec 2026: say before the unlock if the post has a phone number or can only be messaged
+const phTag=r=>OFFER.has(r.kind)&&r.ph!==undefined?`<span class="phtag ${r.ph?'y':'n'}">${r.ph?'📞 Phone number':'💬 Message only'}</span>`:'';
 const byHTML=r=>r.by?`<div class="by"><span class="ini" data-p="${r.av?esc(r.poster||''):''}">${esc(r.by[0])}</span>${esc(r.by)}</div>`:'';
 function card(r,i){
   return `<article class="card" data-listing-card="${r.id}" data-id="${r.id}">
     <button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r)+' in '+place(r))}"></button>
     <div class="media" data-act="open" data-v="${r.id}">${media(r,false,i===0)}${hotBadge(r)}<button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Shortlist">${ic('bookmark-simple')}</button>${sticker(r)}</div>
-    <div class="cb"><div class="rrow"><div class="rent">${rentHTML(r)}</div><span class="age">${ago(r.posted)}</span></div>${moneyLine(r)}<div class="ttl">${esc(title(r))} · ${esc(place(r))}</div>${socLine(r)}${metaCard(r)}${extraLine(r)}${r.quote?`<p class="quote">“${esc(r.quote)}”</p>`:''}${byHTML(r)}</div></article>`;
+    <div class="cb"><div class="rrow"><div class="rent">${rentHTML(r)}</div><span class="age">${ago(r.posted)}</span></div>${moneyLine(r)}<div class="ttl">${esc(title(r))} · ${esc(place(r))}</div>${socLine(r)}${metaCard(r)}${phTag(r)}${extraLine(r)}${r.quote?`<p class="quote">“${esc(r.quote)}”</p>`:''}${byHTML(r)}</div></article>`;
 }
 function row(r){
   const b0=r.photos.length?r.photos[0].slice(0,-4):'';
   const vibe=GIFS[r.gif];
   const th=!r.photos.length&&vibe?`<picture class="thp"><source media="(prefers-reduced-motion: reduce)" srcset="https://media.giphy.com/media/${esc(vibe.id)}/480w_s.jpg"><img class="th" src="https://media.giphy.com/media/${esc(vibe.id)}/giphy.webp" alt="Vibe illustration, no photos shared · GIPHY" loading="lazy" width="96" height="80"></picture>`:!r.photos.length?`<div class="th">${esc(r.bhk||KIND_S[r.kind])}</div>`:PIC[r.id]?`<img class="th" src="${PIC[r.id]}" alt="" decoding="async" width="96" height="80">`:`<picture class="thp"><source type="image/webp" srcset="/p/${b0}-360.webp"><img class="th" src="/p/${r.photos[0]}" alt="" loading="lazy" decoding="async" width="96" height="80"></picture>`;
-  return `<article class="row" data-listing-card="${r.id}"><button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r))}"></button>${th}<div class="a"><div class="rent">${rentHTML(r)}</div><div class="ttl">${esc(title(r))} · ${esc(place(r))}${r.soc?` · ${esc(r.soc)}`:''}</div>${metaCard(r,3)}${byHTML(r)}</div>${rowFacts(r)}<span class="ago">${ago(r.posted)}</span><button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Shortlist">${ic('bookmark-simple')}</button></article>`;
+  return `<article class="row" data-listing-card="${r.id}"><button class="hit" data-act="open" data-v="${r.id}" aria-label="${esc(title(r))}"></button>${th}<div class="a"><div class="rent">${rentHTML(r)}</div><div class="ttl">${esc(title(r))} · ${esc(place(r))}${r.soc?` · ${esc(r.soc)}`:''}</div>${metaCard(r,3)}${phTag(r)}${byHTML(r)}</div>${rowFacts(r)}<span class="ago">${ago(r.posted)}</span><button class="save" data-act="save" data-v="${r.id}" aria-pressed="${S.saved.has(r.id)}" aria-label="Shortlist">${ic('bookmark-simple')}</button></article>`;
 }
 function seeker(r){
   return `<article class="seek"><button class="hit" data-act="open" data-v="${r.id}" aria-label="Open"></button><h3>${esc(r.kind==='Looking for flatmates to search together'?'Wants flatmates to rent a new place':'Needs a '+(r.bhk?r.bhk+' ':'')+'place')}${r.loc?' near '+esc(r.loc):''}</h3><p>${esc(r.summary)}</p><div class="meta">${r.rent?`<span>Budget ${kfmt(r.rent)}</span>`:''}${r.avail?`<span>From ${dShort(r.avail)}</span>`:''}<span>${ago(r.posted)}</span></div></article>`;
@@ -1006,7 +1015,7 @@ function peopleHTML(L,id){ const ppl=L.people||(L.phones||[]).map(p=>({phone:p})
 function lockedPreview(r){ const k=r.lock||{}, ppl=k.people||[], rows=[];
   ppl.forEach((role,i)=>rows.push(`<div class="person locked"><div class="pn"><b>🔒 ${i<(k.named||0)?'Name':'Contact'} hidden</b>${ROLE[role]&&role!=='contact'?`<span>${ROLE[role]}</span>`:''}</div><div class="pc"><span class="call">📞 +91 ●●●●● ●●●●●</span><span class="wa">${ic('whatsapp-logo-fill')}<span>WhatsApp</span></span></div></div>`));
   const li=[];
-  if(!ppl.length) li.push('💬 Message the person who posted it');
+  if(!ppl.length) li.push('💬 Message only: this post has no phone number. You can message the person who posted it.');
   if(k.map) li.push('📍 Exact location (Google Maps pin)');
   if(k.email) li.push('✉️ Email address');
   if(k.form) li.push('📝 The poster’s form');
@@ -1014,7 +1023,8 @@ function lockedPreview(r){ const k=r.lock||{}, ppl=k.people||[], rows=[];
   if(k.words) li.push(`📝 The full post (${k.words} words)`);
   return `<div class="preview">${rows.join('')}${li.length?`<ul class="hl">${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}</div>`; }
 function mdLite(t){ return esc(t||'').replace(/^#{1,6}\s*(.+)$/gm,'<b>$1</b>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/^[ \t]*[*\-][ \t]+/gm,'• '); }
-function lockBlock(r){return `<div class="pay"><h4>${contactLabel(r)}</h4><div data-journey-id="${esc(r.id)}" data-journey-rent="${Number(r.rent)||0}" data-journey-title="${esc(title(r)+' · '+place(r))}" data-journey-label="${esc(contactLabel(r))}"><p class="note">Checking your access…</p></div></div>`;}
+const KIND_CODE={'Room in shared flat':'room','Whole flat for rent':'flat','PG / co-living':'pg'};
+function lockBlock(r){return `<div class="pay"><h4>${contactLabel(r)}</h4><div data-journey-id="${esc(r.id)}" data-journey-area="${esc(r.loc||'')}" data-journey-kind="${KIND_CODE[r.kind]||''}" data-journey-rent="${Number(r.rent)||0}" data-journey-title="${esc(title(r)+' · '+place(r))}" data-journey-label="${esc(contactLabel(r))}"><p class="note">Checking your access…</p></div></div>`;}
 async function fetchLock(id){if(window.hfJourney) hfJourney.scan();}
 const PRICE=(window.hfOffers&&hfOffers.PRICE)||{one:499,month:699}; let CONC=false;
 async function pay(plan,id){const item=id||S.open,r=DATA.find(x=>x.id===item);return window.hfJourney.begin(plan,{id:item||'',title:r?title(r):'All Access in Bangalore',label:r?contactLabel(r):'Contact the flatmate'});}
@@ -1120,7 +1130,7 @@ document.addEventListener('click',e=>{
   else if(a==='view'){ T('view_changed',{view:v}); S.view=v; try{localStorage.setItem('hf5-view',v);}catch(err){} }
   else if(a==='tab'){ T('view_changed',{view:'tab_'+v}); S.tab=v; S.panel=null; S.savedOnly=false; window.scrollTo(0,0); }
   else if(a==='clearmore'){ S.kinds=new Set(); S.bhk=new Set(); S.homes=new Set(); S.vibes=new Set(); S.must=new Set(); }
-  else if(a==='clear'){ Object.assign(S,{ai:'',near:null,dep:0,by:'any',noDate:true,sort:S.sort==='near'?'best':S.sort,max:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),savedOnly:false,q:''}); const q=document.getElementById('q'); if(q) q.value=''; }
+  else if(a==='clear'){ Object.assign(S,{ai:'',near:null,dep:0,by:'any',noDate:true,sort:S.sort==='near'?'best':S.sort,max:0,areas:new Set(),forG:'any',kinds:new Set(),bhk:new Set(),homes:new Set(),vibes:new Set(),must:new Set(),savedOnly:false,q:'',ph:S.ph==='only'?'':S.ph}); const q=document.getElementById('q'); if(q) q.value=''; }
   if(FILT[a]){resetUndo=null;if(['clear','aiclear'].includes(a))rememberPreference();}
   update();
 });
@@ -1173,16 +1183,16 @@ const PLACES=__PLACES__;
 const BANGALORE_PLACES=__BANGALORE_PLACES__;
 new MutationObserver(()=>avatars()).observe(document.body,{childList:true,subtree:true});
 new MutationObserver(()=>document.body.classList.toggle('sheet-open',!sheet.hidden)).observe(sheet,{attributes:true,attributeFilter:['hidden']});
-const searchKeys=['near','radius','dep','ai','city','tab','q','by','noDate','max','forG','sort','view','savedOnly'];
+const searchKeys=['near','radius','dep','ai','city','tab','q','by','noDate','max','forG','sort','view','savedOnly','ph'];
 const setKeys=['areas','kinds','bhk','homes','vibes','must'];
-const filterUrlKeys=['sf','prompt','area','for','max','kind','now','near','lat','lng','radius','dep','q','by','noDate','sort','view','shortlist','bhk','home','vibe','must'];
+const filterUrlKeys=['sf','prompt','area','for','max','kind','now','near','lat','lng','radius','dep','q','by','noDate','sort','view','shortlist','bhk','home','vibe','must','phone'];
 function syncSearchUrl(){
  const u=new URL(location.href);filterUrlKeys.forEach(k=>u.searchParams.delete(k));u.searchParams.set('sf','1');
  const put=(k,v)=>{if(v!==null&&v!==undefined&&v!=='')u.searchParams.set(k,String(v));};
  S.areas.forEach(v=>u.searchParams.append('area',v));put('for',S.forG);if(S.max)put('max',S.max);if(S.dep)put('dep',S.dep);
  const kinds={'Room in shared flat':'room','Whole flat for rent':'flat','PG / co-living':'pg'};S.kinds.forEach(v=>u.searchParams.append('kind',kinds[v]));
  for(const [k,url]of [['bhk','bhk'],['homes','home'],['vibes','vibe'],['must','must']])S[k].forEach(v=>u.searchParams.append(url,v));
- if(S.near){put('near',S.near.name);put('lat',S.near.lat);put('lng',S.near.lng);put('radius',S.radius);}if(S.by!=='any')put('by',S.by);if(!S.noDate)put('noDate','0');if(S.q)put('q',S.q);if(S.ai)put('prompt',S.ai);if(S.sort!=='best')put('sort',S.sort);if(S.view!=='cards')put('view',S.view);if(S.savedOnly)put('shortlist','1');
+ if(S.near){put('near',S.near.name);put('lat',S.near.lat);put('lng',S.near.lng);put('radius',S.radius);}if(S.by!=='any')put('by',S.by);if(!S.noDate)put('noDate','0');if(S.q)put('q',S.q);if(S.ai)put('prompt',S.ai);if(S.sort!=='best')put('sort',S.sort);if(S.view!=='cards')put('view',S.view);if(S.savedOnly)put('shortlist','1');if(S.ph)put('phone',S.ph);
  const next=u.pathname+u.search+u.hash;if(next!==location.pathname+location.search+location.hash)try{history.replaceState(history.state,'',next);}catch(e){}
 }
 function persistSearch(){try{const state={at:Date.now(),scroll:window.scrollY};searchKeys.forEach(k=>state[k]=S[k]);setKeys.forEach(k=>state[k]=[...S[k]]);sessionStorage.setItem('hf:search',JSON.stringify(state));}catch(e){}}
@@ -1225,6 +1235,7 @@ async function boot(){ await loadMe();
   if(P.get('by')==='now'||/^\d{4}-\d{2}-\d{2}$/.test(P.get('by')||''))S.by=P.get('by');if(P.get('noDate')==='0')S.noDate=false;
   if(['best','near','hot','new','soon','rent'].includes(P.get('sort')))S.sort=P.get('sort');if(['cards','list'].includes(P.get('view')))S.view=P.get('view');S.savedOnly=P.get('shortlist')==='1';if(+P.get('radius')>0&&+P.get('radius')<=80)S.radius=+P.get('radius');
   if(P.get('now')) { S.by='now'; S.noDate=false; }
+  if(['first','only'].includes(P.get('phone')))S.ph=P.get('phone');
   }
   shell(); sizeClass();
   if(!restoredSearch&&P.get('near')&&P.get('lat')&&P.get('lng')){ S.near={name:P.get('near'),lat:+P.get('lat'),lng:+P.get('lng')}; S.sort='near'; } else if(!restoredSearch&&P.get('near')) await setNear(P.get('near'));

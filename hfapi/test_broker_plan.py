@@ -356,16 +356,30 @@ class BrokerTests(unittest.TestCase):
         self.sql('INSERT INTO entitlements(user_id,kind,city,expires_at,order_id,place_limit) VALUES(?,?,?,?,?,?)',
                  (uid, 'all', 'Bangalore', int(time.time()) + 86400, f'pass-{uid}', limit))
 
+    def phone_lids(self, phone=True):
+        locked = json.loads((root / 'data' / 'locked.json').read_text())
+        return [k for k, v in locked.items() if any((p or {}).get('phone') for p in v.get('people') or []) == phone]
+
     def test_tenant_pass_stops_after_limit_and_reopen_is_free(self):
-        lids = list(json.loads((root / 'data' / 'locked.json').read_text()))
+        lids = self.phone_lids()
         self.tenant_pass(limit=3)
         for lid in lids[:3]: self.assertEqual(self.client.get(f'/api/listing/{lid}').status_code, 200)
         r = self.client.get(f'/api/listing/{lids[3]}')
         self.assertEqual((r.status_code, r.json()['need']), (402, 'limit'))
         self.assertEqual(self.client.get(f'/api/listing/{lids[0]}').status_code, 200)
 
+    def test_message_only_place_does_not_use_a_pass_place(self):
+        # owner, 8 Dec 2026: opening a message-only place does not use one of the 25 places
+        phone, message = self.phone_lids(), self.phone_lids(False)
+        self.tenant_pass(limit=1)
+        for lid in message: self.assertEqual(self.client.get(f'/api/listing/{lid}').status_code, 200)
+        self.assertEqual(self.client.get(f'/api/listing/{phone[0]}').status_code, 200)
+        r = self.client.get(f'/api/listing/{phone[1]}')
+        self.assertEqual((r.status_code, r.json()['need'], r.json()['phone']), (402, 'limit', True))
+        self.assertEqual(self.sql('SELECT COUNT(*) n FROM pass_opens')[0]['n'], 1)
+
     def test_full_pass_can_buy_a_new_pass_or_single(self):
-        lids = list(json.loads((root / 'data' / 'locked.json').read_text()))
+        lids = self.phone_lids()
         self.tenant_pass(limit=2)
         q = self.client.get(f'/api/offers?listing_id={lids[0]}').json()['quotes']
         self.assertNotIn('month', q)                       # room left: no second pass offered

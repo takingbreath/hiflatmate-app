@@ -21,7 +21,7 @@ function harness(initialStorage={},url='https://fixture.invalid/app/?open=a'){
   if(path==='/api/me')return reply({user:state.user?{id:999}:null,has_paid:state.has_paid,closed:[]});
   if(path==='/api/orders')return reply({orders:[],pending:null});
   if(path==='/api/free/status')return reply(state.free);
-  if(path.startsWith('/api/listing/'))return state.freeClaimed?reply({text:'Fixture details',phones:['9999999999']}):reply({},402);
+  if(path.startsWith('/api/listing/'))return state.freeClaimed?reply({text:'Fixture details',phones:['9999999999']}):reply(state.messageOnly?{need:'pay',phone:false}:{},402);
   if(path==='/api/free/claim'){state.freeClaimed=true;return reply({ok:true,plan:'free',label:'Free listing',listing_id:b.listing_id,expires_at:now()+2592000});}
   if(path.startsWith('/api/offers?'))return reply(quotes());
   if(path==='/api/offers/retain'){
@@ -89,6 +89,30 @@ test('checkout hides optional contact collection and keeps only known prefill',a
 });
 test('eligible listing has one free primary action and unlocks without a second confirmation',async()=>{
  const h=harness();try{h.state.free={enabled:true,eligible:true};await flush();await h.w.hfJourney.refresh();await flush();const b=h.w.document.querySelector('[data-hfj-free]');assert(b);assert.equal(b.textContent,'Unlock details for free');assert.equal(h.w.document.querySelector('[data-hfj-options]'),null);b.click();b.click();await flush();assert.equal(h.state.calls.filter(x=>x.path==='/api/free/claim').length,1);assert.equal(h.state.orders.length,0);assert.equal(h.heading(),'Your free unlock is ready');assert.equal(h.w.document.querySelector('[data-claim]'),null);
+ }finally{h.close();}
+});
+// owner, 8 Dec 2026: the free unlock works only on places with a phone number; the paid step sits under the contact
+test('a message-only place sends the free unlock to similar places with a phone number',async()=>{
+ const h=harness();try{h.state.free={enabled:true,eligible:true};h.state.messageOnly=true;await flush();await h.w.hfJourney.refresh();await flush();
+ assert.equal(h.w.document.querySelector('[data-hfj-free]'),null);const a=h.w.document.querySelector('[data-hfj-similar]');assert(a);assert.match(a.getAttribute('href'),/phone=only/);
+ assert(h.w.document.querySelector('[data-hfj-options]'));assert(h.state.events.some(e=>e.n==='message_only_free_viewed'));
+ }finally{h.close();}
+});
+test('after the free unlock the contact comes first and the paid step sits under it',async()=>{
+ const h=harness();try{h.state.free={enabled:true,eligible:true};await flush();await h.w.hfJourney.refresh();await flush();h.w.document.querySelector('[data-hfj-free]').click();await flush();
+ h.w.Element.prototype.scrollIntoView=()=>{};h.w.document.querySelector('[data-next]').click();await flush();const el=h.w.document.querySelector('[data-journey-id]');
+ const contact=el.querySelector('.hfj-contact'),more=el.querySelector('.hfj-more');assert(contact);assert(more);assert(contact.compareDocumentPosition(more)&h.w.Node.DOCUMENT_POSITION_FOLLOWING);
+ assert.equal(more.querySelector('[data-hfj-more]').textContent,'Unlock up to 25 places for ₹699');assert.match(more.querySelector('.hfj-more-alert').getAttribute('href'),/alert=1/);
+ }finally{h.close();}
+});
+test('a paying visitor sees no paid step under the contact',async()=>{
+ const h=harness();try{h.state.has_paid=true;h.state.freeClaimed=true;await flush();await h.w.hfJourney.refresh();await flush();
+ assert(h.w.document.querySelector('.hfj-contact'));assert.equal(h.w.document.querySelector('.hfj-more'),null);
+ }finally{h.close();}
+});
+test('after the free unlock is used, the contact button shows the price',async()=>{
+ const h=harness();try{h.state.free={enabled:true,eligible:false,used_listing:'b'};await flush();await h.w.hfJourney.refresh();await flush();
+ assert.equal(h.w.document.querySelector('.primary[data-hfj-options]').textContent,'Contact the flatmate · from ₹499');
  }finally{h.close();}
 });
 for(const reason of ['paid','used'])test('no trial rescue for '+reason+' visitors',async()=>{

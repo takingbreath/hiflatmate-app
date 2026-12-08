@@ -42,7 +42,9 @@ class JourneyTests(unittest.TestCase):
             for table in c.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall(): c.execute(f'DELETE FROM {table[0]}')
             c.commit()
         api._hits.clear(); api.placedb._S.update(live=None,checked=0,source=None,mtimes=None)
-        for name,data in [('locked',{'a':{'link':'https://example.invalid/a'},'b':{'link':'https://example.invalid/b'}}),('places_live',{'a':{},'b':{}})]:
+        # 'a' and 'b' have a phone number (owner, 8 Dec 2026: free unlock and Single only then); 'm' is message only
+        ppl=lambda n:[{'name':None,'phone':n,'role':'owner'}]
+        for name,data in [('locked',{'a':{'link':'https://example.invalid/a','people':ppl('9876500001')},'b':{'link':'https://example.invalid/b','people':ppl('9876500002')},'m':{'link':'https://example.invalid/m','people':[]}}),('places_live',{'a':{},'b':{},'m':{}})]:
             (root/'data'/f'{name}.json').write_text(json.dumps(data))
         api.ENV['FREE_UNLOCK_ON']='1'
         self.events=[]
@@ -50,6 +52,17 @@ class JourneyTests(unittest.TestCase):
             p=patch.object(api,target,value);p.start();self.addCleanup(p.stop)
         p=patch.object(api.httpx,'AsyncClient',Provider);p.start();self.addCleanup(p.stop)
         Provider.calls=[];Provider.payment={};Provider.info={'sub':'google-1','email':'test@example.invalid','email_verified':True}
+    def test_message_only_place_has_no_free_unlock_and_no_single(self):
+        # owner, 8 Dec 2026: free unlock and Single only on places with a phone number
+        self.assertIs(self.client.get('/api/listing/m').json()['phone'],False)
+        self.assertIs(self.client.get('/api/listing/a').json()['phone'],True)
+        self.user();self.client.get('/api/free/status')
+        r=self.client.post('/api/free/claim',json={'listing_id':'m'});self.assertEqual(r.status_code,409);self.assertIn('phone number',r.json()['detail'])
+        self.assertNotIn('one',self.client.get('/api/offers?listing_id=m').json()['quotes'])
+        self.assertIn('one',self.client.get('/api/offers?listing_id=a').json()['quotes'])
+        r=self.client.post('/api/pay/order',json={'plan':'one','listing_id':'m'});self.assertEqual(r.status_code,409);self.assertIn('Single',r.json()['detail'])
+        self.assertEqual(self.client.post('/api/free/claim',json={'listing_id':'a'}).status_code,200)
+
     def test_alert_preserves_explicit_open_to_all_and_no_date_filters(self):
         self.user()
         response=self.client.post('/api/alerts',json={'email':'fixture@example.invalid','for':'Any','noDate':False,'kinds':['Room in shared flat']})

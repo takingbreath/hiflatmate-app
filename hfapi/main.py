@@ -524,23 +524,30 @@ def stats():
     return JSONResponse({'saves': saves, 'views7': views, 'taken': taken_n}, headers={'Cache-Control': 'public, max-age=60'})
 
 # ---------- the locked part of a listing ----------
+def has_phone(lid):
+    """Owner, 8 Dec 2026: a place with a phone number (or the same poster's number from another post) versus a
+    "message only" place. The public card says the same (`ph`), so this is not a secret."""
+    d = locked().get(lid) or {}
+    return any(re.fullmatch(r'\d{10}', str(p.get('phone') or '')) for p in d.get('people') or []) or bool(d.get('phones'))
+
 @app.get('/api/listing/{lid}')
 def listing(lid: str, req: Request):
     d = locked().get(lid)
     if not d: raise HTTPException(404, 'Unknown place.')
+    phone = has_phone(lid)
     u = user(req)
     if not u:
         if lid in withheld_listings(): return JSONResponse({'need':'review','review_hold':True},status_code=503)
-        return JSONResponse({'need': 'login'}, status_code=401)
+        return JSONResponse({'need': 'login', 'phone': phone}, status_code=401)
     ok, _ = entitled(u['id'], lid)
     if lid in withheld_listings() and not ok:return JSONResponse({'need':'review','review_hold':True},status_code=503)
-    if not ok: return JSONResponse({'need': 'pay', 'plans': PLANS}, status_code=402)
+    if not ok: return JSONResponse({'need': 'pay', 'plans': PLANS, 'phone': phone}, status_code=402)
     with closing(db()) as c:
         c.execute('BEGIN IMMEDIATE')
         if pass_access(c, u['id'], lid, int(time.time())) == 'limit':
             c.rollback()
             ph('tenant_lead_limit_reached', u['id'], {'item_id': lid, 'limit': PASS_LIMIT})
-            return JSONResponse({'need': 'limit', 'limit': PASS_LIMIT, 'used': PASS_LIMIT, 'plans': PLANS}, status_code=402)
+            return JSONResponse({'need': 'limit', 'limit': PASS_LIMIT, 'used': PASS_LIMIT, 'plans': PLANS, 'phone': phone}, status_code=402)
         c.execute('INSERT INTO access_views VALUES(?,?,?) ON CONFLICT(user_id,listing_id) DO UPDATE SET at=excluded.at',(u['id'],lid,int(time.time())));c.commit()
     return {**{k: v for k, v in d.items() if k != 'pid'}, 'review_hold':lid in withheld_listings()}
 
@@ -561,6 +568,7 @@ def pass_access(c, uid, lid, now):
     if any(r['kind'] != 'all' and r['listing_id'] == lid for r in rows): return 'ok'
     passes = [r for r in rows if r['kind'] == 'all']
     if not passes or any(r['place_limit'] is None for r in passes): return 'ok'
+    if not has_phone(lid): return 'ok'   # owner, 8 Dec 2026: a message-only place does not use one of the 25 places
     key = place_key(lid); ids = [r['id'] for r in passes]
     if c.execute(f'SELECT 1 FROM pass_opens WHERE place_key=? AND entitlement_id IN ({",".join("?" * len(ids))})', (key, *ids)).fetchone(): return 'ok'
     for r in sorted(passes, key=lambda r: r['expires_at']):
@@ -627,6 +635,7 @@ async def offers(req: Request,response:Response,listing_id: str = ''):
         retention.bind_actor(c,u['id'] if u else None,[actor])
         q=retention.catalog(c,u['id'] if u else None,[actor],listing_id,now,E('CONCIERGE_ON')=='1')
         state=None if any(x.get('founder_offer') for x in q.values()) else retention.offer_state(c,u['id'] if u else None,[actor],now);c.commit()
+    if listing_id and not has_phone(listing_id): q={k:v for k,v in q.items() if k not in SINGLE}   # owner, 8 Dec 2026: Single only with a phone number
     return dict({p:p in q for p in PLANS},quotes=q,offer_state=state,pricing_version=retention.VERSION,server_time=now)
 
 @app.post('/api/offers/retain')
@@ -675,6 +684,7 @@ async def pay_order(req: Request):
         with closing(db()) as c: covered = retention._has(c, u['id'], 'one', int(time.time()), lid)
         if covered: raise HTTPException(409,'You already have access to this place.')
     if plan in SINGLE and lid not in locked(): raise HTTPException(400, 'Pick a place to unlock.')
+    if plan in SINGLE and not has_phone(lid): raise HTTPException(409, 'Single is for places with a phone number. This place is message only: choose All Access, or a place that shows "Phone number".')
     with closing(db()) as c:
         try:q=retention.order_quote(c,u['id'],[quote_actor(req,Response())],lid,plan,int(time.time()),E('CONCIERGE_ON')=='1',b.get('expected_amount'),b.get('offer_id'),b.get('pricing_version'))
         except ValueError as ex:raise HTTPException(409,str(ex))
@@ -1242,6 +1252,7 @@ async def free_claim(req:Request):
     if lid in withheld_listings():raise HTTPException(409,'This listing is under review. Please choose another place.')
     if lid not in live_places() or lid in closed_ids(): raise HTTPException(409,'This place is no longer available. Choose another place for your free unlock.')
     ok,access=entitled(u['id'],lid)
+    if not ok and not has_phone(lid): raise HTTPException(409,'The free unlock works on places with a phone number. Choose a place that shows "Phone number".')   # owner, 8 Dec 2026 (an earlier claim stays idempotent)
     if ok:
         with closing(db()) as c: prior=c.execute('SELECT 1 FROM free_unlocks WHERE user_id=? AND listing_id=?',(u['id'],lid)).fetchone()
         if not prior: raise HTTPException(409,'You already have access to this place. Choose another place for your free unlock.')

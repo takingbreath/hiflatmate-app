@@ -71,12 +71,23 @@
     el.querySelector('.hfj-x').focus();return {el,close,cleanup:fn=>cleanups.push(fn)};
   }
   const msg=(el,text,error)=>{const n=el.querySelector('.hfj-status');if(n){n.textContent=text;n.className='hfj-status hfj-note'+(error?' hfj-error':'');}};
-  function context(el){return {id:el.dataset.journeyId||'',title:el.dataset.journeyTitle||'this place',label:el.dataset.journeyLabel||'Contact the flatmate',rent:Number(el.dataset.journeyRent)||0};}
+  function context(el){return {id:el.dataset.journeyId||'',title:el.dataset.journeyTitle||'this place',label:el.dataset.journeyLabel||'Contact the flatmate',rent:Number(el.dataset.journeyRent)||0,area:el.dataset.journeyArea||'',kind:el.dataset.journeyKind||''};}
+  // Owner, 8 Dec 2026: places with a phone number first; the free unlock works only on them.
+  function similarHref(ctx,only){const u=new URL('/app/',location.origin);u.searchParams.set('phone',only?'only':'first');if(ctx.area)u.searchParams.set('area',ctx.area);if(ctx.kind)u.searchParams.set('kind',ctx.kind);u.searchParams.set('src',only?'message-only':'after-contact');return u.pathname+u.search;}
+  function moreNudge(ctx,el){
+    const box=document.createElement('div');box.className='hfj-more';
+    box.innerHTML='<p><b>Rooms get many messages.</b> Contact more places for a faster answer.</p><button type="button" class="hfj-btn" data-hfj-more>See plans to contact more places</button><a class="hfj-more-alert" href="/app/?alert=1">Email me new places like this</a>';
+    el.appendChild(box);
+    box.querySelector('[data-hfj-more]').onclick=()=>{track('more_places_clicked',{item_id:ctx.id,stage:'after_unlock'});options(ctx,el).catch(showError);};
+    box.querySelector('.hfj-more-alert').onclick=()=>track('more_places_alert_clicked',{item_id:ctx.id,stage:'after_unlock'});
+    catalog(ctx).then(e=>{const q=cheapest(e,'month'),b=box.querySelector('[data-hfj-more]');if(q&&b&&box.isConnected)b.textContent='Unlock up to 25 places for '+rupees(q.amount);}).catch(()=>{});
+    trackOnce('more:'+ctx.id,'more_places_viewed',{item_id:ctx.id,stage:'after_unlock'});
+  }
   async function listing(ctx,refresh){
     if(!cache.has(ctx.id)||refresh){const pending=accessResponse('/api/listing/'+encodeURIComponent(ctx.id)).then(({r,j})=>{
       // Owner, 1 Dec 2026: a pass bought from 1 Dec opens up to 25 places; the API answers 402 need=limit after that.
-      if(r.status===402&&j&&j.need==='limit')return {locked:true,limit:true,used:j.used,limitN:j.limit};
-      if(r.status===401||r.status===402)return {locked:true};
+      if(r.status===402&&j&&j.need==='limit')return {locked:true,limit:true,used:j.used,limitN:j.limit,phone:j.phone};
+      if(r.status===401||r.status===402)return {locked:true,phone:j?j.phone:undefined};
       if(r.status===503&&j.review_hold===true)return {locked:true,review_hold:true};
       if(r.status===404||r.status===410)return {locked:true,unavailable:true};
       if(!r.ok)throw accessFailure(r.status,'http_error');return j;
@@ -126,17 +137,28 @@
       // also silently stopped all later public browsing on this page.
       if(unlocked){el.innerHTML=(d.review_hold?'<p class="hfj-note">This listing is under review. Your previously unlocked details remain available.</p>':closed?'<p class="hfj-note">This place has been reported taken. Your unlocked details remain available.</p>':'<p class="hfj-active">✓ Contact unlocked</p>')+contactHTML(d,ctx);trackOnce('contact:'+ctx.id,'contact_viewed',{item_id:ctx.id});
         const viewed=new Set(storage.get('hfj:viewed')||[]);viewed.add(ctx.id);storage.set('hfj:viewed',[...viewed].slice(-100));
+        if(!m.has_paid)moreNudge(ctx,el);   // owner, 8 Dec 2026: the paid step sits under the contact buttons, before the person leaves
         if(viewed.size>=3){request('/api/offers?listing_id='+encodeURIComponent(ctx.id)).then(e=>{if((e.concierge||e.up_concierge)&&el.isConnected){const b=document.createElement('button');b.type='button';b.className='hfj-btn';b.textContent='Need help checking places? See Concierge';b.onclick=()=>hfOffers.concierge(p=>begin(p,ctx,true).catch(showError),'third_contact_help');el.appendChild(b);}}).catch(()=>{});}}
       else if(d.unavailable)el.innerHTML='<p class="hfj-note">This place is no longer available.</p><a class="hfj-btn primary" href="/app/">Find another place</a>';
       else if(closed)el.innerHTML='<p class="hfj-note">This place has been reported taken.</p><a class="hfj-btn primary" href="/app/">Find another place</a>';
       else if(d.review_hold)el.innerHTML='<p class="hfj-note">This listing is under review.</p><a class="hfj-btn primary" href="/app/">Explore other places</a>';
       else{
         const f=m.has_paid?null:await request('/api/free/status');if(!el.isConnected)return;
-        const free=f&&f.enabled&&!f.used_listing&&!f.device_used&&(f.eligible||f.needs_login);
+        const freeOk=f&&f.enabled&&!f.used_listing&&!f.device_used&&(f.eligible||f.needs_login),free=freeOk&&d.phone!==false;
         if(d.limit)trackOnce('limit:'+ctx.id,'tenant_lead_limit_reached',{item_id:ctx.id});
+        if(freeOk&&!free){
+          // message-only place: the free unlock works on places with a phone number (owner, 8 Dec 2026)
+          el.innerHTML=`<p class="hfj-note">💬 This post has no phone number. Your free unlock works on places with a phone number.</p><a class="hfj-btn primary" href="${esc(similarHref(ctx,true))}" data-hfj-similar>See similar places with a phone number</a><button type="button" class="hfj-btn" data-hfj-options>See paid options</button><div class="hfj-exit"></div>`;
+          el.querySelector('[data-hfj-options]').onclick=()=>options(ctx,el).catch(showError);
+          el.querySelector('[data-hfj-similar]').onclick=()=>track('message_only_similar_clicked',{item_id:ctx.id});
+          trackOnce('msg-only:'+ctx.id,'message_only_free_viewed',{item_id:ctx.id});
+        }else{
         el.innerHTML=(d.limit?limitNote(d):'')+`<button type="button" class="hfj-btn primary" ${free?'data-hfj-free':'data-hfj-options'}>${free?'Unlock details for free':esc(ctx.label)}</button><div class="hfj-exit"></div>`;
         el.querySelector('.primary').onclick=()=>{if(free){track('free_unlock_entry_clicked',{item_id:ctx.id});track('unlock_intent',{item_id:ctx.id,page:location.pathname,access_path:'free'});}(free?freeFlow(ctx,true):options(ctx,el)).catch(showError);};
         if(free)trackOnce('free-entry:'+ctx.id,'free_unlock_entry_viewed',{item_id:ctx.id});
+        // after the free unlock is used, the button shows the price at once (owner, 8 Dec 2026)
+        else if(!d.limit)catalog(ctx).then(e=>{const q=['one','month'].map(t=>cheapest(e,t)).filter(Boolean).sort((x,y)=>x.amount-y.amount)[0],b=el.querySelector('.primary[data-hfj-options]');if(q&&b&&el.isConnected){b.textContent=ctx.label+' · from '+rupees(q.amount);syncSticky(el,ctx);}}).catch(()=>{});
+        }
       }
       syncSticky(el,ctx);
       if(unlocked){const preview=el.parentElement.querySelector('.preview');if(preview)preview.hidden=true;}
@@ -386,10 +408,24 @@
     md.el.querySelectorAll('[data-outcome]').forEach(b=>b.onclick=async()=>{feedbackBusy=true;md.el.querySelectorAll('[data-outcome]').forEach(x=>x.disabled=true);try{await submitFeedback(ctx,b.dataset.outcome,attempt);storage.del('hfj:contact');md.close();track('contact_feedback_submitted',{item_id:ctx.id,outcome:b.dataset.outcome});recoveryHelp(ctx,b.dataset.outcome);refresh();}catch(e){msg(md.el,e.message,true);md.el.querySelectorAll('[data-outcome]').forEach(x=>x.disabled=false);}finally{feedbackBusy=false;}});
   }
   async function recoveryHelp(ctx,outcome){
-    if(outcome==='spoke'||outcome==='waiting'){return;}
+    // owner, 8 Dec 2026: every answer gets a next step
+    if(outcome==='spoke'){const md=modal('Good luck with this place','<p>Confirm the rent, the deposit and a viewing time with them. Never pay a deposit before you see the place.</p><a class="hfj-btn" href="'+esc(similarHref(ctx,false))+'">See similar places</a>');if(md)track('next_step_viewed',{item_id:ctx.id,outcome});return;}
+    if(outcome==='waiting'){
+      const paid=(await me().catch(()=>({}))).has_paid;
+      const md=modal('While you wait','<p>Posters can take time to reply, and rooms get many messages. Contact 2 or 3 more places now for a faster answer.</p><a class="hfj-btn primary" href="'+esc(similarHref(ctx,false))+'">See similar places</a>'+(paid?'':'<button type="button" class="hfj-btn" data-hfj-more>See plans to contact more places</button>'));
+      if(md){track('next_step_viewed',{item_id:ctx.id,outcome});const b=md.el.querySelector('[data-hfj-more]');if(b){b.onclick=()=>{md.close();track('more_places_clicked',{item_id:ctx.id,stage:'waiting'});options(ctx).catch(showError);};catalog(ctx).then(e=>{const q=cheapest(e,'month');if(q&&b.isConnected)b.textContent='Unlock up to 25 places for '+rupees(q.amount);}).catch(()=>{});}}
+      return;}
     const text=outcome==='not_suitable'?'Let’s find a closer match.':'Thank you for telling us. We’ve saved your report so we can review this place.';
-    const md=modal(outcome==='not_suitable'?'Find a better fit':'Let’s help you find another place',`<p>${text}</p><a class="hfj-btn primary" href="/app/">See other places</a><a class="hfj-btn" href="/app/?alert=1">Get new matches by email</a><a href="mailto:support@hiflatmate.com?body=${encodeURIComponent('Hi HiFlatmate, I need help with place '+ctx.id+'. '+OUTCOMES[outcome]+'.')}" target="_blank" rel="noopener">Ask support for help</a><p class="hfj-note"><a href="/refund/" target="_blank">Refund policy</a></p>`);
-    // A service offer is user-initiated and follows help; never a surprise response to a complaint.
+    const md=modal(outcome==='not_suitable'?'Find a better fit':'Let’s help you find another place',`<p>${text}</p><a class="hfj-btn primary" href="${esc(similarHref(ctx,false))}">See similar places with a phone number first</a><a class="hfj-btn" href="/app/?alert=1">Get new matches by email</a><a href="mailto:support@hiflatmate.com?body=${encodeURIComponent('Hi HiFlatmate, I need help with place '+ctx.id+'. '+OUTCOMES[outcome]+'.')}" target="_blank" rel="noopener">Ask support for help</a><p class="hfj-note"><a href="/refund/" target="_blank">Refund policy</a></p>`);
+    // Owner, 8 Dec 2026: "taken" and "not suitable" also show the plan as a second button. A report about our data
+    // (contact did not work, post unavailable) gets help only, never a paid offer.
+    if(md&&['already_taken','not_suitable'].includes(outcome)&&!(await me().catch(()=>({}))).has_paid){
+      const b=document.createElement('button');b.type='button';b.className='hfj-btn';b.textContent='See plans to contact more places';
+      b.onclick=()=>{md.close();track('more_places_clicked',{item_id:ctx.id,stage:outcome});options(ctx).catch(showError);};
+      md.el.querySelector('.hfj-btn.primary')?.after(b);
+      catalog(ctx).then(e=>{const q=cheapest(e,'month');if(q&&b.isConnected)b.textContent='Unlock up to 25 places for '+rupees(q.amount);}).catch(()=>{});
+    }
+    if(md)track('next_step_viewed',{item_id:ctx.id,outcome});
   }
   function maybeFeedback(){const p=storage.get('hfj:contact');if(!p||layer||document.hidden||Date.now()-p.at<15000||Date.now()-p.at>7*864e5)return;if(Date.now()-(storage.get('hfj:asked:'+p.id)||0)<7*864e5)return;askOutcome(p,p.attempt_id);}
   document.addEventListener('click',e=>{const a=e.target.closest('[data-hfj-target]');if(a){
