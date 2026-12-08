@@ -245,7 +245,15 @@ test('the default list shows places you can call; All places adds the rest after
  click(w,'[data-act="phonef"][data-v="all"]');await tick();
  assert.deepEqual([...w.document.querySelectorAll('[data-result-group="exact"] [data-listing-card]')].map(e=>e.dataset.listingCard),['call','nophone','nodata','old']);
  assert.equal(new URLSearchParams(w.location.search).get('phone'),'all');
- const chip=[...w.document.querySelectorAll('.active-filters button')].find(b=>/no phone number/.test(b.textContent));assert(chip);chip.click();await tick();
+ const chip=[...w.document.querySelectorAll('.active-filters button')].find(b=>/prefer messages/.test(b.textContent));assert(chip);chip.click();await tick();
  assert.deepEqual(ids(w),['call','nodata']);
+ }finally{h.close();}
+});
+test('when few callable places match, posts that prefer messages follow in their own labelled group',async()=>{
+ const rows=[f('call',{ph:1}),...['m1','m2','m3','m4','m5'].map(id=>f(id,{ph:0}))];
+ const h=harness('/app/?kind=room',{rows});try{await tick();const w=h.w;
+ assert.deepEqual(ids(w),['call']);assert.deepEqual(ids(w,'messages'),['m1','m2','m3','m4','m5']);
+ const sec=w.document.querySelector('[data-result-group="messages"]').closest('section');assert.match(sec.textContent,/Posters who prefer messages/);
+ assert.match(w.document.querySelector('[data-listing-card="m1"] .phtag').textContent,/Prefers messages/);
  }finally{h.close();}
 });

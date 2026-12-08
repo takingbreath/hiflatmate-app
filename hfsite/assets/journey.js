@@ -149,7 +149,7 @@
         if(d.limit)trackOnce('limit:'+ctx.id,'tenant_lead_limit_reached',{item_id:ctx.id});
         if(freeOk&&!free){
           // message-only place: the free unlock works on places with a phone number (owner, 8 Dec 2026)
-          el.innerHTML=`<p class="hfj-note">💬 The person who posted this place did not share a phone number.</p><a class="hfj-btn primary" href="${esc(similarHref(ctx,true))}" data-hfj-similar>See similar places you can call</a><button type="button" class="hfj-btn" data-hfj-options>Other ways to contact</button><div class="hfj-exit"></div>`;
+          el.innerHTML=`<p class="hfj-note">💬 The person who posted this place prefers messages and did not share a phone number.</p><a class="hfj-btn primary" href="${esc(similarHref(ctx,true))}" data-hfj-similar>See similar places you can call</a><button type="button" class="hfj-btn" data-hfj-options>Other ways to contact</button><div class="hfj-exit"></div>`;
           el.querySelector('[data-hfj-options]').onclick=()=>options(ctx,el).catch(showError);
           el.querySelector('[data-hfj-similar]').onclick=()=>track('message_only_similar_clicked',{item_id:ctx.id});
           trackOnce('msg-only:'+ctx.id,'message_only_free_viewed',{item_id:ctx.id});

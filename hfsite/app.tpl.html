@@ -616,7 +616,7 @@ function filterChips(){
  if(S.forG!=='any'&&sharedSearch())add('for',preferenceLabel(S.forG));
  S.areas.forEach(v=>add('areas',v,v));if(S.max)add('max','Rent up to '+inr(S.max));if(S.dep)add('dep','Deposit up to '+inr(S.dep));
  if(S.near)add('near',S.radius+' km of '+S.near.name);if(S.by!=='any')add('by',S.by==='now'?'Move in now':'Move by '+dShort(S.by));if(!S.noDate)add('noDate','Move-in date stated');
- for(const k of ['kinds','bhk','homes','vibes','must'])S[k].forEach(v=>add(k,KIND_S[v]||v,v));if(S.q)add('q',S.q);if(S.savedOnly)add('savedOnly','Shortlist only');if(S.ph==='all')add('ph','Also places with no phone number');
+ for(const k of ['kinds','bhk','homes','vibes','must'])S[k].forEach(v=>add(k,KIND_S[v]||v,v));if(S.q)add('q',S.q);if(S.savedOnly)add('savedOnly','Shortlist only');if(S.ph==='all')add('ph','Also places that prefer messages');
  return chips.length?`<div class="active-filters" aria-label="Applied filters">${chips.join('')}</div>`:'';
 }
 function removeFilter(key,value){
@@ -636,11 +636,13 @@ function resetOptional(){
 function alternatives(exact){
  if(S.tab!=='places'||S.savedOnly)return [];
  const used=new Set(exact.map(r=>r.id)),groups=[];
- const add=(key,heading,note,rows)=>{rows=rows.filter(r=>!used.has(r.id)).sort((a,b)=>b.posted.localeCompare(a.posted)).slice(0,3);if(rows.length){rows.forEach(r=>used.add(r.id));groups.push({key,heading,note,rows});}};
+ const add=(key,heading,note,rows,max=3)=>{rows=rows.filter(r=>!used.has(r.id)).sort((a,b)=>b.posted.localeCompare(a.posted)).slice(0,max);if(rows.length){rows.forEach(r=>used.add(r.id));groups.push({key,heading,note,rows});}};
  if(S.areas.size){const points=[...S.areas].map(a=>AREA_POINTS[a]).filter(Boolean);if(points.length)add('nearby','Nearby areas, same budget','Within about 5 km of your selected areas. Your other filters still apply.',DATA.filter(r=>match(r,'area')&&!S.areas.has(r.loc)&&AREA_POINTS[r.loc]&&points.some(p=>km(p[0],p[1],...AREA_POINTS[r.loc])<=5)));}
  if(S.max){const ceiling=S.max+Math.min(Math.round(S.max*.2),3000);add('budget','A little above your budget',inr(S.max+1)+' to '+inr(ceiling)+' per month. Your other filters still apply.',DATA.filter(r=>match(r,'max')&&r.rent>S.max&&r.rent<=ceiling));}
  if(S.near){const ceiling=S.radius+5;add('farther','A little farther away',S.radius+' to '+ceiling+' km from '+S.near.name+'. Your other filters still apply.',DATA.filter(r=>match(r,'near')&&distTo(r)>S.radius&&distTo(r)<=ceiling));}
  if(S.forG!=='any'&&sharedSearch())add('unspecified','Preference not stated','Ask the poster who the room is for. Your other filters still apply.',DATA.filter(r=>match(r,'for')&&r.kind!=='Whole flat for rent'&&!r.for));
+ // owner, 8 Dec 2026: the list shows places you can call; when they are few, posts that prefer messages follow, labelled
+ if(S.ph==='only')add('messages','Posters who prefer messages','They did not share a phone number. Your other filters still apply. Choose All places in Filters to see every post.',DATA.filter(r=>match(r,'phone')&&r.ph===0),exact.length<12?12:3);
  return groups;
 }
 function resultMarkup(rows){return S.view==='list'?`<div class="list">${rows.map(row).join('')}</div>`:`<div class="grid">${rows.map(card).join('')}</div>`;}
@@ -691,7 +693,7 @@ function extraLine(r){ const parts=[]; const d=distTo(r); if(d!=null) parts.push
 const rentHTML=r=>r.rent?inr(r.rent)+'<small>/mo</small>':'<small style="font-size:15px">Rent not given</small>';
 const contactLabel=r=>r.kind==='Room in shared flat'?'Contact the flatmate':(r.kind==='PG / co-living'?'Contact the PG':'Contact the poster');
 // owner, 8 Dec 2026: say before the unlock if the post has a phone number or can only be messaged
-const phTag=r=>OFFER.has(r.kind)&&r.ph!==undefined?`<span class="phtag ${r.ph?'y':'n'}">${r.ph?'📞 Call or WhatsApp directly':'💬 No phone number shared'}</span>`:'';
+const phTag=r=>OFFER.has(r.kind)&&r.ph!==undefined?`<span class="phtag ${r.ph?'y':'n'}">${r.ph?'📞 Call or WhatsApp directly':'💬 Prefers messages'}</span>`:'';
 const byHTML=r=>r.by?`<div class="by"><span class="ini" data-p="${r.av?esc(r.poster||''):''}">${esc(r.by[0])}</span>${esc(r.by)}</div>`:'';
 function card(r,i){
   return `<article class="card" data-listing-card="${r.id}" data-id="${r.id}">
@@ -1016,7 +1018,7 @@ function peopleHTML(L,id){ const ppl=L.people||(L.phones||[]).map(p=>({phone:p})
 function lockedPreview(r){ const k=r.lock||{}, ppl=k.people||[], rows=[];
   ppl.forEach((role,i)=>rows.push(`<div class="person locked"><div class="pn"><b>🔒 ${i<(k.named||0)?'Name':'Contact'} hidden</b>${ROLE[role]&&role!=='contact'?`<span>${ROLE[role]}</span>`:''}</div><div class="pc"><span class="call">📞 +91 ●●●●● ●●●●●</span><span class="wa">${ic('whatsapp-logo-fill')}<span>WhatsApp</span></span></div></div>`));
   const li=[];
-  if(!ppl.length) li.push('💬 No phone number shared. You can message the person who posted it.');
+  if(!ppl.length) li.push('💬 The poster prefers messages and did not share a phone number. You can message them.');
   if(k.map) li.push('📍 Exact location (Google Maps pin)');
   if(k.email) li.push('✉️ Email address');
   if(k.form) li.push('📝 The poster’s form');
