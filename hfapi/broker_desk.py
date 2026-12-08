@@ -102,9 +102,11 @@ class Desk:
 
 
 def sheet_page(title, note, action='', status=200):
+    # Owner, 8 Dec 2026: opening or downloading a sheet is not tracked anywhere. So this page has no script, no
+    # image and no icon request (data: icon), and sends no referrer: it makes no request besides the file itself.
     return HTMLResponse(f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>{escape(title)} · HiFlatmate</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>{escape(title)} · HiFlatmate</title><link rel="icon" href="data:,">
 <style>body{{margin:0;padding:24px;min-height:80vh;display:grid;place-items:center;background:#f8f7f2;color:#20223a;font:16px/1.5 system-ui,sans-serif}}
 main{{width:min(100%,430px);border:1px solid #e6e5df;border-radius:24px;background:white;padding:24px;box-sizing:border-box}}
 strong{{color:#65385a}}h1{{line-height:1.15;margin:18px 0 8px}}p{{overflow-wrap:anywhere;color:#575a70}}
