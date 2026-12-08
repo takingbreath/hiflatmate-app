@@ -1328,3 +1328,11 @@ broker = broker_plan.Broker(db, E, SITE, BASE, locked, lambda ev, uid, props=Non
                             send_mail, internal=lambda c, uid: founders.internal(c, uid), rz_auth=rz_auth)
 with closing(db()) as _c: broker.init(_c)
 broker_plan.register(app, broker, user, limit, ip, src_of)
+
+
+# Broker Excel download
+
+import broker_desk
+desk = broker_desk.Desk(db, E, SITE, broker)
+with closing(db()) as _c: desk.init(_c)
+broker_desk.register(app, desk, limit, ip)

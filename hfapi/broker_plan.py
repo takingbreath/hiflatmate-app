@@ -680,7 +680,15 @@ h1{{font-size:22px;margin:0 0 4px}}table{{width:100%;border-collapse:collapse;ma
             rows.append(r)
         return rows
 
+    def footer(self, a, ts):
+        who = a['company'] or 'HiFlatmate for Brokers'
+        return f"Licensed to {who} (account {a['id']}) on {ist(ts, '%d %b %Y %H:%M')} IST. For your own work only."
+
     def export(self, uid, places, contacts, filters):
+        return self.export_sheet(uid, places, contacts, filters)[0]
+
+    def export_sheet(self, uid, places, contacts, filters, via='export'):
+        """Build the Excel and return its recorded charges."""
         now = int(time.time())
         with closing(self.db()) as c:
             c.execute('BEGIN IMMEDIATE')
@@ -693,7 +701,7 @@ h1{{font-size:22px;margin:0 0 4px}}table{{width:100%;border-collapse:collapse;ma
             charged = []
             if contacts:
                 for p in new:
-                    row, fresh = self.spend(c, a, p['place_id'], 'export', now)
+                    row, fresh = self.spend(c, a, p['place_id'], via, now)
                     if fresh: charged.append(row)
             c.execute('INSERT INTO broker_exports(account_id,filters,rows,new_leads,units,paise,contacts,at) VALUES(?,?,?,?,?,?,?,?)',
                       (a['id'], json.dumps(filters)[:2000], len(places), len(charged), sum(r['units'] for r in charged),
@@ -704,11 +712,11 @@ h1{{font-size:22px;margin:0 0 4px}}table{{width:100%;border-collapse:collapse;ma
                 for r in c.execute('SELECT * FROM broker_leads WHERE account_id=?', (a['id'],)).fetchall():
                     if any(p.get('place_id') == r['place_id'] for p in places):
                         leads[r['place_id']] = self.lead_data(self.place(r['place_id']) or {}, r)
-        footer = f"Licensed to {a['company']} (account {a['id']}) on {ist(now, '%d %b %Y %H:%M')} IST. For your own work only."
-        data = self.xlsx(self.export_rows(places, leads, contacts), footer)
-        self.ph('broker_export', uid, {**PRODUCT, 'rows': len(places), 'new_leads': len(charged), 'contacts': contacts,
-                                       'units': sum(r['units'] for r in charged), 'paise': sum(r['paise'] for r in charged)})
-        return data
+        data = self.xlsx(self.export_rows(places, leads, contacts), self.footer(a, now))
+        cost = {'rows': len(places), 'new_leads': len(charged), 'units': sum(r['units'] for r in charged),
+                'paise': sum(r['paise'] for r in charged)}
+        self.ph('broker_export' if via == 'export' else 'broker_owner_send', uid, {**PRODUCT, **cost, 'contacts': contacts})
+        return data, cost
 
     # ---- API keys
     def new_key(self, c, a):
