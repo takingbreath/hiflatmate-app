@@ -73,8 +73,8 @@
   const msg=(el,text,error)=>{const n=el.querySelector('.hfj-status');if(n){n.textContent=text;n.className='hfj-status hfj-note'+(error?' hfj-error':'');}};
   function context(el){return {id:el.dataset.journeyId||'',title:el.dataset.journeyTitle||'this place',label:el.dataset.journeyLabel||'Contact the flatmate',rent:Number(el.dataset.journeyRent)||0,area:el.dataset.journeyArea||'',kind:el.dataset.journeyKind||''};}
   // Owner, 8 Dec 2026: places with a phone number first; the free unlock works only on them.
-  // the app list shows places you can call by default (owner, 8 Dec 2026, later)
-  function similarHref(ctx,only){const u=new URL('/app/',location.origin);if(ctx.area)u.searchParams.set('area',ctx.area);if(ctx.kind)u.searchParams.set('kind',ctx.kind);u.searchParams.set('src',only?'no-phone':'after-contact');return u.pathname+u.search;}
+  // the app list shows places you can call first; only=true opens it with "Call or WhatsApp directly" (owner, 8 Dec 2026)
+  function similarHref(ctx,only){const u=new URL('/app/',location.origin);if(only)u.searchParams.set('phone','only');if(ctx.area)u.searchParams.set('area',ctx.area);if(ctx.kind)u.searchParams.set('kind',ctx.kind);u.searchParams.set('src',only?'no-phone':'after-contact');return u.pathname+u.search;}
   function moreNudge(ctx,el){
     const box=document.createElement('div');box.className='hfj-more';
     box.innerHTML='<p><b>Rooms get many messages.</b> Contact more places for a faster answer.</p><button type="button" class="hfj-btn" data-hfj-more>See plans to contact more places</button><a class="hfj-more-alert" href="/app/?alert=1">Email me new places like this</a>';
@@ -417,7 +417,7 @@
       if(md){track('next_step_viewed',{item_id:ctx.id,outcome});const b=md.el.querySelector('[data-hfj-more]');if(b){b.onclick=()=>{md.close();track('more_places_clicked',{item_id:ctx.id,stage:'waiting'});options(ctx).catch(showError);};catalog(ctx).then(e=>{const q=cheapest(e,'month');if(q&&b.isConnected)b.textContent='Unlock up to 25 places for '+rupees(q.amount);}).catch(()=>{});}}
       return;}
     const text=outcome==='not_suitable'?'Let’s find a closer match.':'Thank you for telling us. We’ve saved your report so we can review this place.';
-    const md=modal(outcome==='not_suitable'?'Find a better fit':'Let’s help you find another place',`<p>${text}</p><a class="hfj-btn primary" href="${esc(similarHref(ctx,false))}">See similar places you can call</a><a class="hfj-btn" href="/app/?alert=1">Get new matches by email</a><a href="mailto:support@hiflatmate.com?body=${encodeURIComponent('Hi HiFlatmate, I need help with place '+ctx.id+'. '+OUTCOMES[outcome]+'.')}" target="_blank" rel="noopener">Ask support for help</a><p class="hfj-note"><a href="/refund/" target="_blank">Refund policy</a></p>`);
+    const md=modal(outcome==='not_suitable'?'Find a better fit':'Let’s help you find another place',`<p>${text}</p><a class="hfj-btn primary" href="${esc(similarHref(ctx,true))}">See similar places you can call</a><a class="hfj-btn" href="/app/?alert=1">Get new matches by email</a><a href="mailto:support@hiflatmate.com?body=${encodeURIComponent('Hi HiFlatmate, I need help with place '+ctx.id+'. '+OUTCOMES[outcome]+'.')}" target="_blank" rel="noopener">Ask support for help</a><p class="hfj-note"><a href="/refund/" target="_blank">Refund policy</a></p>`);
     // Owner, 8 Dec 2026: "taken" and "not suitable" also show the plan as a second button. A report about our data
     // (contact did not work, post unavailable) gets help only, never a paid offer.
     if(md&&['already_taken','not_suitable'].includes(outcome)&&!(await me().catch(()=>({}))).has_paid){

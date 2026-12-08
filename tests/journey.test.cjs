@@ -94,7 +94,7 @@ test('eligible listing has one free primary action and unlocks without a second 
 // owner, 8 Dec 2026: the free unlock works only on places with a phone number; the paid step sits under the contact
 test('a message-only place sends the free unlock to similar places with a phone number',async()=>{
  const h=harness();try{h.state.free={enabled:true,eligible:true};h.state.messageOnly=true;await flush();await h.w.hfJourney.refresh();await flush();
- assert.equal(h.w.document.querySelector('[data-hfj-free]'),null);const a=h.w.document.querySelector('[data-hfj-similar]');assert(a);assert.equal(a.textContent,'See similar places you can call');assert.doesNotMatch(a.getAttribute('href'),/phone=/);
+ assert.equal(h.w.document.querySelector('[data-hfj-free]'),null);const a=h.w.document.querySelector('[data-hfj-similar]');assert(a);assert.equal(a.textContent,'See similar places you can call');assert.match(a.getAttribute('href'),/phone=only/);
  assert(h.w.document.querySelector('[data-hfj-options]'));assert(h.state.events.some(e=>e.n==='message_only_free_viewed'));
  }finally{h.close();}
 });

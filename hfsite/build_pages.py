@@ -137,7 +137,7 @@ if os.environ.get('HF_APP_FAST', '1') != '0':
     EARLY = ('<script>(function(){var K=null;try{var FP=' + J(first) + ',E=' + J(sorted(pre)) + ';'
         "var F=['sf','prompt','area','for','max','kind','now','near','lat','lng','radius','dep','q','by','noDate','sort','view','shortlist','bhk','home','vibe','must','open','restore','save','acct','alert','concierge','offer'];"
         "var P=new URLSearchParams(location.search),o=[],ok=true;"
-        "P.forEach(function(v,k){if(k==='area')o.push('area='+v.toLowerCase().replace(/[^a-z0-9]/g,''));else if(k==='kind')o.push('kind='+v);else if(F.indexOf(k)>=0||(k==='phone'&&v==='all'))ok=false;});"
+        "P.forEach(function(v,k){if(k==='area')o.push('area='+v.toLowerCase().replace(/[^a-z0-9]/g,''));else if(k==='kind')o.push('kind='+v);else if(F.indexOf(k)>=0||(k==='phone'&&v==='only'))ok=false;});"
         "if(!ok)return;var k=o.sort().join('&');if(E.indexOf(k)<0)return;"
         "try{if(localStorage.getItem('hf5-view')==='list')return;var rp=localStorage.getItem('hf:room-preference');if(rp&&rp!=='any')return;}catch(e){}"
         "try{if(!o.length){var s=JSON.parse(sessionStorage.getItem('hf:search')||'null');if(s&&Date.now()-s.at<86400000)return;}}catch(e){}"

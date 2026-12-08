@@ -234,26 +234,23 @@ test('a login return restores the same effective AI search from its saved sessio
  try{await tick();await submitPrompt(h.w,'lake view in Whitefield with gym');h.w.hfSearch.persist();const snapshot=h.w.sessionStorage.getItem('hf:search');h.w.sessionStorage.setItem('hf:search',snapshot);h.w.history.replaceState(null,'','/app/?restore=1');await h.w.boot();await tick();assert.deepEqual(ids(h.w),['lake']);assert.deepEqual(chips(h.w),['Whitefield','Gym','lake']);assert.equal(h.calls.filter(p=>p==='/api/parse').length,1);assert.equal(new URLSearchParams(h.w.location.search).get('restore'),null);}finally{h.close();}
 });
 
-// owner, 8 Dec 2026 (later): the list shows places you can call; "All places" shows the rest, callable places first
-test('the default list shows places you can call; All places adds the rest after them and is removable',async()=>{
+// owner, 8 Dec 2026 (evening): every place shows; places you can call first, then a labelled group of posters who prefer
+// messages, the sort inside each group; Filters "Call or WhatsApp directly" keeps only callable places and is removable
+test('every place shows, callable places first and posters who prefer messages after a heading',async()=>{
  const now=new Date(),iso=d=>new Date(now-d*864e5).toISOString().slice(0,16);
- const rows=[f('call',{ph:1,posted:iso(1)}),f('nophone',{ph:0,posted:iso(0.5)}),f('old',{ph:0,posted:iso(10)}),f('nodata',{posted:iso(2)})];
+ const rows=[f('call',{ph:1,posted:iso(10)}),f('nophone',{ph:0,posted:iso(0.5)}),f('old',{ph:0,posted:iso(12)}),f('nodata',{posted:iso(2)})];
  const h=harness('/app/?kind=room&phone=first',{rows});try{await tick();const w=h.w;
- assert.deepEqual(ids(w),['call','nodata']);assert.equal(new URLSearchParams(w.location.search).get('phone'),null);
+ const order=()=>[...w.document.querySelectorAll('[data-result-group="exact"] [data-listing-card]')].map(e=>e.dataset.listingCard);
+ assert.deepEqual(order(),['nodata','call','nophone','old']);assert.equal(new URLSearchParams(w.location.search).get('phone'),null);
+ const split=w.document.querySelector('[data-phone-split]');assert(split);assert.match(split.textContent,/Posters who prefer messages/);
+ assert(split.compareDocumentPosition(w.document.querySelector('[data-listing-card="nophone"]'))&w.Node.DOCUMENT_POSITION_FOLLOWING);
+ assert(split.compareDocumentPosition(w.document.querySelector('[data-listing-card="call"]'))&w.Node.DOCUMENT_POSITION_PRECEDING);
  assert.match(w.document.querySelector('[data-listing-card="call"] .phtag').textContent,/Call or WhatsApp directly/);
- click(w,'[data-act="filters"],[data-act="more"]');await tick();assert.match(w.document.querySelector('#sheet').textContent,/How you contact them/);
- click(w,'[data-act="phonef"][data-v="all"]');await tick();
- assert.deepEqual([...w.document.querySelectorAll('[data-result-group="exact"] [data-listing-card]')].map(e=>e.dataset.listingCard),['call','nophone','nodata','old']);
- assert.equal(new URLSearchParams(w.location.search).get('phone'),'all');
- const chip=[...w.document.querySelectorAll('.active-filters button')].find(b=>/prefer messages/.test(b.textContent));assert(chip);chip.click();await tick();
- assert.deepEqual(ids(w),['call','nodata']);
- }finally{h.close();}
-});
-test('when few callable places match, posts that prefer messages follow in their own labelled group',async()=>{
- const rows=[f('call',{ph:1}),...['m1','m2','m3','m4','m5'].map(id=>f(id,{ph:0}))];
- const h=harness('/app/?kind=room',{rows});try{await tick();const w=h.w;
- assert.deepEqual(ids(w),['call']);assert.deepEqual(ids(w,'messages'),['m1','m2','m3','m4','m5']);
- const sec=w.document.querySelector('[data-result-group="messages"]').closest('section');assert.match(sec.textContent,/Posters who prefer messages/);
- assert.match(w.document.querySelector('[data-listing-card="m1"] .phtag').textContent,/Prefers messages/);
+ assert.match(w.document.querySelector('[data-listing-card="nophone"] .phtag').textContent,/Prefers messages/);
+ click(w,'[data-act="filters"]');await tick();assert.match(w.document.querySelector('#sheet').textContent,/How you contact them/);
+ click(w,'[data-act="phonef"][data-v="only"]');await tick();
+ assert.deepEqual(order(),['nodata','call']);assert.equal(w.document.querySelector('[data-phone-split]'),null);assert.equal(new URLSearchParams(w.location.search).get('phone'),'only');
+ const chip=[...w.document.querySelectorAll('.active-filters button')].find(b=>/Call or WhatsApp directly/.test(b.textContent));assert(chip);chip.click();await tick();
+ assert.deepEqual(order(),['nodata','call','nophone','old']);
  }finally{h.close();}
 });
