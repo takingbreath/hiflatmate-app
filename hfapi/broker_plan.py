@@ -148,9 +148,9 @@ class Broker:
 
     def init(self, c):
         c.executescript(SCHEMA)
-        # Payment links (owner, 13 Dec 2026; hfapi/broker_offers.py): an order for a number of credits at the owner's
-        # price. credits = the credits sold; credit_paise = the credit the account gets (credits x Rs 200), which can
-        # differ from the price paid (taxable_paise). Both are NULL on ordinary top-ups.
+        # Payment links (owner, 13 Dec 2026; hfapi/broker_offers.py): a number of credits for an amount the owner sets.
+        # credits = the credits sold; credit_paise = the credit the account gets (credits x Rs 200), which can differ
+        # from the amount paid (taxable_paise). Both are NULL on ordinary top-ups.
         cols = {r[1] for r in c.execute('PRAGMA table_info(broker_orders)')}
         for col in ('credits', 'credit_paise'):
             if col not in cols: c.execute(f'ALTER TABLE broker_orders ADD COLUMN {col} INTEGER')
@@ -445,8 +445,8 @@ class Broker:
                 'place_of_supply': f"{STATES.get(buyer_state, '')} ({buyer_state})",
                 'item': ('HiFlatmate for Brokers: annual plan, 365 days, 250 leads' + (' (renewal)' if o['renewal'] else ''))
                         if o['kind'] == 'annual' else
-                        (f"HiFlatmate for Brokers: prepaid lead credit, {o['credits']:,} credits at "
-                         f"{rupees(o['taxable_paise'] // o['credits'])} each, valid 365 days") if o['credits'] else
+                        (f"HiFlatmate for Brokers: prepaid lead credit, {o['credits']:,} credits for "
+                         f"{rupees(o['taxable_paise'])}, valid 365 days") if o['credits'] else
                         'HiFlatmate for Brokers: prepaid lead credit, valid 365 days',
                 'sac': s['sac'], 'taxable_paise': o['taxable_paise'],
                 'cgst_paise': cg, 'sgst_paise': tax - cg if intra else 0, 'igst_paise': 0 if intra else tax,

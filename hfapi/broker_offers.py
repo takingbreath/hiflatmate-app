@@ -14,7 +14,6 @@ import broker_plan
 from broker_plan import gst, rupees
 
 CREDIT_PAISE = broker_plan.LEAD_PAISE[2]   # one credit = one place with a phone number (Rs 200)
-MAX_PRICE = 1000000                        # Rs 10,000 per credit
 SENDER = 'support@hiflatmate.com'
 PREFIX = '/pay/credits/'
 PAYMENT = re.compile(r'pay_[A-Za-z0-9]+')
@@ -25,7 +24,7 @@ SRC = '{"l":{"utm_source":"sales","utm_medium":"broker_payment_link"}}'
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS broker_offers(id TEXT PRIMARY KEY, account_id INTEGER, name TEXT, phone TEXT, email TEXT,
- credits INTEGER NOT NULL, price_paise INTEGER NOT NULL, taxable_paise INTEGER NOT NULL, gst_paise INTEGER NOT NULL,
+ credits INTEGER NOT NULL, taxable_paise INTEGER NOT NULL, gst_paise INTEGER NOT NULL,
  amount INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, cancelled_at INTEGER,
  order_id TEXT UNIQUE, creating_at INTEGER, payment_id TEXT UNIQUE, paid_at INTEGER, added_at INTEGER,
  added_account_id INTEGER, whatsapp_at INTEGER, emailed_at INTEGER, emailed_to TEXT);
@@ -45,6 +44,11 @@ def masked_phone(p):
 def when(ts):
     d = broker_plan.dt.datetime.fromtimestamp(ts, broker_plan.IST)
     return f"{d.day} {d:%b %Y}, {d.hour % 12 or 12}:{d:%M %p} IST"
+
+
+def per_credit(r):
+    """The cost of one credit before GST, to the paisa (shown only; the amount is what is charged)."""
+    return (r['taxable_paise'] * 2 + r['credits']) // (2 * r['credits'])
 
 
 def masked_email(e):
@@ -269,7 +273,7 @@ class Offers:
         elif fresh:
             who = ', '.join(x for x in (r['phone'] and '+' + r['phone'], r['email']) if x) or f"account {r['account_id']}"
             self.b._send_bg([(SENDER, f"Broker payment link paid: {r['credits']:,} credits {rupees(r['amount'])}",
-                              f"A payment link was paid: {r['credits']:,} credits at {rupees(r['price_paise'])} each, "
+                              f"A payment link was paid: {r['credits']:,} credits for {rupees(r['taxable_paise'])} + GST, "
                               f"{rupees(r['amount'])} with GST. Order {r['order_id']}.\n\nNo account has this contact yet "
                               f"({who}). The credits go to the account that logs in to the broker dashboard with it. ")])
         return True
@@ -328,9 +332,9 @@ class Offers:
                               js=bool(check), status=200 if check else 410)
         if state == 'expired' and not r['order_id']:
             return offer_page('This payment link has expired', 'Ask HiFlatmate for a new payment link.', status=410)
-        price, total = r['price_paise'], r['amount']
-        rows = [('Credits', f'{n:,}'), ('Price per credit', rupees(price) + (f'<small>Standard price {rupees(CREDIT_PAISE)}</small>'
-                                                                            if price < CREDIT_PAISE else '')),
+        price, total = per_credit(r), r['amount']
+        rows = [('Credits', f'{n:,}'), ('Cost per credit', rupees(price) + (f'<small>Standard price {rupees(CREDIT_PAISE)}</small>'
+                                                                           if price < CREDIT_PAISE else '')),
                 ('Price before GST', rupees(r['taxable_paise'])), (f'GST {broker_plan.GST_RATE}%', rupees(r['gst_paise'])),
                 ('Total', rupees(total))]
         table = '<table>' + ''.join(f'<tr{" class=total" if k == "Total" else ""}><td>{escape(k)}</td><td>{v if "<small>" in v else escape(v)}</td></tr>'
