@@ -137,6 +137,15 @@ class BrokerTests(unittest.TestCase):
         self.assertEqual(c.json()['amount'], 1180000)
         self.assertEqual(self.client.post('/api/broker/pay/order', json={'kind': 'credit', 'credit_paise': 400000}).status_code, 400)
 
+    def test_checkout_sends_no_phone_number_to_razorpay(self):
+        # Owner, 13 Dec 2026: the broker's phone number is not prefilled in Razorpay (fixture user 1: 9800000001).
+        self.user(); self.billing()
+        r = self.client.post('/api/broker/pay/order', json={'kind': 'credit', 'credit_paise': 500000})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.json()['prefill'], {'email': 'acc@example.invalid', 'name': 'Acme Realty'})
+        self.assertNotIn('9800000001', r.text)
+        self.assertNotIn('9800000001', json.dumps(Provider.orders))
+
     def test_live_hold_counts_and_reorder_keeps_one_slot(self):
         for uid in (1, 2):
             self.client.cookies.clear(); self.user(uid); self.billing()

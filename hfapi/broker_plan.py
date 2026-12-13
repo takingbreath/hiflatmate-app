@@ -947,10 +947,11 @@ def register(app, b: Broker, user, limit, ip, src_of):
         label = ('Annual plan' + (' renewal' if q['renewal'] else '')) if q['kind'] == 'annual' else f"Lead credit {rupees(q['taxable_paise'])}"
         b.ph('broker_order_created', u['id'], {**PRODUCT, 'order_id': o['id'], 'kind': q['kind'], 'value': q['taxable_paise'] / 100,
                                                'total': q['total_paise'] / 100, 'renewal': q['renewal']})
-        phone = re.sub(r'\D', '', u.get('phone') or '')
+        # Owner, 13 Dec 2026 ("stop it, if its not a required field"): the broker's phone number is not sent to Razorpay.
+        # Prefill is optional; when a payment method needs a number, Razorpay's own form asks the broker for it.
         return J({'order_id': o['id'], 'key_id': b.E('RAZORPAY_KEY_ID'), 'amount': q['total_paise'], 'currency': 'INR',
                   'description': 'HiFlatmate for Brokers: ' + label,
-                  'prefill': {'contact': ('+91' + phone[-10:]) if len(phone) >= 10 else '', 'email': a['invoice_email'] or u.get('email') or '', 'name': a['company'] or u.get('name') or ''},
+                  'prefill': {'email': a['invoice_email'] or u.get('email') or '', 'name': a['company'] or u.get('name') or ''},
                   'breakdown': {'taxable_paise': q['taxable_paise'], 'gst_paise': q['gst_paise'], 'total_paise': q['total_paise']}})
 
     @app.post('/api/broker/pay/verify')
