@@ -14,6 +14,10 @@ import broker_plan
 from broker_plan import gst, rupees
 
 CREDIT_PAISE = broker_plan.LEAD_PAISE[2]   # one credit = one place with a phone number (Rs 200)
+# Razorpay refuses an order above this total (with GST) on the HiFlatmate account: measured 13 Dec 2026, an order of
+# Rs 5,00,000.01 got "Amount exceeds maximum amount allowed" and one of Rs 4,72,000 was accepted. RAZORPAY_MAX_PAISE in
+# the .env changes it when Razorpay raises the limit.
+MAX_PAYMENT = 50000000
 SENDER = 'support@hiflatmate.com'
 PREFIX = '/pay/credits/'
 PAYMENT = re.compile(r'pay_[A-Za-z0-9]+')
@@ -63,6 +67,14 @@ class Offers:
     def init(self, c):
         c.executescript(SCHEMA)
         c.commit()
+
+    def max_payment(self):
+        try: return int(self.E('RAZORPAY_MAX_PAISE') or MAX_PAYMENT)
+        except (TypeError, ValueError): return MAX_PAYMENT
+
+    def too_big(self):
+        return (f'This amount is above the limit for one Razorpay payment ({rupees(self.max_payment())} with GST). '
+                f'HiFlatmate will send you new payment links for smaller parts. Questions? Write to {SENDER}.')
 
     # ---- recipient link tokens
     def mac(self, scope, value):
@@ -170,6 +182,7 @@ class Offers:
         if not all(self.E(k) for k in ('RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET')):
             raise HTTPException(503, 'Payments are not available now. Try again in a little while.')
         stamp = int(time.time())
+        if not row['order_id'] and row['amount'] > self.max_payment(): raise HTTPException(409, self.too_big())
         if not row['order_id']:
             with closing(self.db()) as c:
                 lease = c.execute('UPDATE broker_offers SET creating_at=? WHERE id=? AND order_id IS NULL AND cancelled_at IS NULL '
@@ -192,7 +205,15 @@ class Offers:
                 with closing(self.db()) as c:
                     c.execute('UPDATE broker_offers SET order_id=?,creating_at=NULL WHERE id=? AND creating_at=?',
                               (order_id, row['id'], stamp)); c.commit()
-            except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+            except (httpx.HTTPError, ValueError, TypeError, AttributeError) as e:
+                # Give the lease back, so that the next try asks Razorpay again (an order made here but not saved is
+                # never given to a buyer, so it cannot be paid).
+                with closing(self.db()) as c:
+                    c.execute('UPDATE broker_offers SET creating_at=NULL WHERE id=? AND creating_at=? AND order_id IS NULL',
+                              (row['id'], stamp)); c.commit()
+                answer = getattr(e, 'response', None)
+                if answer is not None and answer.status_code == 400 and 'maximum amount' in (answer.text or '').lower():
+                    raise HTTPException(409, self.too_big()) from None
                 raise HTTPException(502, 'Razorpay could not open. Try again in a moment.') from None
         else:
             state = await self.reconcile(row)
@@ -346,7 +367,9 @@ class Offers:
         if not r['account_id'] and self.contacts(r):
             how += f'<p class="note">After you pay, log in to the broker dashboard with {escape(self.contacts(r))} to get the credits.</p>'
         until = when(r['expires_at'])
-        if state == 'open':
+        if state == 'open' and not r['order_id'] and total > self.max_payment():
+            action = f'<p>{escape(self.too_big())}</p>'
+        elif state == 'open':
             action = (f'<button class="cta" id="pay">Pay {escape(rupees(total))}</button>'
                       f'<small>Secure payment by Razorpay. This link works until {escape(until)}. You get a GST invoice after payment.</small>')
         else:
