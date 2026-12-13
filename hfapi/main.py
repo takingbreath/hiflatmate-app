@@ -823,7 +823,7 @@ async def pay_webhook(req:Request):
         p=ev.get('payload',{}).get('payment',{}).get('entity',{})
         with closing(db()) as c: row=c.execute('SELECT * FROM payments WHERE order_id=?',(p.get('order_id'),)).fetchone()
         if row and p.get('status')=='captured' and p.get('amount')==row['amount'] and p.get('currency')=='INR': complete_payment(row['order_id'],p['id'],'webhook')
-        elif not row and not broker.webhook(p): lead_checkout.webhook(p)
+        elif not row and not broker.webhook(p) and not broker_links.webhook(p): lead_checkout.webhook(p)
     return {'ok':True}
 
 # ---------- email (SES) and alerts ----------
@@ -1347,3 +1347,11 @@ import broker_desk
 desk = broker_desk.Desk(db, E, SITE, broker)
 with closing(db()) as _c: desk.init(_c)
 broker_desk.register(app, desk, limit, ip)
+
+
+# ---------- broker payment links (owner, 13 Dec 2026): a number of credits at the owner's price (hfapi/broker_offers.py) ----------
+import broker_offers
+broker_links = broker_offers.Offers(db, E, SITE, broker, user)
+with closing(db()) as _c: broker_links.init(_c)
+broker.claim = broker_links.claim_for   # /api/broker/me adds paid credits for the user's verified phone or Google email
+broker_offers.register(app, broker_links, limit, ip)

@@ -144,9 +144,16 @@ class Broker:
         self.rz_auth = rz_auth or (lambda: (E('RAZORPAY_KEY_ID'), E('RAZORPAY_KEY_SECRET')))
         self._feed = (None, None)
         self._released = 0
+        self.claim = None   # payment links (hfapi/broker_offers.py): adds this user's paid credits at login
 
     def init(self, c):
         c.executescript(SCHEMA)
+        # Payment links (owner, 13 Dec 2026; hfapi/broker_offers.py): an order for a number of credits at the owner's
+        # price. credits = the credits sold; credit_paise = the credit the account gets (credits x Rs 200), which can
+        # differ from the price paid (taxable_paise). Both are NULL on ordinary top-ups.
+        cols = {r[1] for r in c.execute('PRAGMA table_info(broker_orders)')}
+        for col in ('credits', 'credit_paise'):
+            if col not in cols: c.execute(f'ALTER TABLE broker_orders ADD COLUMN {col} INTEGER')
         c.commit()
 
     # ---- seller (GST) configuration; the GSTIN is printed on every invoice, so it is not a secret
@@ -380,34 +387,48 @@ class Broker:
         now = int(time.time())
         with closing(self.db()) as c:
             c.execute('BEGIN IMMEDIATE')
-            o = c.execute('SELECT * FROM broker_orders WHERE order_id=?', (oid,)).fetchone()
-            if not o or o['status'] == 'paid':
+            done = self.settle(c, oid, pid, now)
+            if not done:
                 c.rollback(); return False
-            a = c.execute('SELECT * FROM broker_accounts WHERE id=?', (o['account_id'],)).fetchone()
-            c.execute("UPDATE broker_orders SET status='paid',payment_id=?,paid_at=? WHERE order_id=?", (pid, now, oid))
-            if o['kind'] == 'annual':
-                last = c.execute('SELECT MAX(ends_at) e FROM broker_periods WHERE account_id=?', (a['id'],)).fetchone()['e']
-                start = max(now, last or 0)
-                c.execute('INSERT INTO broker_periods(account_id,order_id,starts_at,ends_at,units_total,price_paise) VALUES(?,?,?,?,?,?)',
-                          (a['id'], oid, start, start + YEAR, UNITS_ANNUAL, o['taxable_paise']))
-                c.execute('UPDATE broker_price_slots SET paid_at=?,released_at=NULL WHERE order_id=?', (now, oid))
-                if not a['first_price_paise']:
-                    c.execute('UPDATE broker_accounts SET first_price_paise=? WHERE id=?', (o['taxable_paise'], a['id']))
-                c.execute('INSERT INTO broker_ledger(account_id,delta_paise,delta_units,reason,order_id,at) VALUES(?,?,?,?,?,?)',
-                          (a['id'], 0, UNITS_ANNUAL, 'annual', oid, now))
-            else:
-                cur = c.execute('INSERT INTO broker_credits(account_id,order_id,paise_total,paise_left,expires_at,created_at) VALUES(?,?,?,?,?,?)',
-                                (a['id'], oid, o['taxable_paise'], o['taxable_paise'], now + YEAR, now))
-                c.execute('INSERT INTO broker_ledger(account_id,delta_paise,reason,order_id,credit_id,at) VALUES(?,?,?,?,?,?)',
-                          (a['id'], o['taxable_paise'], 'topup', oid, cur.lastrowid, now))
-            inv = self._invoice(c, a, o, now) if billed(a) else None   # else it waits for the buyer's details
             c.commit()
+        self.after_paid(*done, via)
+        return True
+
+    def settle(self, c, oid, pid, now):
+        """Inside the caller's transaction: mark the order paid, grant its year or credit, issue the invoice when the
+        buyer's details are on record. (account, order, invoice), or None when the order is unknown or already paid."""
+        o = c.execute('SELECT * FROM broker_orders WHERE order_id=?', (oid,)).fetchone()
+        if not o or o['status'] == 'paid': return None
+        a = c.execute('SELECT * FROM broker_accounts WHERE id=?', (o['account_id'],)).fetchone()
+        c.execute("UPDATE broker_orders SET status='paid',payment_id=?,paid_at=? WHERE order_id=?", (pid, now, oid))
+        if o['kind'] == 'annual':
+            last = c.execute('SELECT MAX(ends_at) e FROM broker_periods WHERE account_id=?', (a['id'],)).fetchone()['e']
+            start = max(now, last or 0)
+            c.execute('INSERT INTO broker_periods(account_id,order_id,starts_at,ends_at,units_total,price_paise) VALUES(?,?,?,?,?,?)',
+                      (a['id'], oid, start, start + YEAR, UNITS_ANNUAL, o['taxable_paise']))
+            c.execute('UPDATE broker_price_slots SET paid_at=?,released_at=NULL WHERE order_id=?', (now, oid))
+            if not a['first_price_paise']:
+                c.execute('UPDATE broker_accounts SET first_price_paise=? WHERE id=?', (o['taxable_paise'], a['id']))
+            c.execute('INSERT INTO broker_ledger(account_id,delta_paise,delta_units,reason,order_id,at) VALUES(?,?,?,?,?,?)',
+                      (a['id'], 0, UNITS_ANNUAL, 'annual', oid, now))
+        else:
+            grant = o['credit_paise'] or o['taxable_paise']   # a payment link grants its credits at Rs 200 each
+            cur = c.execute('INSERT INTO broker_credits(account_id,order_id,paise_total,paise_left,expires_at,created_at) VALUES(?,?,?,?,?,?)',
+                            (a['id'], oid, grant, grant, now + YEAR, now))
+            c.execute('INSERT INTO broker_ledger(account_id,delta_paise,reason,order_id,credit_id,at) VALUES(?,?,?,?,?,?)',
+                      (a['id'], grant, 'topup', oid, cur.lastrowid, now))
+        inv = self._invoice(c, a, o, now) if billed(a) else None   # else it waits for the buyer's details
+        return a, o, inv
+
+    def after_paid(self, a, o, inv, via):
+        """PostHog and the sale and invoice emails, after the commit."""
+        oid = o['order_id']
         props = {**PRODUCT, 'order_id': oid, 'kind': o['kind'], 'value': o['taxable_paise'] / 100, 'gst': o['gst_paise'] / 100,
                  'total': o['amount'] / 100, 'currency': 'INR', 'via': via, 'renewal': bool(o['renewal']), 'invoice': inv['number'] if inv else None}
+        if o['credits']: props.update(credits=o['credits'], credit_value=(o['credit_paise'] or 0) / 100)
         self.ph('broker_paid' if o['kind'] == 'annual' else 'broker_credit_topup', o['user_id'], props,
                 {'broker': True, 'broker_company': a['company']})
         self._mail_paid(a, o, inv)
-        return True
 
     def _invoice(self, c, a, o, now):
         fy = fy_of(now)
@@ -423,7 +444,10 @@ class Broker:
                           'state': STATES.get(buyer_state, ''), 'email': a['invoice_email']},
                 'place_of_supply': f"{STATES.get(buyer_state, '')} ({buyer_state})",
                 'item': ('HiFlatmate for Brokers: annual plan, 365 days, 250 leads' + (' (renewal)' if o['renewal'] else ''))
-                        if o['kind'] == 'annual' else 'HiFlatmate for Brokers: prepaid lead credit, valid 365 days',
+                        if o['kind'] == 'annual' else
+                        (f"HiFlatmate for Brokers: prepaid lead credit, {o['credits']:,} credits at "
+                         f"{rupees(o['taxable_paise'] // o['credits'])} each, valid 365 days") if o['credits'] else
+                        'HiFlatmate for Brokers: prepaid lead credit, valid 365 days',
                 'sac': s['sac'], 'taxable_paise': o['taxable_paise'],
                 'cgst_paise': cg, 'sgst_paise': tax - cg if intra else 0, 'igst_paise': 0 if intra else tax,
                 'total_paise': o['amount'], 'payment_id': o['payment_id']}
@@ -454,7 +478,7 @@ h1{{font-size:22px;margin:0 0 4px}}table{{width:100%;border-collapse:collapse;ma
 <p class="np"><button onclick="print()">Print or save as PDF</button></p></body></html>'''
 
     def _mail_paid(self, a, o, inv):
-        what = 'annual plan' if o['kind'] == 'annual' else 'lead credit'
+        what = 'annual plan' if o['kind'] == 'annual' else (f"{o['credits']:,} credits (payment link)" if o['credits'] else 'lead credit')
         name = a['company'] or f"account {a['id']}"
         note = f"Invoice {inv['number']}." if inv else 'Invoice waits for the buyer to add invoice details (issued automatically after 7 days).'
         self._send_bg([('support@hiflatmate.com', f"Broker sale: {what} {rupees(o['amount'])} ({name})",
@@ -848,6 +872,9 @@ def register(app, b: Broker, user, limit, ip, src_of):
     def broker_me(req: Request):
         u = user(req)
         if not u: return J({'need': 'login'}, 401)
+        if b.claim:
+            try: b.claim(u)   # a paid payment link for this verified phone or email: its credits go to this account now
+            except Exception as e: print('broker payment link claim failed', type(e).__name__, e)
         with closing(b.db()) as c:
             a = b.account_row(c, u['id'])
             inv = c.execute('SELECT number,at,data FROM broker_invoices WHERE account_id=? ORDER BY at DESC', (a['id'],)).fetchall() if a else []
