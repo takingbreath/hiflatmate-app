@@ -17,6 +17,7 @@ import json
 import os
 import re
 import secrets
+import sqlite3
 import threading
 import time
 import zipfile
@@ -153,7 +154,9 @@ class Broker:
         # from the amount paid (taxable_paise). Both are NULL on ordinary top-ups.
         cols = {r[1] for r in c.execute('PRAGMA table_info(broker_orders)')}
         for col in ('credits', 'credit_paise'):
-            if col not in cols: c.execute(f'ALTER TABLE broker_orders ADD COLUMN {col} INTEGER')
+            if col in cols: continue
+            try: c.execute(f'ALTER TABLE broker_orders ADD COLUMN {col} INTEGER')
+            except sqlite3.OperationalError: pass   # another process that imports the API added it first
         c.commit()
 
     # ---- seller (GST) configuration; the GSTIN is printed on every invoice, so it is not a secret

@@ -139,7 +139,7 @@ class Offers:
         q = ('SELECT id FROM broker_offers WHERE paid_at IS NOT NULL AND added_at IS NULL AND account_id IS NULL '
              'AND (phone=? OR email=?)')
         with closing(self.db()) as c:
-            if not c.execute(q, (phone or '-', email or '-')).fetchone(): return 0
+            if not c.execute(q + ' LIMIT 1', (phone or '-', email or '-')).fetchall(): return 0   # read closed before the lock
             c.execute('BEGIN IMMEDIATE')
             now, done = int(time.time()), []
             rows = c.execute(q.replace('SELECT id', 'SELECT *'), (phone or '-', email or '-')).fetchall()
