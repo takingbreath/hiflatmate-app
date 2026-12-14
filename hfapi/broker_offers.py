@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import re
+import sqlite3
 import time
 from contextlib import closing
 from html import escape
@@ -31,7 +32,8 @@ CREATE TABLE IF NOT EXISTS broker_offers(id TEXT PRIMARY KEY, account_id INTEGER
  credits INTEGER NOT NULL, taxable_paise INTEGER NOT NULL, gst_paise INTEGER NOT NULL,
  amount INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, cancelled_at INTEGER,
  order_id TEXT UNIQUE, creating_at INTEGER, payment_id TEXT UNIQUE, paid_at INTEGER, added_at INTEGER,
- added_account_id INTEGER, whatsapp_at INTEGER, emailed_at INTEGER, emailed_to TEXT);
+ added_account_id INTEGER, whatsapp_at INTEGER, emailed_at INTEGER, emailed_to TEXT, group_id TEXT, part INTEGER,
+ parts INTEGER);
 CREATE INDEX IF NOT EXISTS broker_offers_account ON broker_offers(account_id, created_at);
 CREATE INDEX IF NOT EXISTS broker_offers_waiting ON broker_offers(paid_at, added_at);
 '''
@@ -66,6 +68,12 @@ class Offers:
 
     def init(self, c):
         c.executescript(SCHEMA)
+        cols = {r[1] for r in c.execute('PRAGMA table_info(broker_offers)')}
+        for col, kind in (('group_id', 'TEXT'), ('part', 'INTEGER'), ('parts', 'INTEGER')):   # 14 Dec 2026: split deals
+            if col in cols: continue
+            try: c.execute(f'ALTER TABLE broker_offers ADD COLUMN {col} {kind}')
+            except sqlite3.OperationalError: pass   # another process that imports the API added it first
+        c.execute('CREATE INDEX IF NOT EXISTS broker_offers_group ON broker_offers(group_id, part)')
         c.commit()
 
     def max_payment(self):
@@ -98,6 +106,12 @@ class Offers:
     def get(self, oid):
         with closing(self.db()) as c:
             return c.execute('SELECT * FROM broker_offers WHERE id=?', (oid,)).fetchone()
+
+    def siblings(self, r):
+        """All parts of r's deal, part 1 first ([r] for a link that is not split)."""
+        if not r['group_id']: return [r]
+        with closing(self.db()) as c:
+            return c.execute('SELECT * FROM broker_offers WHERE group_id=? ORDER BY part', (r['group_id'],)).fetchall()
 
 
     @staticmethod
@@ -222,7 +236,8 @@ class Offers:
         if not row['order_id'] or self.status(row) != 'open': return {'status': self.public(self.status(row))}
         return {'status': 'open', 'key': self.auth()[0], 'order_id': row['order_id'], 'amount': row['amount'],
                 'timeout': max(1, min(900, row['expires_at'] - int(time.time()))),
-                'label': f"{row['credits']:,} lead credit{'s' if row['credits'] != 1 else ''}"}
+                'label': f"{row['credits']:,} lead credit{'s' if row['credits'] != 1 else ''}"
+                         + (f", part {row['part']} of {row['parts']}" if row['parts'] else '')}
 
     @staticmethod
     def matches(row, p):
@@ -293,7 +308,8 @@ class Offers:
         if done: self.b.after_paid(*done, 'payment_link')
         elif fresh:
             who = ', '.join(x for x in (r['phone'] and '+' + r['phone'], r['email']) if x) or f"account {r['account_id']}"
-            self.b._send_bg([(SENDER, f"Broker payment link paid: {r['credits']:,} credits {rupees(r['amount'])}",
+            part = f" (part {r['part']} of {r['parts']})" if r['parts'] else ''
+            self.b._send_bg([(SENDER, f"Broker payment link paid{part}: {r['credits']:,} credits {rupees(r['amount'])}",
                               f"A payment link was paid: {r['credits']:,} credits for {rupees(r['taxable_paise'])} + GST, "
                               f"{rupees(r['amount'])} with GST. Order {r['order_id']}.\n\nNo account has this contact yet "
                               f"({who}). The credits go to the account that logs in to the broker dashboard with it. ")])
@@ -321,31 +337,50 @@ class Offers:
         return bool((u.get('phone_verified') and indian(r['phone']) and '91' + (u.get('phone') or '') == r['phone'])
                     or (u.get('google_verified') and r['email'] and (u.get('email') or '').lower() == r['email']))
 
+    def parts_block(self, r):
+        """For one part of a split deal: every part, with a link to each other part that can still be paid."""
+        rows = self.siblings(r)
+        if len(rows) < 2: return ''
+        names = {'added': 'paid', 'paid': 'paid', 'cancelled': 'withdrawn', 'expired': 'expired'}
+        items = []
+        for s in rows:
+            state = self.status(s)
+            head = escape(f"Part {s['part']} of {s['parts']}: {s['credits']:,} credits, {rupees(s['amount'])} with GST")
+            if s['id'] == r['id']: tail = 'this page' + (', paid' if state in ('paid', 'added') else '')
+            elif state == 'open': tail = f'<a href="{PREFIX}{self.token(s["id"])}/">open part {s["part"]}</a>'
+            else: tail = names[state]
+            items.append(f'<li>{head} · {tail}</li>')
+        total = sum(s['amount'] for s in rows)
+        return (f'<p class="note parts-note">Your payment of {escape(rupees(total))} is in {len(rows)} links, because one online payment can '
+                f'be at most {escape(rupees(self.max_payment()))}. Pay each link.</p><ul class="parts">{"".join(items)}</ul>')
+
     def page(self, token, req):
         try: r = self.row(token)
         except HTTPException:
             return offer_page('Link not found', 'Check that you opened the whole link, or ask HiFlatmate for a new one.', status=404)
         state, n, who = self.status(r), r['credits'], self.label(r)
         words = f"{n:,} lead credit{'s' if n != 1 else ''}"
+        parts = self.parts_block(r) if state in ('open', 'paid', 'added') else ''
         if state == 'added':
             return offer_page('Payment received', f"{words} were added to {('the account of ' + who) if who else 'your account'}. "
                               'They stay valid for 365 days.',
                               '<a class="cta" href="/brokers/app/">Open your dashboard</a>'
-                              '<small>Your GST invoice is in the dashboard. If the dashboard asks for your GST details, add them there.</small>')
+                              '<small>Your GST invoice is in the dashboard. If the dashboard asks for your GST details, add them there.</small>'
+                              + parts)
         if state == 'paid':
             login, u = self.contacts(r), self.user(req)
             if u and self.eligible(r, u):
                 return offer_page('Payment received', f'Open your broker dashboard to get your {words}.',
-                                  '<a class="cta" href="sign-in">Open your dashboard</a>')
+                                  '<a class="cta" href="sign-in">Open your dashboard</a>' + parts)
             if u and login:
                 return offer_page('Payment received', f'You are logged in with another account. Log out, then log in with {login} '
-                                  f'to get your {words}.', '<button class="cta" id="switch">Log in with another account</button>',
+                                  f'to get your {words}.', '<button class="cta" id="switch">Log in with another account</button>' + parts,
                                   js=True)
             if not login:
                 return offer_page('Payment received', f'HiFlatmate will add your {words} to your account shortly. '
-                                  f'Questions? Write to {SENDER}.')
+                                  f'Questions? Write to {SENDER}.', parts)
             return offer_page('Payment received', f'Log in to your broker dashboard with {login} to get your {words}.',
-                              '<a class="cta" href="sign-in">Log in to get your credits</a>')
+                              '<a class="cta" href="sign-in">Log in to get your credits</a>' + parts)
         check = '<button class="secondary" id="check">Check payment</button>' if r['order_id'] else ''
         if state == 'cancelled':
             return offer_page('This link was withdrawn', 'Ask HiFlatmate for a new payment link.'
@@ -374,7 +409,9 @@ class Offers:
                       f'<small>Secure payment by Razorpay. This link works until {escape(until)}. You get a GST invoice after payment.</small>')
         else:
             action = '<p>This payment link has expired. If you paid already, check the payment below.</p>'
-        return offer_page(words, f'For {who}' if who else 'Prepaid credits for HiFlatmate for Brokers', table + how + action + check, js=True)
+        part = f"Part {r['part']} of {r['parts']}" if r['parts'] else ''
+        note = ' · '.join(x for x in (f'For {who}' if who else '', part) if x) or 'Prepaid credits for HiFlatmate for Brokers'
+        return offer_page(words, note, table + how + parts + action + check, js=True)
 
     def sign_in(self, token, req):
         r = self.row(token)
@@ -395,6 +432,7 @@ table{{width:100%;border-collapse:collapse;margin:8px 0 14px}}td{{padding:8px 0;
 td+td{{text-align:right;font-weight:650}}td small{{display:block;font-weight:400;color:#7a7d90;margin:0}}
 tr.total td{{border-bottom:0;font-size:20px;font-weight:800;padding-top:12px}}
 ul{{margin:0 0 14px;padding-left:20px;color:#575a70;font-size:14px}}li{{margin:4px 0}}.note{{font-size:14px;color:#20223a}}
+.parts-note{{margin-top:16px}}ul.parts{{color:#20223a}}ul.parts a{{color:#65385a;font-weight:650}}
 .cta,.secondary{{box-sizing:border-box;display:block;text-align:center;width:100%;border:1px solid #a35970;border-radius:12px;padding:12px;background:#ffa7bc;color:#20223a;font:700 16px system-ui;text-decoration:none;cursor:pointer}}
 .secondary{{margin-top:12px;background:white;border-color:#d8d9e3}}small{{display:block;margin-top:10px;color:#575a70;font-size:13px}}
 [disabled]{{opacity:.55}}[hidden]{{display:none!important}}#payment-status{{margin-top:12px}}
